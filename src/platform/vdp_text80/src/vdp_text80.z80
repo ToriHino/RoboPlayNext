@@ -1,0 +1,650 @@
+;==============================================================================
+; vdp_text80.z80  —  MSX SCREEN 0 / WIDTH 80 (TEXT2) fast text routines
+;
+; By RoboSoft (c) 2026.  Released under the MIT License.
+;
+; Target  : MSX2 or better  (V9938 / V9958 VDP required for TEXT2)
+; CPU     : Z80
+; ABI     : SDCC 4.2+  __sdcccall(1)  (default since SDCC 4.1.12 / 4.2.0)
+; Assemble: sdasz80 -o vdp_text80.rel vdp_text80.s
+;           or include in an sdcc project: sdcc -mz80 ... vdp_text80.s
+; -----------------------------------------------------------------------
+; VRAM layout after BIOS INITXT with LINL40 = 80
+;   Name table  (char cells):  0x0000 – 0x077F  (80 x 24 = 1920 bytes)
+;   Blink table:               0x0800 – 0x08FF
+;   Char generator table:      0x1000 – 0x17FF  (256 chars x 8 bytes)
+;
+; VDP I/O ports  (standard MSX2):
+;   0x98  VRAM data
+;   0x99  VDP address / command latch
+;
+; VRAM write timing
+;   TEXT2 on V9938/V9958 requires >= 20 Z80 cycles between consecutive
+;   writes to port 0x98.  OTIR takes ~21 cycles per byte — safe.
+;   Bare OUTI (18 cycles) is NOT safe outside VBLANK in TEXT2 mode.
+;==============================================================================
+
+        .module  vdp_text80
+
+;--- BIOS entry points -------------------------------------------------------
+INITXT  .equ    0x006C          ; init text mode (sets up VDP regs, clears VRAM)
+CALSLT  .equ    0x001C          ; inter-slot CALL  (IX=addr, IYh=slot)
+
+;--- MSX system variables ----------------------------------------------------
+LINL40  .equ    0xF3AE          ; SCREEN 0 column width  (byte, default 40)
+EXPTBL  .equ    0xFCC1          ; slot-expansion table
+
+;--- VDP I/O ports -----------------------------------------------------------
+VDP_DATA .equ   0x98
+VDP_ADDR .equ   0x99
+
+;--- Screen geometry ---------------------------------------------------------
+SCR_COLS .equ   80
+SCR_ROWS .equ   24
+; SCR_SIZE = 1920 = 0x0780
+NAMETBL  .equ   0x0000          ; TEXT2 name-table base in VRAM
+COLORTBL .equ   0x0800          ; TEXT2 color-table base in VRAM
+SPACE    .equ   0x20            ; ASCII space
+
+;--- Blink settings ---------------------------------------------------------
+BLINK_PERIOD .equ 0xF0          ; VDP blink period Off / On (15 = slowest, 0 = fastest)
+
+;--- Other constants ---------------------------------------------------------
+ASCII_0  .equ   0x30            ; ASCII code for '0' (used in decimal printing)
+
+;==============================================================================
+        .area   _CODE
+
+;==============================================================================
+; Internal helper routines (not public API)
+;==============================================================================
+
+;==============================================================================
+; _vdp_wr_reg (internal) — write VDP register C with value in A
+; Clobbers: A
+;==============================================================================
+_vdp_wr_reg:
+        di
+        out     (VDP_ADDR), a
+        ld      a,  c
+        or      #0x80
+        ei
+        out     (VDP_ADDR), a
+        ret
+ 
+;==============================================================================
+; _vdp_setwrt (internal) — set VDP VRAM write address from HL
+;
+; Input : HL = VRAM address (bits 13:0; upper bits masked)
+; Output: VDP ready for data on port VDP_DATA (0x98)
+;
+; DI across both OUTs prevents the ISR from reading the status register
+; (which resets the address latch) between the two writes.
+; EI is placed one instruction before the second OUT — Z80 EI defers the
+; interrupt by one instruction, so the OUT executes before any ISR fires.
+;
+; Clobbers: AF.
+;==============================================================================
+_vdp_setwrt:
+        di
+        ld      a,  l
+        out     (VDP_ADDR), a           ; low 8 bits of address
+        ld      a,  h
+        and     #0x3F                   ; keep bits 13:8 only
+        or      #0x40                   ; bit 6 = 1 → write mode
+        ei                              ; interrupt delayed by 1 instruction
+        out     (VDP_ADDR), a           ; upper 6 bits + write-mode flag
+        ret
+
+;==============================================================================
+; _pu_digit (internal) — process one decimal digit for power in DE
+;
+; Entry: HL = remaining value,  DE = power of 10,  C = VDP_DATA
+; Exit:  HL = HL mod DE  (remainder after this digit's subtractions)
+;        digit emitted to VDP if non-zero or _pu_seen is set
+;        _pu_seen set to 1 if a non-zero digit was emitted
+;
+; Clobbers: AF, B  (DE and HL modified as described above)
+;==============================================================================
+_pu_digit:
+        ld      b,  #0                  ; B = digit value (subtraction count)
+_pu_sub:
+        or      a                       ; clear carry (OR A is idiomatic; 4 cycles)
+        sbc     hl, de                  ; HL -= DE; carry set if borrow
+        jr      c,  _pu_sub_done
+        inc     b
+        jr      _pu_sub
+_pu_sub_done:
+        add     hl, de                  ; restore: HL was left one-too-few
+ 
+        ; Suppress leading zero?
+        ld      a,  b
+        or      a
+        jr      nz, _pu_nonzero         ; non-zero digit: always emit
+ 
+        ld      a,  (_pu_seen)
+        or      a
+        ret     z                       ; seen==0 and digit==0: suppress
+ 
+        ; seen==1 and digit==0: emit "0" to preserve position
+        ld      a,  #ASCII_0
+        out     (VDP_DATA), a
+        ret
+ 
+_pu_nonzero:
+        ld      a,  #0x01
+        ld      (_pu_seen), a           ; mark that we have emitted a digit
+        ld      a,  b
+        add     a,  #ASCII_0            ; digit -> ASCII
+        out     (VDP_DATA), a
+        ret
+
+;==============================================================================
+; Public API routines (called from C code) follow.
+;==============================================================================
+
+;==============================================================================
+; _vdp_init80 — init SCREEN 0 WIDTH 80 via BIOS INITXT (interslot)
+;
+; __sdcccall(1):  void vdp_init80(void)
+; No parameters.
+;
+; Clobbers: AF, BC, DE, HL, IX, IY.
+;==============================================================================
+_vdp_init80::
+        ld      a, #SCR_COLS
+        ld      (LINL40), a             ; BIOS reads this to decide 40 vs 80 col
+
+        ld      ix, #INITXT
+        ld      iy, (EXPTBL - 1)        ; IYh = main-ROM slot
+        jp      CALSLT
+
+;==============================================================================
+; _vdp_set_colors
+;
+; __sdcccall(1): void vdp_set_colours(uint16_t attr)
+;   attr → HL   (H = blink byte bfg<<4|bbg,  L = normal byte fg<<4|bg)
+;
+; Clobbers: AF, BC.
+;==============================================================================
+_vdp_set_colors::
+        ; R7 = normal color (L)
+        ld      a,  l
+        ld      c,  #7
+        call    _vdp_wr_reg
+ 
+        ; Blink enabled?
+        ld      a,  h
+        or      a
+        jr      z,  _sco_noblink
+ 
+        ; R12 = blink color (H)
+        ld      c,  #12
+        call    _vdp_wr_reg             ; A = H still
+ 
+        ; R13 = blink period (enable)
+        ld      a,  #BLINK_PERIOD
+        ld      c,  #13
+        jp      _vdp_wr_reg
+ 
+_sco_noblink:
+        ; R12 = same as R7 (mirror, so no visible alternate)
+        ld      a,  l
+        ld      c,  #12
+        call    _vdp_wr_reg
+ 
+        ; R13 = 0 (disable)
+        xor     a
+        ld      c,  #13
+        jp     _vdp_wr_reg
+ 
+;==============================================================================
+; _vdp_fill_attribute — set or clear blink-table bits for a run of cells
+;
+; __sdcccall(1): void vdp_fill_attribute(uint8_t len, uint16_t pos)
+;   len -> A,  pos -> DE
+;
+; pos bit 15 = 1 -> set   blink bits (cells use R12)
+; pos bit 15 = 0 -> clear blink bits (cells use R7)
+; pos bits 14:0 = first cell index (0-1919)
+;
+; Loop state is held in RAM (_fa_count, _fa_blink) so the inner loop can
+; freely use all of AF, BC, DE, HL without needing IX half-registers.
+;
+; Register flow through _fa_cell:
+;   Entry:  DE = current cell index
+;   B  = bit mask (0x80 >> (cell & 7)), computed at top of loop
+;   C  = current blink byte read from VRAM (preserved across blink test)
+;   HL = VRAM byte address (recomputed for write after read used it)
+;   DE = restored from stack before increment
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_fill_attribute::
+        or      a
+        ret     z                       ; len == 0: nothing to do
+ 
+        ld      (_fa_count), a          ; save count
+ 
+        ; Extract blink flag from pos bit 15 -> _fa_blink
+        ld      a,  d
+        rlca                            ; old bit7 (=bit15 of pos) -> bit0 and carry
+        and     #0x01
+        ld      (_fa_blink), a
+ 
+        ; Strip bit 15 from DE: clean cell index
+        ld      a,  d
+        and     #0x7F
+        ld      d,  a                   ; DE = cell index (0-1919)
+ 
+_fa_cell:
+        ; ── Step 1: compute bit mask = 0x80 >> (cell & 7) ──────────────────
+        ; Register state on entry: DE = current cell index
+        ld      a,  e
+        and     #0x07                   ; A = bit position (0-7)
+        ld      b,  #0x80               ; B = mask, start at MSB
+        or      a
+        jr      z,  _fa_mask_done       ; position 0: no shift needed
+_fa_mask_shift:
+        srl     b                       ; shift mask right one place
+        dec     a
+        jr      nz, _fa_mask_shift
+_fa_mask_done:
+        ; B = bit mask for this cell's position within its byte
+ 
+        ; ── Step 2: compute VRAM address = COLORTBL + (DE >> 3) ─────────────
+        ; Save cell index on stack; DE will be clobbered by the add hl,de below
+        push    de
+ 
+        ld      h,  d
+        ld      l,  e                   ; HL = cell index
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+        srl     h
+        rr      l                       ; HL = cell_index >> 3  (byte offset)
+ 
+        ld      de, #COLORTBL           ; DE = COLORTBL base address in VRAM
+        add     hl, de                  ; HL = COLORTBL + byte_offset
+ 
+        ; ── Step 3: read current blink byte from VRAM ───────────────────────
+        di
+        ld      a,  l
+        out     (VDP_ADDR), a
+        ld      a,  h
+        and     #0x3F                   ; read mode: bit6 = 0
+        ei
+        out     (VDP_ADDR), a
+        in      a,  (VDP_DATA)          ; A = current blink table byte
+        ld      c,  a                   ; C = current byte (save before modify)
+ 
+        ; ── Step 4: set or clear the bit ────────────────────────────────────
+        ; Registers: B = mask,  C = current byte,  A = current byte
+        ; _fa_blink: 0 -> clear (AND ~mask),  non-zero -> set (OR mask)
+        ld      a,  (_fa_blink)
+        or      a
+        jr      z,  _fa_clear_bit
+ 
+_fa_set_bit:
+        ld      a,  c                   ; A = current byte
+        or      b                       ; A = current | mask
+        jr      _fa_write_byte
+ 
+_fa_clear_bit:
+        ld      a,  b                   ; A = mask
+        cpl                             ; A = ~mask
+        and     c                       ; A = current & ~mask  (C = current byte)
+ 
+_fa_write_byte:
+        ; A = modified byte to write back
+        ; HL still holds the VRAM address from step 2 (read did not change it)
+ 
+        ; ── Step 5: write modified byte back to VRAM ────────────────────────
+        di
+        ld      e,  a                   ; save modified byte (DE low, won't use D)
+        ld      a,  l
+        out     (VDP_ADDR), a
+        ld      a,  h
+        and     #0x3F
+        or      #0x40                   ; write mode: bit6 = 1
+        ei
+        out     (VDP_ADDR), a
+        ld      a,  e                   ; restore modified byte
+        out     (VDP_DATA), a
+ 
+        ; ── Step 6: advance to next cell ────────────────────────────────────
+        pop     de                      ; restore cell index (saved in step 2)
+        inc     de                      ; next cell
+ 
+        ld      a,  (_fa_count)
+        dec     a
+        ld      (_fa_count), a
+        jr      nz, _fa_cell
+        ret
+
+;==============================================================================
+; _vdp_cls — fill TEXT2 name table with ASCII space (clear screen) and clear 
+;            color table to default (no blink, normal colors)
+;
+; __sdcccall(1):  void vdp_cls(void)
+; No parameters.
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_cls::
+        ld      hl,#NAMETBL             ; HL = 0x0000 = start of name table in VRAM
+        call    _vdp_setwrt
+
+        ld      d,#240                  ; D = 240 (outer loop count)
+                                        ; 24 rows * 80 cols = 1920 bytes = 0x0780, but DJNZ
+                                        ; only counts to 255, so we loop with D=240 and B=8 
+                                        ; (240*8=1920)
+        ld      c,#VDP_DATA             ; port for VRAM data writes
+        ld      a,#SPACE                ; ASCII space character
+
+outer:
+        ld      b,#8                    ; 8 writes per inner loop (D=240*8=1920 total)
+
+inner:
+        out     (c),a                   ; write space to VRAM
+        djnz    inner                   ; loop 8 times per outer iteration (8 spaces written, then D decremented)
+
+        dec     d
+        jp      nz,outer                ; loop until we've written 1920 spaces (D=0)
+
+        ld      hl, #COLORTBL           ; HL = 0x0800 = start of color table in VRAM
+        call    _vdp_setwrt
+        xor     a                       ; write 0 to color table (no blink, default colors)
+        ld      c,  #VDP_DATA           ; port for VRAM data writes
+        ld      b,  #0                  ; B = 0 (loop count)
+1$:        
+        out     (c), a                  ; write byte to color table
+        djnz    1$                      ; loop until we've written 256 bytes (B=0)
+
+        otir                            ; 
+        ret
+
+;==============================================================================
+; _vdp_locate — position the VRAM write address
+;
+; __sdcccall(1):  void vdp_locate(uint8_t row, uint8_t col)
+;   A  = col  (0 – 79)    ← first uint8_t arg
+;   L  = row  (0 – 23)    ← second uint8_t arg
+;
+; Computes VRAM address = row * 80 + col  (80 = 64 + 16) and activates it
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_locate::
+        ; A = col, L = row — per __sdcccall(1) (uint8_t, uint8_t) → (A, L)
+        ld      c,  a                   ; C = col  (save before shifts destroy L)
+
+        ld      h,  #0
+        ld      l,  l                   ; HL = row
+
+        add     hl, hl                  ; * 2
+        add     hl, hl                  ; * 4
+        add     hl, hl                  ; * 8
+        add     hl, hl                  ; * 16  → save as DE
+        ld      d,  h
+        ld      e,  l                   ; DE = row * 16
+
+        add     hl, hl                  ; * 32
+        add     hl, hl                  ; * 64  → HL = row * 64
+
+        add     hl, de                  ; HL = row * 64 + row * 16 = row * 80
+
+        ld      d,  #0
+        ld      e,  c                   ; DE = col
+        add     hl, de                  ; HL = row * 80 + col
+        ld      (_vdp_address), hl      ; save VDP address
+
+        jp      _vdp_setwrt             ; arm VDP write address
+
+;==============================================================================
+; _vdp_putch — write a single character at the current VRAM address
+;
+; __sdcccall(1):  void vdp_putch(uint8_t ch)
+;   A  = ch  — single uint8_t arg → A
+;
+; Clobbers: C.
+;==============================================================================
+_vdp_putch::
+        ; A = ch  — per __sdcccall(1) single uint8_t → A
+        ld      c,  #VDP_DATA
+        out     (c), a                   ; write character to VRAM
+        ret
+
+;==============================================================================
+; _vdp_write_byte — write a single byte at the current VRAM address
+;
+; __sdcccall(1):  void vdp_write_byte(uint8_t byte)
+;   A  = byte to write  — single uint8_t arg → A
+;   DE = VRAM address 
+;
+; Clobbers: C.
+;==============================================================================
+_vdp_write_byte::
+        ; A = byte to write, DE = VRAM address
+        push    af
+        ex      de, hl                  ; HL = VRAM address
+        call    _vdp_setwrt             ; set VDP write address from HL
+        pop     af
+        ld      c,  #VDP_DATA
+        out     (c), a                   ; write byte to VRAM
+        ret
+
+;==============================================================================
+; _vdp_ram_to_vram — write a block of data from RAM to VRAM at given address
+;
+; __sdcccall(1):  void vdp_ram_to_vram(uint16_t dst, uint16_t src, uint16_t len)
+;   DE = dst VRAM address  ← first uint16_t arg
+;   HL = src RAM address   ← second uint16_t arg
+;   Stack = len (bytes)    ← third uint16_t arg
+;
+; Uses OTIR: 21 cycles/byte — safe for TEXT2 on V9938/V9958.
+;
+; Clobbers: AF, BC, DE, HL, IX.
+;==============================================================================
+_vdp_ram_to_vram::
+        ; HL = dst VRAM address, DE = src RAM address, len → (SP+4)
+        call    _vdp_setwrt             ; set VDP write address from HL
+
+        push    ix
+        ld      ix, #0
+        add     ix,sp
+        ld      l,  4 (ix)              ; low byte of len
+        ld      h,  5 (ix)              ; high byte of len
+
+        ld      a, l
+        or      h
+        jr      z, _vdp_rtv_done        ; len == 0: nothing to do
+
+        ex      de, hl                  ; HL = source address in RAM, DE = len
+        ld      c,  #VDP_DATA           ; port for VRAM data writes
+
+        ld      b,  e                   ; write low-byte remainder first
+        ld      a,  d
+        or      a
+        jr      nz, _vdp_rtv_full_blocks
+
+        otir                            ; len < 256; write remainder
+_vdp_rtv_done:
+        pop     ix
+        pop     hl
+        pop     af 
+        jp      (hl)
+
+_vdp_rtv_full_blocks:
+        or      e
+        jr      z, _vdp_rtv_full_only
+
+        otir                            ; write low-byte remainder
+        ld      b,  #0                  ; full 256-byte blocks follow
+        otir                            ; write 256-byte block
+        dec     d
+        jr      nz, _vdp_rtv_full_blocks_loop
+        jr      _vdp_rtv_done
+
+_vdp_rtv_full_only:
+        ld      b,  #0                  ; no remainder, just full blocks
+        otir                            ; write 256-byte block
+        dec     d
+        jr      nz, _vdp_rtv_full_blocks_loop
+        jr      _vdp_rtv_done
+
+_vdp_rtv_full_blocks_loop:
+        ld      b,  #0                  ; 0 → 256-byte OTIR
+        otir
+        dec     d
+        jr      nz, _vdp_rtv_full_blocks_loop
+        jr      _vdp_rtv_done
+
+;==============================================================================
+; _vdp_hline — write a horizontal line of a single character at the current 
+;              VRAM address
+;
+; __sdcccall(1):  void vdp_hline(uint8_t len, uint8_t ch)
+;   A  = len  (0 – 255)  ← first uint8_t arg
+;   L  = ch   (0 – 255)  ← second uint8_t arg
+;
+; Clobbers: AF, BC.
+;==============================================================================
+_vdp_hline::
+        ; A = len,  L = ch  — per __sdcccall(1) (uint8_t, uint8_t) → (A, L)
+        or     a
+        ret    z                       ; len == 0: nothing to do
+        
+        ld     b,  a                    ; B = len (loop count)
+        ld     a,  l                    ; A = ch
+1$:
+        out     (VDP_DATA), a           ; write first character to VRAM
+        djnz    1$                      ; loop until B=0 (len chars written)
+        ret
+
+;==============================================================================
+; _vdp_vline — write a vertical line of a single character at the current
+;              VRAM address
+;
+; __sdcccall(1):  void vdp_vline(uint8_t len, uint8_t ch)
+;   A  = len  (0 – 255)  ← first uint8_t arg
+;   L  = ch   (0 – 255)  ← second uint8_t arg
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_vline::
+        ; A = len,  L = ch  — per __sdcccall(1) (uint8_t, uint8_t) → (A, L)
+        or     a
+        ret    z                       ; len == 0: nothing to do
+        
+        ld      b,  a
+        ld      c,  l                   ; C = ch
+
+        ld      hl, (_vdp_address)      ; HL = current VRAM address (from last locate)
+        ld      de, #80
+        ld      a,  c                   ; restore ch for the write
+        out     (VDP_DATA), a           ; write first character to VRAM
+        dec     b
+        jr      z, 1$                   ; if that was the last char, done
+
+        ; loop for remaining characters (B now = remaining count)
+2$:
+        add     hl, de                  ; advance HL by one row (80 bytes)
+        call    _vdp_setwrt             ; update VDP write address for next character
+        ld      a,  c                   ; restore ch for the write
+        out     (VDP_DATA), a           ; write character to VRAM
+        djnz    2$                      ; repeat until B = 0
+
+1$:
+        ret
+
+;==============================================================================
+; _vdp_print — write a counted byte string at the current address
+;
+; __sdcccall(1):  void vdp_print(uint8_t len, const char *s)
+;   A  = len   ← first uint8_t arg
+;   DE = s     ← second arg is uint16_t (pointer) → DE
+;
+; Uses OTIR: 21 cycles/byte — safe for TEXT2 on V9938/V9958.
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_print::
+        ; A = len,  DE = s  — per __sdcccall(1) (uint8_t, uint16_t) → (A, DE)
+        or      a
+        ret     z                       ; len == 0: nothing to do
+        
+        ex      de, hl                  ; HL = s (source pointer for OTIR)
+        ld      b,  a                   ; B = byte count for OTIR
+        ld      c,  #VDP_DATA
+        otir                            ; (HL)→port C, HL++, B--; 21 cy/byte
+        ret
+
+;==============================================================================
+; _vdp_print_uint — print an unsigned integer in decimal at the current address
+;
+; __sdcccall(1): void vdp_print_uint(uint16_t value)
+;   HL = value  ← single uint16_t arg passed in HL per __sdcccall(1)
+;
+; Clobbers: AF, BC, DE, HL.
+;==============================================================================
+_vdp_print_uint::
+        ; HL = value to print in decimal  — per __sdcccall(1) single uint16_t → HL
+ 
+        ; Initialise leading-zero flag
+        xor     a
+        ld      (_pu_seen), a
+ 
+        ld      c,  #VDP_DATA           ; C = VDP data port (survives all digit loops)
+ 
+        ; ── Digit 1: ten-thousands (10000 = 0x2710) ─────────────────────────
+        ld      de, #10000
+        call    _pu_digit
+ 
+        ; ── Digit 2: thousands (1000 = 0x03E8) ──────────────────────────────
+        ld      de, #1000
+        call    _pu_digit
+ 
+        ; ── Digit 3: hundreds (100 = 0x0064) ────────────────────────────────
+        ld      de, #100
+        call    _pu_digit
+ 
+        ; ── Digit 4: tens (10 = 0x000A) ─────────────────────────────────────
+        ld      de, #10
+        call    _pu_digit
+ 
+        ; ── Digit 5: units (1) ───────────────────────────────────────────────
+        ; Units digit is always emitted (handles value==0 and final digit).
+        ; We do not call _pu_digit here; instead emit unconditionally so
+        ; that a value of 0 still produces "0" and the leading-zero path is
+        ; not needed for the last digit.
+        ld      de, #1                  ; DE must be set: previous call left it at 10
+        ld      b,  #0
+_pu_units:
+        or      a                       ; clear carry
+        sbc     hl, de                  ; HL -= 1
+        jr      c,  _pu_units_done
+        inc     b
+        jr      _pu_units
+_pu_units_done:
+        ; No ADD HL,DE needed: remainder after subtracting 1s is always 0
+        ld      a,  b
+        add     a,  #ASCII_0
+        out     (VDP_DATA), a           ; emit units digit unconditionally
+        ret
+
+;==============================================================================
+; Data
+;==============================================================================
+        .area   _DATA
+
+_vdp_address:
+        .dw 0
+_fa_count:
+        .db     0x00
+_fa_blink:
+        .db     0x00
+_pu_seen:
+        .db     0x00
+;==============================================================================

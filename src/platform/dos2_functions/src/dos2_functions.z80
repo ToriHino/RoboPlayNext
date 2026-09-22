@@ -1,0 +1,342 @@
+;==============================================================================
+; msx_dos2_functions.z80  —  MSX-DOS 2.x functions support
+;
+; By RoboSoft (c) 2026.  Released under the MIT License.
+;
+; Target  : MSX-DOS 2.x
+; CPU     : Z80
+; ABI     : SDCC 4.2+  __sdcccall(1)  (default since SDCC 4.1.12 / 4.2.0)
+; Assemble: sdasz80 -o dos2_file.rel dos2_file.s
+;           or include in an sdcc project: sdcc -mz80 ... dos2_file.s
+;==============================================================================
+
+        .module  dos2_functions
+
+;--- BDOS entry point -------------------------------------------------------
+BDOS    .equ   0x0005          ; MSX-DOS entry point for BDOS calls
+
+;--- DOS2.x functions -------------------------------------------------------
+_DIRIO  .equ   0x06             ; Direct console I/O
+_SELDSK .equ   0x0E             ; Set current drive
+_LOGIN  .equ   0x18             ; Get login vector
+_CURDRV .equ   0x19             ; Get current drive
+_FFIRST .equ   0x40             ; Find first entry
+_FNEXT  .equ   0x41             ; Find next entry
+_OPEN   .equ   0x43             ; Open file handle
+_CLOSE  .equ   0x45             ; Close file handle
+_READ   .equ   0x48             ; Read from file handle
+_SEEK   .equ   0x4a             ; Move file handle pointer
+_GETCD  .equ   0x59             ; Get current directory
+_CHDIR  .equ   0x5A             ; Change current directory
+_TERM   .equ   0x62             ; Terminate with error code
+_DEFAB  .equ   0x63             ; Define abort exit routine
+_GENV   .equ   0x6b             ; Get environment item
+
+
+;==============================================================================
+; Public API routines (called from C code) follow.
+;==============================================================================
+
+;==============================================================================
+; dos2_direct_console_io — get single character when available
+;
+; __sdcccall(1):  uint8_t dos2_direct_console_io(void)
+;
+; Returns:
+;   A  = input character (A = 0x00 means no character available)
+;
+; Clobbers: AF, BC, DE
+;==============================================================================
+_dos2_direct_console_io::
+	ld     c,#_DIRIO
+        ld     e,#0xff
+        jp     BDOS
+
+;==============================================================================
+; dos2_get_login_vector — return bitmask of logged drives
+;
+; __sdcccall(1):  uint16_t dos2_get_login_vector(void)
+; No parameters.
+;
+; Returns:
+;   DE = login vector (bit 0 = drive A, bit 1 = drive B, …)
+;
+; Clobbers: AF, HL, DE, BC
+;==============================================================================
+_dos2_get_login_vector::
+        ld     c, #_LOGIN
+        call   BDOS                     ; BDOS returns vector in HL
+        ex     de, hl                   ; move to DE for __sdcccall(1) uint16 return
+        ret
+
+;==============================================================================
+; dos2_get_current drive — return current drive
+;
+; __sdcccall(1):  uint8_t dos2_get_current_drive(void)
+; No parameters.
+;
+; Returns:
+;   A = current drive
+;
+; Clobbers: BC
+;==============================================================================
+_dos2_get_current_drive::
+        ld     c, #_CURDRV
+        jp     BDOS
+
+;==============================================================================
+; dos2_set_current drive — return current drive
+;
+; __sdcccall(1):  void dos2_set_current_drive(const uint8_t drive)
+;   A = current drive
+;
+; Clobbers: DE, BC
+;==============================================================================
+_dos2_set_current_drive::
+        ld      c, #_SELDSK
+        ld      e, a                     ; E = Drive number (0 = A:, 1 =B:, etc..)
+        jp      BDOS
+
+;==============================================================================
+; dos2_find_first — find first directory entry matching path + attributes
+;
+; __sdcccall(1):
+;   uint8_t dos2_find_first(const uint8_t attrib, const char *path)
+;   A       = attrib
+;   DE      = path
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: AF, HL, DE, BC, IX
+;==============================================================================
+_dos2_find_first::
+        push   ix
+        ld     hl, #_g_file_info_block  ; HL = file info block
+        push   hl
+        pop    ix                       ; 
+        ld     b, a                     ; B = attrib
+        ld     c, #_FFIRST
+        call   BDOS
+        pop    ix
+        ret
+
+;==============================================================================
+; dos2_find_next — find next matching directory entry
+;
+; __sdcccall(1):
+;   uint8_t dos2_find_next(void)
+; No parameters. 
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: BC
+;==============================================================================
+_dos2_find_next::
+        push   ix
+        ld     ix, #_g_file_info_block  ; IX = file info block
+        ld     c, #_FNEXT
+        call   BDOS
+        pop    ix
+        ret
+
+;==============================================================================
+; dos2_open — open a file and obtain fill file handle
+;
+; __sdcccall(1):
+;   uint8_t dos2_open(const const uint8_t mode, const char *path)
+;   A       = mode
+;   DE      = path
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: AF, HL, DE, BC, IX
+;==============================================================================
+_dos2_open::
+        ld     c, #_OPEN
+        call   BDOS                     ; A = error, B = file handle
+        ld    hl, #_file_handle
+        ld    (hl), b
+        ret
+
+;==============================================================================
+; dos2_close — close a file handle
+;
+; __sdcccall(1): uint8_t dos2_close(void)
+; No parameters.
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: AF, BC
+;==============================================================================
+_dos2_close::
+        ld     a, (_file_handle)
+        ld     b, a                     ; B = handle
+        ld     c, #_CLOSE
+        jp     BDOS
+
+;==============================================================================
+; dos2_read — read bytes from a file handle into a buffer
+;
+; __sdcccall(1):
+;   uint8_t dos2_read(uint8_t *buf, const uint16_t count, uint16_t *bytes_read_out)
+;   DE      = buf
+;   HL      = count
+;   stack+2 = bytes_read_out
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;   *bytes_read_out = bytes actually read
+;
+; Clobbers: AF, HL, DE, BC, IX
+;==============================================================================
+_dos2_read::
+        ld     a, (_file_handle)
+        ld     b, a                     ; B = handle
+        ld     iy, #0
+        add    iy, sp
+        ex     de, hl                   ; HL = count
+        ld     c, #_READ
+        call   BDOS                     ; A = error, HL = bytes read
+        ld     e, 2(iy)                 ; DE = bytes_read_out
+        ld     d, 3(iy)
+        push   af                       ; save error code
+        ld     a, l
+        ld     (de), a
+        inc    de
+        ld     a, h
+        ld     (de), a
+        pop    af
+        pop    hl
+        pop    de
+        jp     (hl)
+
+;==============================================================================
+; dos2_seek — move a file handle's read/write pointer
+;
+; __sdcccall(1):
+;   uint8_t dos2_seek(const uint8_t mode, const uint32_t offset)
+;   A       = mode
+;   stack+2 = offset   (4 bytes, little-endian: lo word at +2, hi word at +4)
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: AF, HL, DE, BC, IX
+;==============================================================================
+_dos2_seek::
+        ld     ix, #0
+        add    ix, sp
+        ld     a, (_file_handle)
+        ld     b, a                     ; B = handle tracked by dos2_open
+        ld     e, 2(ix)                 ; DE = offset low word
+        ld     d, 3(ix)
+        ld     l, 4(ix)                 ; HL = offset high word
+        ld     h, 5(ix)
+        ld     c, #_SEEK
+        jp     BDOS
+
+;==============================================================================
+; dos2_get_current directory — return current directory
+;
+; __sdcccall(1):  uint8_t dos2_get_current_directory(uint8_t drive, char *current_path)
+;    A = drive number (0 = current, 1 = A: etc)
+;   DE = pointer to 64 byte buffer
+;
+; Returns:
+;   A = error_code
+;
+; Clobbers: BC
+;==============================================================================
+_dos2_get_current_directory::
+        ld     c, #_GETCD
+        ld     b, a                     ; B = current drive
+        jp     BDOS
+
+;==============================================================================
+; dos2_change_current_directory — change current directory
+;
+; __sdcccall(1):  uint8_t dos2_change_current_directory(const char *path)
+;   HL = new directory path
+;
+; Returns:
+;   A = error_code
+;
+; Clobbers: DE, BC
+;==============================================================================
+_dos2_change_current_directory::
+        ex      de, hl                   ; DE = new directory path
+        ld      c, #_CHDIR
+        jp      BDOS
+
+;==============================================================================
+; dos2_terminate — terminate program with an error code
+;
+; __sdcccall(1):  void dos2_terminate(uint8_t error_code)
+;   A  = error_code
+;
+; Does not return.
+;
+; Clobbers: BC
+;==============================================================================
+_dos2_terminate::
+        ld     b, a                     ; B = error code
+        ld     c, #_TERM
+        jp     BDOS
+
+;==============================================================================
+; dos2_define_abort_exit_routine — set routine to be called at abort
+;
+; __sdcccall(1):  void dos2_define_abort_exit_routine(void (*routine)(void))
+;   HL = routine
+;
+; Clobbers: AF, HL, DE, BC
+;==============================================================================
+_dos2_define_abort_exit_routine::
+        ex     de, hl                   ; DE = routine
+        ld     c, #_DEFAB
+        jp     BDOS
+
+;==============================================================================
+; dos2_get_env — read a MSX-DOS 2 environment variable into a buffer
+;
+; __sdcccall(1):
+;   uint8_t dos2_get_env(const char *name, char *buf, const uint16_t buf_size)
+;   HL      = name
+;   DE      = buf
+;   stack+2 = buf_size
+;
+; Note: BDOS _GENV receives the buffer size in BC where C is the function
+;   number (0x6B). Only B (high byte) is free; keep buf_size <= 255 so the
+;   full size fits in B, with the low byte harmlessly fixed at 0x6B.
+;
+; Returns:
+;   A  = 0 on success, DOS error code on failure
+;
+; Clobbers: AF, HL, DE, BC, IX
+;==============================================================================
+_dos2_get_env::
+        ld     ix, #0
+        add    ix, sp
+        ld     b, 2(ix)                 ; B = buf_size high byte (low byte = C = _GENV)
+        ld     c, #_GENV
+        call   BDOS
+        pop    hl
+        pop    de
+        jp     (hl)
+
+;==============================================================================
+; Data
+;==============================================================================
+        .area   _DATA
+
+_file_handle:
+        .db 0
+
+        .globl  _g_file_info_block
+_g_file_info_block:
+        .ds     64          ; sizeof(DOS2_FILE_INFO_BLOCK) = 64 bytes
+;==============================================================================

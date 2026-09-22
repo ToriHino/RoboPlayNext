@@ -1,0 +1,603 @@
+;==============================================================================
+; dos2_mapper.z80  —  MSX-DOS 2.x mapper support
+;
+; By RoboSoft (c) 2026.  Released under the MIT License.
+;
+; Target  : MSX-DOS 2.x
+; CPU     : Z80
+; ABI     : SDCC 4.2+  __sdcccall(1)  (default since SDCC 4.1.12 / 4.2.0)
+; Assemble: sdasz80 -o dos2_mapper.rel dos2_mapper.s
+;           or include in an sdcc project: sdcc -mz80 ... dos2_mapper.z80
+;
+; mapper_handle_t (packed into a 16-bit register pair):
+;   H = MSX slot ID (FxxxSSPP)
+;   L = mapper segment number
+;
+; This source deliberately never reads the hardware mapper registers
+; ($FC-$FE). DOS2 GET_Pn is used for mapper segment state.
+;
+; Multi-mapper allocation uses ALL_SEG with B=20h, which requests
+; allocation from all mapper slots.
+;==============================================================================
+
+        .module  dos2_mapper
+
+;--- Extended BIOS / slot constants ------------------------------------------
+EXTBIO  .equ   0xFFCA          ; Extended BIOS entry point
+HOKVLD  .equ   0xFB20          ; Extended BIOS validity flag
+ENASLT  .equ   0x0024          ; Select slot into page
+
+EXPTBL  .equ   0xFCC1          ; Expanded slot table
+SLTTBL  .equ   0xFCC5          ; Secondary slot shadow table
+
+;--- EXTBIO mapper device/function numbers -----------------------------------
+MAPPER_DEVICE   .equ   4        ; EXTBIO device number for mapper support
+MAPPER_JUMPS    .equ   2        ; EXTBIO function: get mapper jump table
+MAPPER_VARTAB   .equ   1        ; EXTBIO function: get mapper variable table
+
+;--- DOS2 mapper jump-table offsets -------------------------------------------
+ALL_SEG .equ   0x00             ; Allocate segment (all mapper slots)
+FRE_SEG .equ   0x03             ; Free segment
+
+PUT_P0  .equ   0x18             ; Select segment into page 0
+GET_P0  .equ   0x1B             ; Get segment selected in page 0
+
+PUT_P1  .equ   0x1E             ; Select segment into page 1
+GET_P1  .equ   0x21             ; Get segment selected in page 1
+
+PUT_P2  .equ   0x24             ; Select segment into page 2
+GET_P2  .equ   0x27             ; Get segment selected in page 2
+
+        .area  _CODE
+
+;==============================================================================
+; Public API routines (called from C code) follow.
+;==============================================================================
+
+;==============================================================================
+; dos2_mapper_init — detect and initialize DOS2 mapper support
+;
+; __sdcccall(1):  uint8_t dos2_mapper_init(void)
+; No parameters.
+;
+; EXTBIO mapper function 2 returns:
+;   A  = total mapper segments
+;   B  = primary mapper slot number
+;   C  = primary mapper free segments
+;   HL = mapper jump table
+;
+; Returns:
+;   A  = 0 if DOS2 mapper support is unavailable
+;   A  = 1 if initialized
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_init::
+        ld     a, (_mapper_initialized)
+        or     a
+        jr     nz, .already_initialized
+
+        ; SP not in page 3 -> EXTBIO forbidden
+        ld     hl, #0
+        add    hl, sp
+        ld     a, h
+        cp     #0xC0
+        jr     c, .not_available
+
+        ; No extended BIOS at all
+        ld     a, (HOKVLD)
+        rrca
+        jr     nc, .not_available
+
+        push   ix
+        push   iy
+
+        ; Request mapper variable tables
+        xor    a
+        ld     d, #MAPPER_DEVICE
+        ld     e, #MAPPER_VARTAB
+        call   EXTBIO
+        ld     (_mapper_vartab), hl
+
+        ; Request mapper support jump table
+        xor    a
+        ld     d, #MAPPER_DEVICE
+        ld     e, #MAPPER_JUMPS
+        call   EXTBIO
+
+        pop    iy
+        pop    ix
+
+        ; With A=0 on entry, non-zero A means mapper support exists.
+        or     a
+        jr     z, .not_available
+
+        ; Save mapper information
+        ld     (_mapper_total), a
+
+        ld     a, b
+        ld     (_mapper_primary_slot), a
+
+        ld     a, c
+        ld     (_mapper_primary_free), a
+
+        ; Save jump table
+        ld     (_mapper_jump), hl
+
+        ld     a, #1
+        ld     (_mapper_initialized), a
+
+.already_initialized:
+        ld     a, #1
+        ret
+
+.not_available:
+        xor    a
+        ret
+
+;==============================================================================
+; dos2_mapper_shutdown — mark mapper support as uninitialized
+;
+; __sdcccall(1):  void dos2_mapper_shutdown(void)
+; No parameters.
+;
+; Note: this deliberately does NOT restore page mappings. MSX-DOS 2
+;   restores the transient program's paging state when the program
+;   terminates; restoring page 1/2 here could page out the current
+;   code or stack. Explicitly free segments with mapper_free() when
+;   no longer needed.
+;
+; Clobbers: AF
+;==============================================================================
+_dos2_mapper_shutdown::
+        xor    a
+        ld     (_mapper_initialized), a
+        ret
+
+;==============================================================================
+; dos2_mapper_alloc — allocate a USER segment from all mapper slots
+;
+; __sdcccall(1):  dos2_mapper_handle_t dos2_mapper_alloc(void)
+; No parameters.
+;
+; ALL_SEG is called with:
+;   A = 0    user segment
+;   B = 20h  try all mapper slots (xxx=010: prefer primary, else any other)
+;
+; Returns:
+;   DE = handle (D = mapper slot ID, E = segment) on success
+;   DE = 0xFFFF on failure
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_alloc::
+        ld     a, (_mapper_initialized)
+        or     a
+        jr     z, .alloc_fail
+
+        ; Stack must not be in page 0/2
+        ld     hl, #0
+        add    hl, sp
+        bit    6, h
+        jr     z, .alloc_fail
+
+        ; xxx=010: prefer primary, else any other
+        ld     a, (_mapper_primary_slot)
+        or     #0x20
+        ld     b, a
+
+        ; User segment
+        xor    a
+
+        ld     hl, (_mapper_jump)
+        ld     de, #ALL_SEG
+        add    hl, de
+
+        call   _mapper_call_hl
+
+        jr     c, .alloc_fail
+
+        ; ALL_SEG returns:
+        ;   A = segment
+        ;   B = mapper slot ID
+        ld     e, a
+        ld     d, b
+        ret
+
+.alloc_fail:
+        ld     de, #0xffff
+        ret
+
+;==============================================================================
+; dos2_mapper_free — release a previously allocated segment
+;
+; __sdcccall(1):  uint8_t dos2_mapper_free(mapper_handle_t handle)
+;   HL = handle
+;        H = mapper slot ID
+;        L = segment
+;
+; FRE_SEG requires:
+;   A = segment
+;   B = mapper slot ID (primary mapper must be addressed as B=0)
+;
+; Returns:
+;   A  = 0 on success, 1 on error
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_free::
+        ld     a, (_mapper_initialized)
+        or     a
+        jr     z, .free_fail
+        ex     de, hl
+
+        ; Stack must not be in page 0/2
+        ld     hl, #0
+        add    hl, sp
+        bit    6, h
+        jr     z, .free_fail
+
+        ; Primary mapper must be addressed as B=0
+        ld     a, (_mapper_primary_slot)
+        cp     d
+        ld     b, d
+        jr     nz, .free_not_primary
+        ld     b, #0
+.free_not_primary:
+        ld     a, e
+        ld     hl, (_mapper_jump)
+        ld     de, #FRE_SEG
+        add    hl, de
+
+        call   _mapper_call_hl
+
+        jr     c, .free_fail
+
+        xor    a
+        ret
+
+.free_fail:
+        ld     a, #1
+        ret
+
+;==============================================================================
+; dos2_mapper_put_p1 — select handle's segment into CPU page 1
+; dos2_mapper_put_p2 — select handle's segment into CPU page 2
+;
+; __sdcccall(1):
+;   void dos2_mapper_put_p1(mapper_handle_t handle)
+;   void dos2_mapper_put_p2(mapper_handle_t handle)
+;   HL = handle
+;        H = mapper slot ID
+;        L = segment
+;
+; Selects the handle's mapper slot into the requested CPU page via
+; ENASLT, then selects its mapper segment using the DOS2 PUT_Pn
+; routine. The selected slot/segment remains active on return.
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_put_p1::
+        ld     a, #1
+        jr     .put_page
+
+_dos2_mapper_put_p2::
+        ld     a, #2
+
+.put_page:
+        ; A  = page number
+        ; HL = mapper handle
+        ld     d, a
+
+        ld     a, (_mapper_initialized)
+        or     a
+        ret    z
+
+        ld     a, h
+        and    l
+        inc    a
+        ret    z
+
+        ; Preserve the interrupt state across ENASLT.
+        ld     a, i
+        jp     pe, .interrupts_were_enabled
+        ; LD A,I can under-report IFF2; re-read
+        ld     a, i
+
+.interrupts_were_enabled:
+        push   af
+        push   hl
+        ld     e, h
+        ld     a, d
+        add    a, a
+        add    a, d
+        add    a, a
+        add    a, #PUT_P0
+
+        ld     c, a
+        ld     b, #0
+        ld     hl, (_mapper_jump)
+        add    hl, bc
+
+        ; [PUT_Pn entry]
+        push   hl
+        ld     a, d
+        rrca
+        rrca
+        ld     h, a
+        ld     a, e
+        call   ENASLT
+        pop    hl
+
+        ; Handle: C = segment
+        pop    bc
+        ld     a, c
+        call   _mapper_call_hl
+        pop    af
+        ret    po
+        ei
+        ret
+
+;==============================================================================
+; dos2_mapper_get_p0 — return handle currently selected in CPU page 0
+; dos2_mapper_get_p1 — return handle currently selected in CPU page 1
+; dos2_mapper_get_p2 — return handle currently selected in CPU page 2
+;
+; __sdcccall(1):  dos2_mapper_handle_t dos2_mapper_get_pN(void)
+; No parameters.
+;
+; GET_Pn obtains the segment from DOS2's internal mapper image.
+; _mapper_get_slot_h obtains the currently selected MSX slot.
+;
+; Returns:
+;   DE = handle (D = current slot ID, E = current mapper segment)
+;   DE = 0xFFFF if mapper support is not initialized
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_get_p0::
+        ld     hl, #0x0000 + GET_P0
+        jr     .get_common
+
+_dos2_mapper_get_p1::
+        ld     hl, #0x4000 + GET_P1
+        jr     .get_common
+
+_dos2_mapper_get_p2::
+        ld     hl, #0x8000 + GET_P2
+
+.get_common:
+        ld     a, (_mapper_initialized)
+        or     a
+        jr     z, .get_fail
+
+        ; [GET_Pn entry]
+        push   hl
+        call   _mapper_get_slot_h
+        ld     b, a
+        pop    hl
+        ld     e, l
+        ld     d, #0
+        ld     hl, (_mapper_jump)
+        add    hl, de
+        call   _mapper_call_hl
+
+        ld     e, a
+        ld     d, b
+        ret
+
+.get_fail:
+        ld     de, #0xffff
+        ret
+
+;==============================================================================
+; Detected and used segment information
+;==============================================================================
+
+;==============================================================================
+; dos2_mapper_get_total_segments — total mapper segments across all slots
+;
+; __sdcccall(1):  uint16_t dos2_mapper_get_total_segments(void)
+; No parameters.
+;
+; Returns:
+;   DE = sum of total-segment fields across the mapper variable table
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_dos2_mapper_get_total_segments::
+        ld     c, #1
+        jr     .sum_field
+
+;==============================================================================
+; dos2_mapper_get_free_segments — free mapper segments across all slots
+;
+; __sdcccall(1):  uint16_t dos2_mapper_get_free_segments(void)
+; No parameters.
+;
+; Returns:
+;   DE = sum of free-segment fields across the mapper variable table
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_mdos2_apper_get_free_segments::
+        ld     c, #2
+
+.sum_field:
+        ld     de, #0
+
+        ld     hl, (_mapper_vartab)
+        ld     a, h
+        or     l
+        jr     z, .sum_field_end
+
+        ld     b, #0
+.loop:
+        ; Slot address 0 = end of table
+        ld     a, (hl)
+        or     a
+        jr     z, .sum_field_end
+
+        push   hl
+        ld     b, #0
+        add    hl, bc                   ; HL -> field (C = offset)
+        ld     a, (hl)
+        pop    hl
+        add    a, e
+        ld     e, a
+        jr     nc, .no_carry
+        inc    d
+.no_carry:
+        push   bc
+        ld     bc, #8
+        add    hl, bc                   ; next 8-byte entry
+        pop    bc
+        jr     .loop
+
+.sum_field_end:
+        ret
+
+;==============================================================================
+; dos2_mapper_get_primary_slot — MSX slot ID of the primary mapper
+;
+; __sdcccall(1):  uint8_t dos2_mapper_get_primary_slot(void)
+; No parameters.
+;
+; Returns:
+;   A  = primary mapper slot ID, captured at mapper_init() time
+;
+; Clobbers: none
+;==============================================================================
+_dos2_mapper_get_primary_slot::
+        ld     a, (_mapper_primary_slot)
+        ret
+
+;==============================================================================
+; dos2_mapper_get_primary_free_segments — free segments on the primary mapper
+;
+; __sdcccall(1):  uint8_t dos2_mapper_get_primary_free_segments(void)
+; No parameters.
+;
+; Returns:
+;   A  = primary mapper free segments, captured at mapper_init() time
+;
+; Clobbers: none
+;==============================================================================
+_dos2_mapper_get_primary_free_segments::
+        ld     a, (_mapper_primary_free)
+        ret
+
+;==============================================================================
+; Internal helper routines follow.
+;==============================================================================
+
+;==============================================================================
+; _mapper_get_slot_h — get the MSX slot ID currently selected in a page
+;
+; Entry:
+;   H  = 00h, 40h, or 80h for page 0, 1, or 2
+;
+; Returns:
+;   A  = MSX slot ID, FxxxSSPP format
+;
+; Clobbers: AF, BC, DE, HL
+;==============================================================================
+_mapper_get_slot_h:
+        ld     d, h                     ; D = page selector (H is reused below)
+        in     a, (#0xA8)               ; primary slot register
+
+        ; --- primary slot of this page: shift its 2 bits down to bits 1-0
+        bit    7, d
+        jr     z, .primary_not_page2
+        rrca                            ; page 2: shift right by 4
+        rrca
+        rrca
+        rrca
+.primary_not_page2:
+        bit    6, d
+        jr     z, .primary_shift_done
+        rrca                            ; page 1: shift right by 2
+        rrca                            ; (page 2 gets 4+2 = 6 in total)
+.primary_shift_done:
+        and    #0x03
+        ld     c, a                     ; C = primary slot (0..3)
+
+        ; --- is that primary slot expanded?
+        ld     b, #0
+        ld     hl, #EXPTBL
+        add    hl, bc
+        ld     a, (hl)
+        and    #0x80
+        jr     z, .slot_id_done         ; not expanded: A = 0, result is just C
+        or     c
+        ld     c, a                     ; C = 1000 00PP (expanded flag + primary)
+
+        ; --- secondary slot of this page, from the SLTTBL shadow
+        and    #0x03
+        ld     e, a
+        ld     b, d                     ; B = page selector
+        ld     d, #0
+        ld     hl, #SLTTBL
+        add    hl, de
+        ld     a, (hl)                  ; A = secondary slot register shadow
+        bit    7, b
+        jr     z, .secondary_not_page2
+        rrca                            ; page 2: rotate right by 4 ...
+        rrca
+        rrca
+        rrca
+.secondary_not_page2:
+        bit    6, b
+        jr     nz, .secondary_shift_done
+        rlca                            ; ... then left by 2 (net right 2);
+        rlca                            ; page 0: left by 2
+.secondary_shift_done:
+        and    #0x0c                    ; keep SS in bits 3-2
+
+.slot_id_done:
+        or     c                        ; merge with F and PP
+        ret
+
+        .area  _DATA
+
+;==============================================================================
+; _mapper_call_hl — indirect-call helper
+;
+; Z80 has JP (HL) but no CALL (HL).
+;
+;   call   _mapper_call_hl
+;   ...
+; _mapper_call_hl:
+;   jp     (hl)
+;
+; The return address placed by CALL remains on the stack, so the
+; called DOS2 routine's RET returns directly to our caller.
+;
+; Clobbers: none (falls through to the called routine)
+;==============================================================================
+_mapper_call_hl::
+        jp     (hl)
+
+;==============================================================================
+; Data
+;==============================================================================
+        .area  _DATA
+
+_mapper_jump:
+        .dw     0
+
+_mapper_vartab:
+        .dw     0
+
+_mapper_total:
+        .db     0
+
+_mapper_primary_slot:
+        .db     0
+
+_mapper_primary_free:
+        .db     0
+
+_mapper_initialized:
+        .db     0
+;==============================================================================
