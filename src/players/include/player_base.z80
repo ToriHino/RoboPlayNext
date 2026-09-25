@@ -1,0 +1,49 @@
+;
+; RoboPlay for MSX
+; Created by RoboSoft in 2026
+;
+; player_base.z80
+;
+    .globl  _get_player_info
+    .globl  _get_song_title
+    .globl  _get_song_author
+    .globl  _get_song_description
+    .globl  _get_subsongs
+    .globl  _get_refresh_rate
+
+    .globl  _load
+    .globl  _rewind
+    .globl  _update
+
+    .area   _HEADER (ABS)
+
+    .org    0x4000
+
+    .db 0x52    ;R
+    .db 0x4F    ;O
+    .db 0x42    ;B
+    .db 0x4F    ;O
+    .db 0x50    ;P
+    .db 0x4C    ;L
+    .db 0x41    ;A
+    .db 0x59    ;Y
+    .db 0x45    ;E
+    .db 0x52    ;R
+
+    .db 0x03    ; Major version
+    .db 0x00    ; Minor version
+
+    .dw _get_player_info
+    .dw _get_song_title
+    .dw _get_song_author
+    .dw _get_song_description
+    .dw _get_subsongs
+    .dw _get_refresh_rate
+
+    .dw _load
+    .dw _rewind
+    .dw _update
+
+    .org    0x4100  ;RoboPlay player code start adress
+
+    .area   _CODE

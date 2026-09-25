@@ -1,0 +1,71 @@
+include ../../config.env
+
+CFLAGS += \
+	-I ./include \
+	-I ../include \
+	-I ../support/include \
+	-I ../support/opm_frequency_to_key/include
+
+# Library paths
+ifeq ($(OS),Windows_NT)
+LIBS :=
+else
+LIBS :=
+endif
+
+CODE := 0x4100
+DATA := 0x0000
+
+.DEFAULT_GOAL := all
+
+upper = $(shell echo $(1) | tr '[:lower:]' '[:upper:]')
+lower = $(shell echo $(1) | tr '[:upper:]' '[:lower:]')
+
+HEX2BIN := ../../tools/hex2bin-2.0/bin/hex2bin
+
+RELS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).rel)
+PLAYER_BASE_ASMFILES := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).base.rel)
+PLAYERS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY)
+DISKFILES := $(foreach s,$(SOURCES_C),$(DISK)/$(call upper,$(basename $(notdir $(s)))).PLY)
+
+$(HEX2BIN):
+	$(MAKE) -C ../../tools/hex2bin-2.0
+
+$(foreach s,$(SOURCES_C),$(eval $(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY: $(OUTPUT)/$(basename $(notdir $(s))).rel $(HEX2BIN)))
+
+.SECONDARY: $(PLAYER_BASE_ASMFILES)
+
+.PHONY: all clean
+
+all: $(PLAYER_BASE_ASMFILES) $(RELS) $(PLAYERS)
+
+$(OUTPUT)/%.PLY:
+ifeq ($(OS),Windows_NT)
+	@mkdir $(OUTPUT)
+	@..\..\tools\hex2bin-2.0\bin\hex2bin -e ply $(OUTPUT)\$(call lower,$*).ihx
+	@ren $(OUTPUT)\$(call lower,$*).ply $(call upper,$*).PLY
+	@copy $(OUTPUT)\$(call upper,$*).PLY $(DISK)
+else
+	@mkdir -p $(OUTPUT)
+	../../tools/hex2bin-2.0/bin/hex2bin -e ply $(OUTPUT)/$(call lower,$*).ihx
+	mv $(OUTPUT)/$(call lower,$*).ply $(OUTPUT)/$(call upper,$*).PLY
+	cp $(OUTPUT)/$(call upper,$*).PLY $(DISK)/$(call upper,$*).PLY
+endif
+
+$(OUTPUT)/%.base.rel: include/player_base.z80
+	@mkdir -p $(dir $@)
+	$(AS) -o $@ $<
+
+$(OUTPUT)/%.rel: src/%/*.c $(OUTPUT)/%.base.rel
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -I./$(OUTPUT) $(LDFLAGS) $(LIBS) --code-loc $(CODE) --data-loc $(DATA) $< $(OUTPUT)/$*.base.rel -o $(OUTPUT)/$*.ihx
+
+clean:
+ifeq ($(OS),Windows_NT)
+	@if exist $(OUTPUT) del /s/q $(OUTPUT)
+	@if exist $(OUTPUT) rmdir $(OUTPUT)
+	@if exist $(DISK) del /s/q $(DISKFILES)
+else
+	rm -rf $(OUTPUT)
+	rm -f $(DISKFILES)
+endif

@@ -1,0 +1,11 @@
+#pragma once
+
+#include <stdint.h>
+
+#define MAPPER_MAX_SEGMENTS 255
+
+void player_host_memory_bind_player_interface(void);
+
+uint8_t player_host_memory_allocate_segment(void);
+void player_host_memory_activate_segment(const uint8_t index);
+void player_host_memory_free_segments(void);

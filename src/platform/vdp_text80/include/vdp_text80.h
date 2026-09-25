@@ -29,8 +29,8 @@
  * ---------------------------------------------------------------------------
  *============================================================================*/
 
-#ifndef VDP_TEXT80_H
-#define VDP_TEXT80_H
+#ifndef __VDP_TEXT80_H
+#define __VDP_TEXT80_H
 
 #include <stdint.h>
 
@@ -256,4 +256,4 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
         vdp_fill_attribute((len), ((uint16_t)(pos) & 0x7FFF));  \
     } while (0)
 
-#endif /* VDP_TEXT80_H */
+#endif /* __VDP_TEXT80_H */

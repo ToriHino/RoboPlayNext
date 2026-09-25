@@ -1,0 +1,611 @@
+; ----------------------------------------------------------------------
+; Flat logical memory layer for MSX-DOS2
+;
+; Logical address:   32-bit byte address
+; Logical segment:   address >> 14        (16-bit index, so max 1 GiB)
+; CPU window:        8000h-BFFFh (page 2)
+; ----------------------------------------------------------------------
+
+.module flatmem
+
+.globl _flatmem_init
+.globl _flatmem_alloc
+.globl _flatmem_free
+.globl _flatmem_set_address
+.globl _flatmem_get_address
+.globl _flatmem_read8
+.globl _flatmem_read16
+.globl _flatmem_read32
+.globl _flatmem_read
+
+.globl _mapper_alloc
+.globl _mapper_free
+.globl _mapper_put_p2
+.globl _mapper_get_p2
+
+.area _CODE
+
+; ----------------------------------------------------------------------
+; uint8_t flatmem_init(mapper_handle_t *table, uint16_t capacity)
+;
+; __sdcccall(1): HL = table, DE = capacity.
+; Returns A = 0 ok, A = 1 if this module, the table or the stack lies in
+; page 2 (capacity is then forced to 0 so flatmem_alloc() fails closed).
+; Call flatmem_free() before re-initialising an allocated object.
+; ----------------------------------------------------------------------
+
+_flatmem_init::
+        ld      (_flat_table),hl
+        ld      (_flat_capacity),de
+
+        ld      hl,#0xffff
+        ld      (_flat_saved_p2),hl
+        call    _flat_reset
+
+        ; --- layout check: nothing may live in page 2 ---
+        ld      hl,#_flatmem_init       ; module code, first byte
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+        ld      hl,#_flat_code_end      ; module code, last byte
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+        ld      hl,#_flat_data_start    ; module data
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+        ld      hl,#_flat_data_end
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+        ld      hl,#0
+        add     hl,sp                   ; stack
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+
+        ld      hl,(_flat_capacity)     ; segment table, first and last byte
+        ld      a,h
+        or      l
+        jr      z,.init_ok
+        add     hl,hl                   ; 2 bytes per entry
+        ld      de,(_flat_table)
+        call    _flat_de_in_page2
+        jr      z,.init_layout_bad
+        add     hl,de
+        dec     hl
+        call    _flat_hl_in_page2
+        jr      z,.init_layout_bad
+
+.init_ok:
+        xor     a
+        ret
+
+.init_layout_bad:
+        ld      hl,#0
+        ld      (_flat_capacity),hl
+        ld      a,#1
+        ret
+
+
+; Z flag set if HL is in 8000h-BFFFh.  Clobbers A.
+_flat_hl_in_page2:
+        ld      a,h
+        and     #0xc0
+        cp      #0x80
+        ret
+
+; Z flag set if DE is in 8000h-BFFFh.  Clobbers A.
+_flat_de_in_page2:
+        ld      a,d
+        and     #0xc0
+        cp      #0x80
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint8_t flatmem_alloc(uint32_t byte_size)      HLDE = byte_size
+;
+; segments = ceil(byte_size / 4000h), must be 1..65535 and <= capacity.
+; Any previously allocated object is released first (and stays released
+; if this allocation fails).
+; Returns A = 0 success, A = 1 failure.
+; ----------------------------------------------------------------------
+
+_flatmem_alloc::
+        ld      a,h
+        and     #0xc0
+        jp      nz,.alloc_fail          ; >= 1 GiB: index would not fit
+
+        ld      a,d
+        and     #0x3f
+        or      e
+        ld      b,a                     ; B != 0: partial last segment
+
+        ld      a,d
+        rlca
+        rlca
+        and     #0x03
+        ld      c,a                     ; C = size bits 15..14
+
+        add     hl,hl
+        add     hl,hl                   ; HL = size bits 31..16 << 2
+        ld      a,l
+        or      c
+        ld      l,a                     ; HL = floor(size / 4000h)
+
+        ld      a,b
+        or      a
+        jr      z,.alloc_size_exact
+        inc     hl                      ; round up
+.alloc_size_exact:
+        ld      a,h
+        or      l
+        jp      z,.alloc_fail           ; size 0, or rounded past 65535
+
+        ex      de,hl                   ; DE = segments needed
+        ld      hl,(_flat_capacity)
+        or      a
+        sbc     hl,de
+        jp      c,.alloc_fail           ; table too small
+        ld      (_flat_requested),de
+
+        call    _flatmem_free_internal  ; release any previous object
+
+        ld      hl,(_flat_table)
+        ld      (_flat_cursor),hl
+
+.alloc_loop:
+        ld      hl,(_flat_count)
+        ld      de,(_flat_requested)
+        or      a
+        sbc     hl,de
+        jr      z,.alloc_done
+
+        call    _mapper_alloc           ; DE = handle, FFFFh = failure
+
+        ld      a,d
+        and     e
+        inc     a
+        jr      z,.alloc_rollback
+
+        ld      hl,(_flat_cursor)
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        inc     hl
+        ld      (_flat_cursor),hl
+
+        ld      hl,(_flat_count)
+        inc     hl
+        ld      (_flat_count),hl
+        jr      .alloc_loop
+
+.alloc_done:
+        call    _flat_map_current       ; map logical segment 0
+        xor     a
+        ret
+
+.alloc_rollback:
+        call    _flatmem_free_internal
+.alloc_fail:
+        ld      a,#1
+        ret
+
+
+; ----------------------------------------------------------------------
+; void flatmem_free(void)
+;
+; Releases all segments and puts the original page-2 mapping back.
+; ----------------------------------------------------------------------
+
+_flatmem_free::
+        call    _flatmem_free_internal
+
+        ld      hl,(_flat_saved_p2)
+        ld      a,h
+        and     l
+        inc     a
+        ret     z                       ; page 2 was never changed
+
+        ld      de,#0xffff
+        ld      (_flat_saved_p2),de
+        jp      _mapper_put_p2          ; HL = original handle
+
+
+_flatmem_free_internal:
+        ld      hl,(_flat_table)
+        ld      (_flat_cursor),hl
+
+.free_loop:
+        ld      hl,(_flat_count)
+        ld      a,h
+        or      l
+        jr      z,.free_done
+        dec     hl
+        ld      (_flat_count),hl
+
+        ld      hl,(_flat_cursor)
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      (_flat_cursor),hl
+
+        ex      de,hl                   ; HL = handle
+        call    _mapper_free
+        jr      .free_loop
+
+.free_done:
+        jp      _flat_reset
+
+
+; count = 0, segment = 0, ptr = 8000h, nothing mapped.
+_flat_reset:
+        ld      hl,#0
+        ld      (_flat_count),hl
+        ld      (_flat_segment),hl
+        ld      hl,#0x8000
+        ld      (_flat_ptr),hl
+        ld      hl,#0xffff
+        ld      (_flat_mapped_handle),hl
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint8_t flatmem_set_address(uint32_t address)      HLDE = address
+;
+; Returns A = 0 valid, A = 1 outside the allocated segments.
+; State is only modified when the address is valid.
+; ----------------------------------------------------------------------
+
+_flatmem_set_address::
+        ld      a,h
+        and     #0xc0
+        jr      nz,.set_invalid         ; segment index would not fit
+
+        ld      a,d
+        and     #0x3f
+        or      #0x80
+        ld      b,a
+        ld      c,e                     ; BC = new pointer 8000h | offset
+
+        ld      a,d
+        rlca
+        rlca
+        and     #0x03
+        ld      d,a
+        add     hl,hl
+        add     hl,hl
+        ld      a,l
+        or      d
+        ld      l,a                     ; HL = segment index
+        ex      de,hl                   ; DE = segment index
+
+        ld      hl,(_flat_count)
+        or      a
+        sbc     hl,de                   ; count - segment
+        jr      z,.set_invalid
+        jr      c,.set_invalid
+
+        ld      (_flat_segment),de      ; valid: commit
+        ld      (_flat_ptr),bc
+        call    _flat_map_current
+        xor     a
+        ret
+
+.set_invalid:
+        ld      a,#1
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint32_t flatmem_get_address(void)             returns HLDE
+;
+; (segment << 14) + (ptr - 8000h), computed without shifting loops.
+; ----------------------------------------------------------------------
+
+_flatmem_get_address::
+        ld      hl,(_flat_segment)
+        ld      a,l
+        and     #0x03
+        rrca
+        rrca                            ; A = (segment & 3) << 6
+        srl     h
+        rr      l
+        srl     h
+        rr      l                       ; HL = segment >> 2 (high word)
+
+        ld      de,(_flat_ptr)          ; D = ptr high, E = ptr low
+        ld      b,a
+        ld      a,d
+        and     #0x3f                   ; offset bits 13..8
+        or      b
+        ld      d,a
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint8_t flatmem_read8(void)                    returns A
+; ----------------------------------------------------------------------
+
+_flatmem_read8::
+        ld      hl,(_flat_ptr)
+        ld      a,(hl)
+        inc     hl
+        ld      (_flat_ptr),hl
+        bit     6,h                     ; H = C0h: left the window
+        ret     z
+        push    af
+        call    _flat_next_segment
+        pop     af
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint16_t flatmem_read16(void)                  returns DE (little endian)
+; ----------------------------------------------------------------------
+
+_flatmem_read16::
+        ld      hl,(_flat_ptr)
+        ld      a,h
+        cp      #0xbf
+        jr      nz,.read16_fast
+        ld      a,l
+        inc     a
+        jr      z,.read16_straddle      ; pointer == BFFFh
+
+.read16_fast:
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      (_flat_ptr),hl
+        bit     6,h
+        ret     z
+        push    de                      ; word ended exactly at C000h
+        call    _flat_next_segment
+        pop     de
+        ret
+
+.read16_straddle:
+        ld      a,(hl)                  ; low byte, last byte of the window
+        push    af
+        call    _flat_next_segment
+        ld      hl,(_flat_ptr)          ; 8000h
+        ld      d,(hl)                  ; high byte
+        inc     hl
+        ld      (_flat_ptr),hl
+        pop     af
+        ld      e,a
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint32_t flatmem_read32(void)                  returns HLDE (little endian)
+; ----------------------------------------------------------------------
+
+_flatmem_read32::
+        ld      hl,(_flat_ptr)
+        ld      a,h
+        cp      #0xbf
+        jr      nz,.read32_fast
+        ld      a,l
+        cp      #0xfd
+        jr      nc,.read32_straddle     ; pointer in BFFDh..BFFFh
+
+.read32_fast:
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ld      (_flat_ptr),hl
+        bit     6,h
+        jr      nz,.read32_ends_at_boundary
+        ld      h,b
+        ld      l,c
+        ret
+
+.read32_ends_at_boundary:               ; value ended exactly at C000h
+        push    bc
+        push    de
+        call    _flat_next_segment
+        pop     de
+        pop     hl
+        ret
+
+.read32_straddle:
+        call    _flatmem_read8          ; each call may switch segments
+        push    af
+        call    _flatmem_read8
+        push    af
+        call    _flatmem_read8
+        push    af
+        call    _flatmem_read8
+        ld      h,a
+        pop     af
+        ld      l,a
+        pop     af
+        ld      d,a
+        pop     af
+        ld      e,a
+        ret
+
+
+; ----------------------------------------------------------------------
+; uint8_t flatmem_read(void *dst, uint16_t size)   HL = dst, DE = size
+;
+; Returns A = 0 when all bytes were copied.
+; Returns A = 1 (nothing or only part copied) if dst..dst+size-1 overlaps
+; the window (8000h-BFFFh), or if the object ended before size bytes.
+; ----------------------------------------------------------------------
+
+_flatmem_read::
+        ld      a,d
+        or      e
+        jr      z,.read_complete
+
+        ; --- refuse destinations that touch 8000h-BFFFh ---
+        ; overlap  <=>  dst <= BFFFh  and  dst+size-1 >= 8000h
+        ld      a,h
+        cp      #0xc0
+        jr      nc,.read_dest_ok        ; dst >= C000h
+        push    hl
+        add     hl,de                   ; HL = dst + size
+        jr      c,.read_dest_overlap    ; end past FFFFh: covers 8000h
+        ld      a,h
+        cp      #0x80
+        jr      c,.read_dest_below      ; end <= 7FFFh
+        jr      nz,.read_dest_overlap   ; end > 8100h
+        ld      a,l
+        or      a
+        jr      nz,.read_dest_overlap   ; end in 8001h..80FFh
+.read_dest_below:
+        pop     hl                      ; end <= 8000h: clear of the window
+        jr      .read_dest_ok
+.read_dest_overlap:
+        pop     hl
+        ld      a,#1
+        ret
+.read_dest_ok:
+
+        ld      (_flat_dest),hl
+        ld      (_flat_remaining),de
+
+.read_loop:
+        ld      hl,(_flat_remaining)
+        ld      a,h
+        or      l
+        jr      z,.read_complete
+
+        ld      hl,(_flat_count)        ; object exhausted?
+        ld      de,(_flat_segment)
+        or      a
+        sbc     hl,de
+        jr      z,.read_short
+        jr      c,.read_short
+
+        ld      hl,#0xc000              ; available = C000h - ptr (1..4000h)
+        ld      de,(_flat_ptr)
+        or      a
+        sbc     hl,de
+        ld      b,h
+        ld      c,l                     ; BC = available
+        ld      de,(_flat_remaining)
+        or      a
+        sbc     hl,de                   ; available - remaining
+        jr      c,.read_chunk_ready     ; available smaller: keep BC
+        ld      b,d
+        ld      c,e                     ; remaining smaller: BC = remaining
+.read_chunk_ready:                      ; BC = chunk, always >= 1
+
+        ld      hl,(_flat_remaining)
+        or      a
+        sbc     hl,bc
+        ld      (_flat_remaining),hl
+
+        ld      hl,(_flat_ptr)
+        ld      de,(_flat_dest)
+        ldir
+        ld      (_flat_ptr),hl
+        ld      (_flat_dest),de
+
+        bit     6,h                     ; source reached C000h?
+        jr      z,.read_loop
+        call    _flat_next_segment      ; keeps the pointer invariant
+        jr      .read_loop
+
+.read_complete:
+        xor     a
+        ret
+
+.read_short:
+        ld      a,#1
+        ret
+
+
+; ----------------------------------------------------------------------
+; Map the current logical segment into page 2 (no-op if already there).
+; The original page-2 handle is saved the first time.
+; Everything the caller needs afterwards must be in memory or on the
+; stack: the mapper clobbers all registers.  Returns via mapper_put_p2.
+; ----------------------------------------------------------------------
+
+_flat_map_current:
+        ld      hl,(_flat_segment)
+        add     hl,hl
+        ld      de,(_flat_table)
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; DE = physical handle
+
+        ld      hl,(_flat_mapped_handle)
+        or      a
+        sbc     hl,de
+        ret     z                       ; already mapped
+
+        push    de
+        ld      hl,(_flat_saved_p2)
+        ld      a,h
+        and     l
+        inc     a
+        jr      nz,.map_have_original
+        call    _mapper_get_p2          ; DE = handle currently in page 2
+        ld      (_flat_saved_p2),de
+.map_have_original:
+        pop     hl                      ; HL = handle to map
+        ld      (_flat_mapped_handle),hl  ; before the call: HL is clobbered
+        jp      _mapper_put_p2          ; tail call, returns to our caller
+
+
+; ----------------------------------------------------------------------
+; Advance to the next logical segment after the pointer reached C000h.
+; At the end of the object the segment index is clamped to count, the
+; pointer restarts at 8000h and nothing is mapped.
+; ----------------------------------------------------------------------
+
+_flat_next_segment:
+        ld      hl,(_flat_segment)
+        inc     hl
+        ld      de,(_flat_count)
+        push    hl
+        or      a
+        sbc     hl,de                   ; next - count: carry = still inside
+        pop     hl
+        jr      c,.next_inside
+
+        ex      de,hl                   ; HL = count (clamp)
+        ld      (_flat_segment),hl
+        ld      hl,#0x8000
+        ld      (_flat_ptr),hl
+        ret
+
+.next_inside:
+        ld      (_flat_segment),hl
+        ld      hl,#0x8000
+        ld      (_flat_ptr),hl
+        jp      _flat_map_current
+
+_flat_code_end:
+        ret
+
+
+.area _DATA
+
+_flat_data_start:
+
+_flat_table:            .dw 0
+_flat_capacity:         .dw 0           ; 0 until flatmem_init() succeeds
+_flat_count:            .dw 0
+_flat_requested:        .dw 0
+_flat_cursor:           .dw 0
+_flat_segment:          .dw 0
+_flat_ptr:              .dw 0x8000
+_flat_mapped_handle:    .dw 0xffff
+_flat_saved_p2:         .dw 0xffff
+_flat_dest:             .dw 0
+_flat_remaining:        .dw 0
+
+_flat_data_end:
+        .db 0

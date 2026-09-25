@@ -1,0 +1,493 @@
+
+#include "player_interface.h"
+
+#include "midi_pac/MIDI-PAC.h"
+#include "moonsound/MoonSound.h"
+#include "msx_audio/MSX-AUDIO.h"
+#include "msx_midi/MSX-MIDI.h"
+#include "msx_music/MSX-MUSIC.h"
+#include "music_module/MusicModule.h"
+#include "playsoniq/PlaySoniq.h"
+#include "psg/MSX-PSG.h"
+#include "scc/Konami-SCC.h"
+#include "sfg/SFG-0x.h"
+#include "soundstar/SoundStar.h"
+
+#include "opl.h"
+
+#include "dialog.h"
+#include "msx_devices_availability.h"
+
+#include "player_host_audio_backend.h"
+#include "player_host_audio.h"
+
+/* Values returned by stubs when no device is selected */
+#define NO_DEVICE_READ_VALUE      0xFF  /* open bus */
+#define NO_DEVICE_STATUS_VALUE    0x00
+
+/* Upper bound on polls while waiting for an OPL4 wave load, so a missing or
+ * unresponsive MoonSound cannot hang the player. */
+#define OPL_WAVE_LOAD_MAX_POLLS   0xFFFF
+
+OPL_BACKEND g_opl_backend = OPL_BACKEND_NONE;
+OPLL_BACKEND g_opll_backend = OPLL_BACKEND_NONE;
+ADPCM_BACKEND g_adpcm_backend = ADPCM_BACKEND_NONE;
+MIDI_BACKEND g_midi_backend = MIDI_BACKEND_NONE;
+OPM_BACKEND g_opm_backend = OPM_BACKEND_NONE;
+PSG_BACKEND g_psg_backend = PSG_BACKEND_NONE;
+SAA1099_BACKEND g_saa1099_backend = SAA1099_BACKEND_NONE;
+SCC_BACKEND g_scc_backend = SCC_BACKEND_NONE;
+SID_BACKEND g_sid_backend = SID_BACKEND_NONE;
+
+static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
+static PLAYER_HOST_AUDIO_SELECTION    g_pending_selection;
+
+/* -------------------------------------------------------------------------
+ * No-op stubs (one per distinct signature)
+ * ---------------------------------------------------------------------- */
+
+static void stub_write_register(const uint8_t reg, const uint8_t value)
+{
+  (void)reg;
+  (void)value;
+}
+
+static uint8_t stub_read_register(const uint8_t reg)
+{
+  (void)reg;
+  return NO_DEVICE_READ_VALUE;
+}
+
+static uint8_t stub_read_status(void)
+{
+  return NO_DEVICE_STATUS_VALUE;
+}
+
+static void stub_write_data(const uint8_t * const data, const uint16_t size)
+{
+  (void)data;
+  (void)size;
+}
+
+static void stub_wait(void)
+{
+}
+
+static void stub_midi_1(uint8_t data)
+{
+  (void)data;
+}
+
+static void stub_midi_2(uint8_t data_1, uint8_t data_2)
+{
+  (void)data_1;
+  (void)data_2;
+}
+
+static void stub_midi_3(uint8_t data_1, uint8_t data_2, uint8_t data_3)
+{
+  (void)data_1;
+  (void)data_2;
+  (void)data_3;
+}
+
+static void stub_scc_waveform(const uint8_t channel, const uint8_t *waveform)
+{
+  (void)channel;
+  (void)waveform;
+}
+
+static void stub_scc_frequency(const uint8_t channel, const uint16_t frequency)
+{
+  (void)channel;
+  (void)frequency;
+}
+
+/* -------------------------------------------------------------------------
+ * OPL backends
+ * ---------------------------------------------------------------------- */
+
+typedef struct
+{
+  void    (*write_fm)(const uint8_t reg, const uint8_t value);
+  uint8_t (*read_fm)(const uint8_t reg);
+  void    (*write_fm_1)(const uint8_t reg, const uint8_t value);
+  uint8_t (*read_fm_1)(const uint8_t reg);
+  uint8_t (*read_status)(void);
+  void    (*write_wave)(const uint8_t reg, const uint8_t value);
+  void    (*write_wave_data)(const uint8_t * const data, const uint16_t size);
+  void    (*wait_wave_load)(void);
+} HOST_OPL_OPS;
+
+static void moonsound_wait_for_wave_load(void)
+{
+  uint16_t polls = OPL_WAVE_LOAD_MAX_POLLS;
+
+  while ((moonsound_read_status_register() & OPL_STATUS_LD_BIT) && --polls)
+  {
+  }
+}
+
+static const HOST_OPL_OPS g_opl_ops_none =
+{
+  stub_write_register,
+  stub_read_register,
+  stub_write_register,
+  stub_read_register,
+  stub_read_status,
+  stub_write_register,
+  stub_write_data,
+  stub_wait
+};
+
+/* MSX-AUDIO has a single register array and no wave memory */
+static const HOST_OPL_OPS g_opl_ops_msx_audio =
+{
+  msx_audio_write_fm_register,
+  msx_audio_read_fm_register,
+  stub_write_register,
+  stub_read_register,
+  msx_audio_read_status,
+  stub_write_register,
+  stub_write_data,
+  stub_wait
+};
+
+static const HOST_OPL_OPS g_opl_ops_moonsound =
+{
+  moonsound_write_fm_register_array_0,
+  moonsound_read_fm_register_array_0,
+  moonsound_write_fm_register_array_1,
+  moonsound_read_fm_register_array_1,
+  moonsound_read_status_register,
+  moonsound_write_wave_register,
+  moonsound_write_wave_data,
+  moonsound_wait_for_wave_load
+};
+
+static void player_host_bind_opl(const OPL_BACKEND backend)
+{
+  const HOST_OPL_OPS *ops;
+
+  switch (backend)
+  {
+    case OPL_BACKEND_MSX_AUDIO:
+      ops = &g_opl_ops_msx_audio;
+      break;
+    case OPL_BACKEND_MOONSOUND:
+      ops = &g_opl_ops_moonsound;
+      break;
+    default:
+      ops = &g_opl_ops_none;
+      break;
+  }
+
+  g_player_interface->write_opl_fm_register = ops->write_fm;
+  g_player_interface->read_opl_fm_register = ops->read_fm;
+  g_player_interface->write_opl_fm_register_1 = ops->write_fm_1;
+  g_player_interface->read_opl_fm_register_1 = ops->read_fm_1;
+  g_player_interface->read_opl_status = ops->read_status;
+  g_player_interface->write_opl_wave_register = ops->write_wave;
+  g_player_interface->write_opl_wave_data = ops->write_wave_data;
+  g_player_interface->wait_for_opl_wave_load = ops->wait_wave_load;
+}
+
+/* -------------------------------------------------------------------------
+ * MIDI backends
+ * ---------------------------------------------------------------------- */
+
+typedef struct
+{
+  void (*send_1)(const uint8_t data);
+  void (*send_2)(const uint8_t data_1, const uint8_t data_2);
+  void (*send_3)(const uint8_t data_1, const uint8_t data_2, const uint8_t data_3);
+} HOST_MIDI_OPS;
+
+static const HOST_MIDI_OPS g_midi_ops_none =
+{
+  stub_midi_1,
+  stub_midi_2,
+  stub_midi_3
+};
+
+static const HOST_MIDI_OPS g_midi_ops_msx_midi =
+{
+  msx_midi_send_data_1,
+  msx_midi_send_data_2,
+  msx_midi_send_data_3
+};
+
+static const HOST_MIDI_OPS g_midi_ops_midi_pac =
+{
+  midi_pac_send_data_1,
+  midi_pac_send_data_2,
+  midi_pac_send_data_3
+};
+
+static const HOST_MIDI_OPS g_midi_ops_music_module =
+{
+  music_module_send_midi_data_1,
+  music_module_send_midi_data_2,
+  music_module_send_midi_data_3
+};
+
+static void player_host_bind_midi(const MIDI_BACKEND backend)
+{
+  const HOST_MIDI_OPS *ops;
+
+  switch (backend)
+  {
+    case MIDI_BACKEND_MSX_MIDI:
+      ops = &g_midi_ops_msx_midi;
+      break;
+    case MIDI_BACKEND_MIDI_PAC:
+      ops = &g_midi_ops_midi_pac;
+      break;
+    case MIDI_BACKEND_MUSIC_MODULE:
+      ops = &g_midi_ops_music_module;
+      break;
+    default:
+      ops = &g_midi_ops_none;
+      break;
+  }
+
+  g_player_interface->send_midi_data_1 = ops->send_1;
+  g_player_interface->send_midi_data_2 = ops->send_2;
+  g_player_interface->send_midi_data_3 = ops->send_3;
+}
+
+/* -------------------------------------------------------------------------
+ * Single-backend device classes
+ * ---------------------------------------------------------------------- */
+
+static void player_host_bind_opll(const OPLL_BACKEND backend)
+{
+  if (backend == OPLL_BACKEND_MSX_MUSIC)
+  {
+    g_player_interface->write_opll_fm_register = msx_music_write_register;
+  }
+  else
+  {
+    g_player_interface->write_opll_fm_register = stub_write_register;
+  }
+}
+
+static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
+{
+  if (backend == ADPCM_BACKEND_MSX_AUDIO)
+  {
+    g_player_interface->write_adpcm_register = msx_audio_write_adpcm;
+    g_player_interface->write_adpcm_data = msx_audio_write_adpcm_data;
+  }
+  else
+  {
+    g_player_interface->write_adpcm_register = stub_write_register;
+    g_player_interface->write_adpcm_data = stub_write_data;
+  }
+}
+
+static void player_host_bind_opm(const OPM_BACKEND backend)
+{
+  if (backend == OPM_BACKEND_SFG)
+  {
+    g_player_interface->write_opm_register = sfg_write_register;
+    g_player_interface->read_opm_status = sfg_read_status_register;
+  }
+  else
+  {
+    g_player_interface->write_opm_register = stub_write_register;
+    g_player_interface->read_opm_status = stub_read_status;
+  }
+}
+
+static void player_host_bind_saa1099(const SAA1099_BACKEND backend)
+{
+  if (backend == SAA1099_BACKEND_SOUNDSTAR)
+  {
+    g_player_interface->write_saa1099_register = soundstar_write_register;
+    g_player_interface->read_saa1099_register = soundstar_read_register;
+  }
+  else
+  {
+    g_player_interface->write_saa1099_register = stub_write_register;
+    g_player_interface->read_saa1099_register = stub_read_register;
+  }
+}
+
+static void player_host_bind_scc(const SCC_BACKEND backend)
+{
+  if (backend == SCC_BACKEND_KONAMI)
+  {
+    g_player_interface->write_scc_register = scc_write_register;
+    g_player_interface->set_scc_waveform = scc_set_waveform;
+    g_player_interface->set_scc_frequency = scc_set_frequency;
+    g_player_interface->set_scc_volume = scc_set_volume;
+  }
+  else
+  {
+    g_player_interface->write_scc_register = stub_write_register;
+    g_player_interface->set_scc_waveform = stub_scc_waveform;
+    g_player_interface->set_scc_frequency = stub_scc_frequency;
+    g_player_interface->set_scc_volume = stub_write_register;
+  }
+}
+
+static void player_host_bind_sid(const SID_BACKEND backend)
+{
+  if (backend == SID_BACKEND_PLAYSONIQ)
+  {
+    g_player_interface->write_sid_register = playsoniq_sid_write_register;
+    g_player_interface->read_sid_register = playsoniq_sid_read_register;
+  }
+  else
+  {
+    g_player_interface->write_sid_register = stub_write_register;
+    g_player_interface->read_sid_register = stub_read_register;
+  }
+}
+
+/*
+ * TODO:
+ * PSG is bound unconditionally, PSG_BACKEND (NONE/SINGLE/DUAL/DARKY) is not consulted here
+ */
+static void player_host_bind_psg(void)
+{
+  g_player_interface->write_psg_register = psg_write_register;
+  g_player_interface->read_psg_register = psg_read_register;
+  g_player_interface->write_psg_register_1 = psg2_write_register;
+  g_player_interface->read_psg_register_1 = psg2_read_register;
+}
+
+/* Bind every device class according to the current g_*_backend selection */
+static void player_host_bind_backends(void)
+{
+  player_host_bind_opl(g_opl_backend);
+  player_host_bind_opll(g_opll_backend);
+  player_host_bind_adpcm(g_adpcm_backend);
+  player_host_bind_midi(g_midi_backend);
+  player_host_bind_opm(g_opm_backend);
+  player_host_bind_psg();
+  player_host_bind_saa1099(g_saa1099_backend);
+  player_host_bind_scc(g_scc_backend);
+  player_host_bind_sid(g_sid_backend);
+}
+
+/* -------------------------------------------------------------------------
+ * Selection handling
+ * ---------------------------------------------------------------------- */
+
+/* Filled by field name so struct reordering cannot silently swap devices */
+static void player_host_fill_device_flags(PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags)
+{
+  flags->darky_available = g_msx_devices_availability.darky_available;
+  flags->msx_audio_available = g_msx_devices_availability.msx_audio_available;
+  flags->moonsound_available = g_msx_devices_availability.moonsound_available;
+  flags->msx_midi_available = g_msx_devices_availability.msx_midi_available;
+  flags->midi_pac_available = g_msx_devices_availability.midi_pac_available;
+  flags->music_module_available = g_msx_devices_availability.music_module_available;
+  flags->msx_music_available = g_msx_devices_availability.msx_music_available;
+  flags->sfg_available = g_msx_devices_availability.sfg_available;
+  flags->psg_available = g_msx_devices_availability.psg_available;
+  flags->psg_2_available = g_msx_devices_availability.psg_2_available;
+  flags->soundstar_available = g_msx_devices_availability.soundstar_available;
+  flags->scc_available = g_msx_devices_availability.scc_available;
+  flags->playsoniq_available = g_msx_devices_availability.playsoniq_available;
+}
+
+/* No devices selected; OPL mode defaults to OPL4 and is only applied when the
+ * overlay sets set_opl_mode. */
+static void player_host_reset_pending_selection(void)
+{
+  g_pending_selection.opl_backend = OPL_BACKEND_NONE;
+  g_pending_selection.opll_backend = OPLL_BACKEND_NONE;
+  g_pending_selection.adpcm_backend = ADPCM_BACKEND_NONE;
+  g_pending_selection.midi_backend = MIDI_BACKEND_NONE;
+  g_pending_selection.opm_backend = OPM_BACKEND_NONE;
+  g_pending_selection.psg_backend = PSG_BACKEND_NONE;
+  g_pending_selection.saa1099_backend = SAA1099_BACKEND_NONE;
+  g_pending_selection.scc_backend = SCC_BACKEND_NONE;
+  g_pending_selection.sid_backend = SID_BACKEND_NONE;
+  g_pending_selection.opl_mode = OPL_MODE_OPL4;
+  g_pending_selection.set_opl_mode = false;
+}
+
+/* Make the given selection the active one (the g_*_backend globals) */
+static void player_host_publish_backends(const PLAYER_HOST_AUDIO_SELECTION * const selection)
+{
+  g_opl_backend = selection->opl_backend;
+  g_opll_backend = selection->opll_backend;
+  g_adpcm_backend = selection->adpcm_backend;
+  g_midi_backend = selection->midi_backend;
+  g_opm_backend = selection->opm_backend;
+  g_psg_backend = selection->psg_backend;
+  g_saa1099_backend = selection->saa1099_backend;
+  g_scc_backend = selection->scc_backend;
+  g_sid_backend = selection->sid_backend;
+}
+
+/* Once at startup, after MSX device detection */
+void player_host_audio_init(void)
+{
+  player_host_fill_device_flags(&g_device_flags);
+  player_host_audio_reset();
+}
+
+/* Once at startup, after MSX device detection */
+void player_host_audio_set_scc_slot(const uint8_t slot)
+{
+  scc_set_slot(slot);
+}
+
+/* Once at startup, after MSX device detection */
+void player_host_audio_set_sfg_slot(const uint8_t slot)
+{
+  sfg_set_slot(slot);
+}
+
+/*
+ * Clears the pending and the active selection.
+ */
+void player_host_audio_reset(void)
+{
+  player_host_reset_pending_selection();
+  player_host_publish_backends(&g_pending_selection);
+}
+
+/*
+ * Called by the player, possibly several times (one per device type it
+ * supports). Only accumulates into the pending selection; nothing is shown
+ * or bound until player_host_audio_apply_selection().
+ */
+static void player_host_use_audio_type(const AUDIO_TYPE type)
+{
+  player_host_audio_configure_backend(type, &g_device_flags, &g_pending_selection);
+}
+
+/*
+ * Called once by the host after the player has declared its devices. Shows
+ * the used devices, activates the selection and binds the drivers.
+ */
+void player_host_audio_apply_selection(void)
+{
+  dialog_show_used_devices(&g_pending_selection);
+
+  player_host_publish_backends(&g_pending_selection);
+
+  if (g_pending_selection.set_opl_mode && g_pending_selection.opl_backend == OPL_BACKEND_MOONSOUND)
+  {
+    moonsound_set_opl_mode(g_pending_selection.opl_mode);
+  }
+
+  player_host_bind_backends();
+}
+
+/*
+ * Must be called after the player image has been loaded at PLAYER_BASE_ADDRESS.
+ * Binds everything to the current active selection (stubs after a reset).
+ */
+void player_host_audio_bind_player_interface(void)
+{
+  g_player_interface->use_audio_type = player_host_use_audio_type;
+
+  player_host_bind_backends();
+}

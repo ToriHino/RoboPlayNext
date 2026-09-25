@@ -1,13 +1,651 @@
 /* 
- * Implementation file for dialog related functions
+ * Text UI dialog related functions
+ *
+ * This code ends up in page 1 and can be swapped out
  */
-
-#include "dialog.h"
 
 #pragma codeseg CODE_PAGE_1
 
-void dialog_init(void)
-{
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
 
+#include "vdp_text80.h"
+#include "dos2_functions.h"
+
+#include "msx_devices_availability.h"
+#include "player_host_audio_types.h"
+
+#include "patterns.h"
+#include "entry_list.h"
+
+/* Buffer to store the full path selected by the dialog.  */
+static char *g_dialog_selected_path_buf = NULL;
+static uint16_t g_dialog_selected_path_buf_size = 0;
+
+/* Temporary buffers used during dialog operations. */
+static char dialog_tmp_selected_name[64];
+static char dialog_tmp_current_dir[64];
+static char dialog_tmp_tmp[128];
+
+#define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
+#define GETPNT		0xf3fa	// (WORD) Address in the keyboard buffer where the next character is read
+
+#define  KEY_UP			30
+#define  KEY_DOWN		31
+#define  KEY_RIGHT	28
+#define  KEY_LEFT		29
+#define  KEY_ENTER	13
+#define  KEY_HOME		11
+
+volatile __at (PUTPNT) uint16_t varPUTPNT;
+volatile __at (GETPNT) uint16_t varGETPNT;
+
+#define PROGRAM_VERSION		"3.0"
+#define YEAR "2026"
+
+const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
+
+/* ------------------------------------------------------------------ */
+/* Device status table                                                */
+/*                                                                    */
+/* Single source of truth for the position, length and label of every */
+/* device shown in the device status panel. Used both for drawing the */
+/* panel and for highlighting the devices that are in use.            */
+/*                                                                    */
+/* The order of the table must match DIALOG_DEVICE_ID (C89 has no     */
+/* designated initializers); a compile-time check below enforces the  */
+/* entry count.                                                       */
+/* ------------------------------------------------------------------ */
+typedef enum
+{
+  DIALOG_DEVICE_PSG = 0,
+	DIALOG_DEVICE_MSX_MUSIC,
+	DIALOG_DEVICE_MSX_AUDIO,
+	DIALOG_DEVICE_MSX_MIDI,
+	DIALOG_DEVICE_MOONSOUND,
+	DIALOG_DEVICE_SCC,
+	DIALOG_DEVICE_SFG,
+	DIALOG_DEVICE_MUSIC_MODULE,
+	DIALOG_DEVICE_MIDI_PAC,
+	DIALOG_DEVICE_PSG_2,
+	DIALOG_DEVICE_SOUNDSTAR,
+	DIALOG_DEVICE_DARKY,
+	DIALOG_DEVICE_PLAYSONIQ,
+	DIALOG_DEVICE_COUNT
+} DIALOG_DEVICE_ID;
+
+typedef struct
+{
+	uint8_t row;
+	uint8_t column;
+	uint8_t length;
+	const char *content;
+	uint8_t flag_offset;	/* offsetof() the bool in MSX_DEVICES_AVAILABILITY */
+} DIALOG_DEVICE_ENTRY;
+
+/* The availability mark is drawn this many columns left of the label */
+#define DIALOG_DEVICE_MARK_OFFSET	2
+#define DIALOG_DEVICE_MARK			"\x97"
+
+/* The length is derived from the string literal, so it cannot get out of sync */
+#define DIALOG_DEVICE_ENTRY_INIT(row, column, text, member) \
+	{ (row), (column), (uint8_t)(sizeof(text) - 1), (text), \
+	  (uint8_t)offsetof(MSX_DEVICES_AVAILABILITY, member) }
+
+static const DIALOG_DEVICE_ENTRY dialog_device_table[] =
+{
+	DIALOG_DEVICE_ENTRY_INIT( 3, 67, "PSG", psg_available),	      	          /* DIALOG_DEVICE_PSG          */
+	DIALOG_DEVICE_ENTRY_INIT( 4, 67, "MSX-MUSIC", msx_music_available),		    /* DIALOG_DEVICE_MSX_MUSIC    */
+	DIALOG_DEVICE_ENTRY_INIT( 5, 67, "MSX-AUDIO", msx_audio_available),		    /* DIALOG_DEVICE_MSX_AUDIO    */
+	DIALOG_DEVICE_ENTRY_INIT( 6, 67, "MSX-MIDI", msx_midi_available),		      /* DIALOG_DEVICE_MSX_MIDI     */
+	DIALOG_DEVICE_ENTRY_INIT( 7, 67, "MoonSound", moonsound_available),		    /* DIALOG_DEVICE_MOONSOUND    */
+	DIALOG_DEVICE_ENTRY_INIT( 8, 67, "SCC", scc_available),					          /* DIALOG_DEVICE_SCC          */
+	DIALOG_DEVICE_ENTRY_INIT( 9, 67, "SFG-01/05", sfg_available),		          /* DIALOG_DEVICE_SFG          */
+	DIALOG_DEVICE_ENTRY_INIT(10, 67, "Music-Module", music_module_available),	/* DIALOG_DEVICE_MUSIC_MODULE */
+	DIALOG_DEVICE_ENTRY_INIT(11, 67, "MIDI-PAC", midi_pac_available),			    /* DIALOG_DEVICE_MIDI_PAC     */
+	DIALOG_DEVICE_ENTRY_INIT(12, 67, "Second PSG", psg_2_available),		      /* DIALOG_DEVICE_PSG_2        */
+	DIALOG_DEVICE_ENTRY_INIT(13, 67, "SoundStar", soundstar_available),		    /* DIALOG_DEVICE_SOUNDSTAR    */
+	DIALOG_DEVICE_ENTRY_INIT(14, 67, "Darky", darky_available),				        /* DIALOG_DEVICE_DARKY        */
+	DIALOG_DEVICE_ENTRY_INIT(15, 67, "PlaySoniq", playsoniq_available)			  /* DIALOG_DEVICE_PLAYSONIQ    */
+};
+
+/* Fails to compile (negative array size) if table and enum drift apart */
+typedef char dialog_device_table_size_check[
+	(sizeof(dialog_device_table) / sizeof(dialog_device_table[0]) == DIALOG_DEVICE_COUNT) ? 1 : -1];
+
+/* ------------------------------------------------------------------ */
+/* Used-device rules                                                  */
+/*                                                                    */
+/* Each rule links a UI device to one field of the player's audio     */
+/* selection: when that field holds the given value, the device is    */
+/* highlighted. A device may appear in several rules (e.g. when more  */
+/* than one backend value drives the same hardware).                  */
+/*                                                                    */
+/* The field is addressed by offset and size, so it works for the    */
+/* enum members of PLAYER_HOST_AUDIO_SELECTION whatever size the      */
+/* compiler gives them (1 or 2 bytes; no bit-fields).                 */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+	uint8_t device;			/* DIALOG_DEVICE_ID */
+	uint8_t field_offset;
+	uint8_t field_size;
+	uint16_t value;
+} DIALOG_USED_RULE;
+
+#define DIALOG_USED_RULE_INIT(device, member, val) \
+	{ (uint8_t)(device), \
+	  (uint8_t)offsetof(PLAYER_HOST_AUDIO_SELECTION, member), \
+	  (uint8_t)sizeof(((PLAYER_HOST_AUDIO_SELECTION *)0)->member), \
+	  (uint16_t)(val) }
+
+static const DIALOG_USED_RULE dialog_used_rules[] =
+{
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG,          psg_backend,     PSG_BACKEND_SINGLE),
+  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG,          psg_backend,     PSG_BACKEND_DUAL),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MUSIC,    opll_backend,    OPLL_BACKEND_MSX_MUSIC),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO,    opl_backend,     OPL_BACKEND_MSX_AUDIO),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO,    adpcm_backend,   ADPCM_BACKEND_MSX_AUDIO),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND,    opl_backend,     OPL_BACKEND_MOONSOUND),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MIDI,     midi_backend,    MIDI_BACKEND_MSX_MIDI),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MIDI_PAC,     midi_backend,    MIDI_BACKEND_MIDI_PAC),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MUSIC_MODULE, midi_backend,    MIDI_BACKEND_MUSIC_MODULE),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SFG,          opm_backend,     OPM_BACKEND_SFG),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG_2,        psg_backend,     PSG_BACKEND_DUAL),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SOUNDSTAR,    saa1099_backend, SAA1099_BACKEND_SOUNDSTAR),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SCC,          scc_backend,     SCC_BACKEND_KONAMI),
+  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_DARKY,        psg_backend,     PSG_BACKEND_DARKY),
+	DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PLAYSONIQ,    sid_backend,     SID_BACKEND_PLAYSONIQ)
+};
+
+#define DIALOG_USED_RULE_COUNT	(sizeof(dialog_used_rules) / sizeof(dialog_used_rules[0]))
+
+/* ------------------------------------------------------------------ */
+/* dialog_init                                                        */
+/*                                                                    */
+/* Initializes the dialog system. This function sets up the necessary */
+/* resources and configurations for the dialog rendering.             */
+/* ------------------------------------------------------------------ */
+void dialog_init(char *selected_path_buf, uint16_t size)
+{
+	// Remember resident buffer provided by caller
+	g_dialog_selected_path_buf = selected_path_buf;
+	g_dialog_selected_path_buf_size = size;
+
+	// Switch to SCREEN 0, 80 chars wide
+	vdp_init80();
+
+	// Clear the screen first to avoid any visual artifacts
+	vdp_cls();
+
+	// Load custom character patterns into VRAM
+	const int BYTES_PER_CHAR = 8;
+	const uint16_t total_bytes = (uint16_t)sizeof(charPatterns);
+  const uint16_t patternsBase = 0x1000;
+ 	const uint16_t dest = patternsBase + (FIRST_CUSTOM_CHAR * BYTES_PER_CHAR);
+	vdp_ram_to_vram(dest, (const uint8_t *)charPatterns, total_bytes);
+
+  // Set the highlighted text attribute to a default value (yellow on blue background)
+	vdp_set_colors(0x4bf4);
 }
 
+/* ------------------------------------------------------------------ */
+/* dialog_draw_main                                                   */
+/*                                                                    */
+/* Draws the main dialog on the screen. This function is responsible  */
+/* for rendering the main user interface elements of the application. */
+/* ------------------------------------------------------------------ */
+void dialog_draw_main(void)
+{
+	VDP_HLINE_AT(0, 0, 80, '\x80');
+	VDP_HLINE_AT(0, 19, 80, '\x80');
+	VDP_HLINE_AT(0, 23, 80, '\x80');
+
+	VDP_VLINE_AT(0, 0, 24, '\x81');
+	VDP_VLINE_AT(79, 0, 24, '\x81');
+
+	vdp_write_byte('\x82', 0);
+	vdp_write_byte('\x83', 79);
+	vdp_write_byte('\x84', 23*80);
+	vdp_write_byte('\x85', 23*80+79);
+	vdp_write_byte('\x93', 19*80);
+	vdp_write_byte('\x94', 19*80+79);
+
+	/* Vertical separator between file browser and info panel */
+	VDP_VLINE_AT(19, 0, 19, '\x16');
+	vdp_write_byte('\x96', 19);
+	vdp_write_byte('\x95', 19*80+19);
+
+	/* Horizontal separator between memory info and info panel */
+	VDP_HLINE_AT(20, 2, 59, '\x17');
+
+  /* Vertical seperator between file browser and detection info */
+	VDP_VLINE_AT(64, 3, 16, '\x16');
+	vdp_write_byte('\x98', 2*80+64);
+	vdp_write_byte('\x95', 19*80+64);
+
+	/* Author of RoboPlay */
+	VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr);
+
+	/* Labels for player info panel */
+	VDP_PRINT_AT(2, 20, 7, "Player:");
+	VDP_PRINT_AT(2, 21, 7, "Title :");
+	VDP_PRINT_AT(2, 22, 7, "Author:");
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_current_path                                           */
+/*                                                                    */
+/* Draws the current drive and directory path in the file browser     */
+/* section of the dialog.                                             */
+/* ------------------------------------------------------------------ */
+void dialog_draw_current_path(void)
+{
+	VDP_HLINE_AT(1, 0, 78, '\x80');
+	vdp_write_byte('\x96', 19);
+
+	VDP_PRINT_AT(2, 0, 2, "\x86 ");
+	vdp_putch(dos2_get_current_drive() + 'A');
+	vdp_print(2, ":\\");
+
+	char current_dir[64];
+	dos2_get_current_directory(0, current_dir);
+	vdp_print(strlen(current_dir), current_dir);
+	vdp_print(2, " \x87");
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_file_list                                              */
+/*                                                                    */
+/* Draws the list of drives, directories, and files in the file       */ 
+/* browser section of the dialog. This function retrieves the current */
+/* directory contents and renders them on the screen.                 */
+/* ------------------------------------------------------------------ */
+void dialog_draw_file_list(void)
+{
+	entry_list_build();
+	entry_list_set_first_visible_index(0);
+	entry_list_draw();
+	entry_list_highlight_first();
+	dialog_draw_current_path();
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_refresh_file_list                                           */
+/*                                                                    */
+/* Refreshes the file list in the dialog. This function rebuilds the  */
+/* list of drives, directories, and files based on the current        */
+/* working directory only.															              */
+/* ------------------------------------------------------------------ */
+void dialog_refresh_file_list(void)
+{
+	entry_list_build();
+}
+
+/* ------------------------------------------------------------------ */
+/* change_to_selected_dir                                             */
+/*                                                                    */
+/* Changes the current working directory to the selected directory.   */
+/* This function handles the logic for changing directories,          */
+/* including handling the ".." (parent directory) case and            */
+/* constructing the new directory path based on the current directory */
+/* and the selected directory name.                                   */
+/* ------------------------------------------------------------------ */
+void change_to_selected_dir(const char *name)
+{
+	if (strncmp(name, "..", 2) == 0)
+	{
+		dos2_change_current_directory("..");
+		return;
+	}
+
+	char new_dir[64];
+	memset(new_dir, 0, sizeof(new_dir));
+	char current_dir[64];
+	dos2_get_current_directory(0, current_dir);
+	if (current_dir[0] == '\0')
+	{
+		new_dir[0] = dos2_get_current_drive() + 'A';
+		new_dir[1] = ':';
+		new_dir[2] = '\\';
+		strncpy(new_dir + 3, name, sizeof(new_dir) - 3);
+	}
+	else
+	{
+		new_dir[0] = dos2_get_current_drive() + 'A';
+		new_dir[1] = ':';
+		new_dir[2] = '\\';
+		strncpy(new_dir + 3, current_dir, sizeof(new_dir) - 3);
+		strncat(new_dir, "\\", sizeof(new_dir) - strlen(new_dir) - 1);
+		strncat(new_dir, name, sizeof(new_dir) - strlen(new_dir) - 1);
+	}
+
+	int i = 0;
+	while (new_dir[i] != '\0')
+	{
+		if (new_dir[i] == ' ')
+			new_dir[i] = '\0';
+		i++;
+	}
+
+	dos2_change_current_directory(new_dir);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_handle_key                                                  */
+/*                                                                    */
+/* Processes a single key input and performs the corresponding action */
+/* based on the key pressed. This function handles navigation through */
+/* the file list, selection of drives and directories, and exiting    */
+/* the dialog. It returns true if the caller should exit the dialog,  */
+/* and false otherwise.                                               */
+/* ------------------------------------------------------------------ */
+bool dialog_handle_key(int key)
+{
+	if (key == 'q' || key == 'Q')
+	{
+		/* Clear the selected path buffer */
+		g_dialog_selected_path_buf[0] = '\0';
+		return true;
+	}
+
+	if (key == KEY_UP)
+	{
+		entry_list_highlight_previous();
+		return false;
+	}  
+
+	if (key == KEY_DOWN)
+	{
+		entry_list_highlight_next();
+		return false;
+	}
+
+	if (key == KEY_LEFT)
+	{
+		entry_list_scroll_page_up();
+		entry_list_draw();
+		entry_list_highlight_first();
+		return false;
+	}
+
+	if (key == KEY_RIGHT)
+	{
+		entry_list_scroll_page_down();
+		entry_list_draw();
+		entry_list_highlight_first();
+		return false;
+	}
+
+	if (key == KEY_HOME)
+	{
+		entry_list_set_first_visible_index(0);
+		entry_list_draw();
+		entry_list_highlight_first();
+		return false;
+	}
+
+	if (key == KEY_ENTER)
+	{
+		if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DRIVE)
+		{
+			uint8_t drive = entry_list_get_selected_name()[0] - 'A';
+			dos2_set_current_drive(drive);
+			dialog_draw_file_list();
+		}
+		else if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DIRECTORY)
+		{
+			change_to_selected_dir(entry_list_get_selected_name());
+			dialog_draw_file_list();
+		}
+		else if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_FILE)
+		{
+			/* Build full path: DRIVE:\[current_dir\]filename */
+			const char *name = entry_list_get_selected_name();
+			if (name)
+			{
+				strncpy(dialog_tmp_selected_name, name, sizeof(dialog_tmp_selected_name) - 1);
+				dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
+			}
+			dos2_get_current_directory(0, dialog_tmp_current_dir);
+			int idx = 0;
+			/* Drive letter */
+			dialog_tmp_tmp[0] = '\0';
+			dialog_tmp_tmp[idx++] = (char)(dos2_get_current_drive() + 'A');
+			dialog_tmp_tmp[idx++] = ':';
+			dialog_tmp_tmp[idx++] = '\\';
+			dialog_tmp_tmp[idx] = '\0';
+			if (dialog_tmp_current_dir[0] != '\0')
+			{
+				strncat(dialog_tmp_tmp, dialog_tmp_current_dir, sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
+				strncat(dialog_tmp_tmp, "\\", sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
+			}
+			strncat(dialog_tmp_tmp, dialog_tmp_selected_name, sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
+
+			/* Copy into resident buffer if provided */
+			if (g_dialog_selected_path_buf && g_dialog_selected_path_buf_size)
+			{
+				memset(g_dialog_selected_path_buf, 0, g_dialog_selected_path_buf_size);
+				/* Ensure we never write more than size-1 */
+				strncpy(g_dialog_selected_path_buf, dialog_tmp_tmp, g_dialog_selected_path_buf_size - 1);
+			}
+
+			/* Indicate to caller that dialog should exit so the application
+			 * can use `dialog_get_selected_path()` to retrieve the path. */
+			return true;
+		}
+
+		return false;
+	}
+
+	return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_control                                                     */
+/*                                                                    */
+/* Handles user input and controls the dialog interactions. This      */
+/* function processes keyboard input to navigate through the file     */
+/* list, select drives, directories, and files, and updates the       */
+/* dialog accordingly.  																							*/
+/* ------------------------------------------------------------------ */
+void dialog_control(void)
+{
+	bool exit = false;
+	while (!exit)
+	{
+		// Check if a key has been pressed
+		if (varPUTPNT != varGETPNT)
+		{
+			char key = dos2_direct_console_io();
+			if (dialog_handle_key((int)key))
+				exit = true;
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_device_is_available                                         */
+/*                                                                    */
+/* Reads the availability flag of a table entry. Every member of      */
+/* MSX_DEVICES_AVAILABILITY is a bool, so it is addressed via the     */
+/* offset stored in the table.                                        */
+/* ------------------------------------------------------------------ */
+bool dialog_device_is_available(const MSX_DEVICES_AVAILABILITY * const availability, const DIALOG_DEVICE_ENTRY *entry)
+{
+	return *((const bool *)((const uint8_t *)availability + entry->flag_offset));
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_device_status                                          */
+/*                                                                    */
+/* Draws the list of MSX devices and whether each one is detected.    */
+/* ------------------------------------------------------------------ */
+void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY * const availability)
+{
+	uint8_t i;
+
+	if (!availability)
+	{
+		return;
+	}
+
+	for (i = 0; i < DIALOG_DEVICE_COUNT; i++)
+	{
+		const DIALOG_DEVICE_ENTRY *entry = &dialog_device_table[i];
+
+		VDP_PRINT_AT(entry->column, entry->row, entry->length, entry->content);
+		vdp_locate(entry->column - DIALOG_DEVICE_MARK_OFFSET, entry->row);
+		if (dialog_device_is_available(availability, entry))
+		{
+			vdp_print(1, DIALOG_DEVICE_MARK);
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_highlight_device                                            */
+/*                                                                    */
+/* Highlights (blinks) the label of a single device in the panel,     */
+/* using the position and length from the device table.               */
+/* ------------------------------------------------------------------ */
+void dialog_highlight_device(uint8_t id)
+{
+	const DIALOG_DEVICE_ENTRY *entry = &dialog_device_table[id];
+
+	VDP_FILL_ATTR_BLINK(entry->length, entry->column + 80 * entry->row);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_selection_value                                             */
+/*                                                                    */
+/* Reads the selection field a rule refers to (1 or 2 bytes, little   */
+/* endian as on the Z80).                                             */
+/* ------------------------------------------------------------------ */
+uint16_t dialog_selection_value(const PLAYER_HOST_AUDIO_SELECTION * const selection, const DIALOG_USED_RULE *rule)
+{
+	const uint8_t *p = (const uint8_t *)selection + rule->field_offset;
+
+	if (rule->field_size == 1)
+	{
+		return p[0];
+	}
+	return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_show_used_devices                                           */
+/*                                                                    */
+/* Shows used devices by highlighting these on the UI                 */
+/* ------------------------------------------------------------------ */
+void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selection)
+{
+	uint8_t i;
+
+	if (!selection)
+	{
+		return;
+	}
+
+	for (i = 0; i < DIALOG_USED_RULE_COUNT; i++)
+	{
+		const DIALOG_USED_RULE *rule = &dialog_used_rules[i];
+
+		if (dialog_selection_value(selection, rule) == rule->value)
+		{
+			dialog_highlight_device(rule->device);
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_reset_used_devices                                          */
+/*                                                                    */
+/* Resets all device labels in the device panel back to the normal    */
+/* attribute, removing any highlight set by dialog_show_used_devices. */
+/* ------------------------------------------------------------------ */
+void dialog_reset_used_devices(void)
+{
+	uint8_t i;
+
+	for (i = 0; i < DIALOG_DEVICE_COUNT; i++)
+	{
+		const DIALOG_DEVICE_ENTRY *entry = &dialog_device_table[i];
+
+		VDP_FILL_ATTR_NORMAL(entry->length, entry->column + 80 * entry->row);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_memory_info                                            */
+/*                                                                    */
+/* Draws the total free memory information in the info panel section  */
+/* of the dialog. This function updates the displayed memory          */
+/* information based on the provided total and used RAM in KB.        */
+/* ------------------------------------------------------------------ */
+void dialog_draw_memory_info(uint16_t total_ram_in_kb, uint16_t used_ram_in_kb)
+{
+	VDP_PRINT_AT(24, 1, 30, "Total free song memory found: ");
+	vdp_print_uint(total_ram_in_kb);
+	vdp_print(13, "KB / In use: ");
+	vdp_print_uint(used_ram_in_kb);
+	vdp_print(4, "KB  ");
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_clear_player_info                                           */
+/*                                                                    */
+/* Clears the player information (player name, title, author) in the  */
+/* info panel section of the dialog. This function clears the         */
+/* displayed player information.     																	*/
+/* ------------------------------------------------------------------ */
+void dialog_clear_player_info(void)
+{
+	VDP_HLINE_AT(10, 20, 69, ' ');
+	VDP_HLINE_AT(10, 21, 69, ' ');
+	VDP_HLINE_AT(10, 22, 69, ' ');
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_player_info                                            */
+/*                                                                    */
+/* Draws the player information (player name, title, author) in the   */
+/* info panel section of the dialog. This function updates the        */
+/* displayed player information based on the provided parameters.     */
+/* ------------------------------------------------------------------ */
+void dialog_draw_player_info(const char *player, const char *title, const char *author)
+{
+	// Clear previous info
+	dialog_clear_player_info(); 
+
+	// Draw new info
+	VDP_PRINT_AT(10, 20, strlen(player), player);
+	VDP_PRINT_AT(10, 21, strlen(title), title);
+	VDP_PRINT_AT(10, 22, strlen(author), author);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_show_message                                                */
+/*                                                                    */
+/* Shows the provided message in a designated area of the dialog.     */
+/* ------------------------------------------------------------------ */
+void dialog_show_message(const char *message)
+{
+	// Clear the area where the message will be displayed
+	VDP_HLINE_AT(1, 23, 78, ' ');
+	
+	// Display the message at the bottom of the screen
+	VDP_PRINT_AT(1, 23, strlen(message), message);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_get_selected_path                                           */
+/*                                                                    */
+/* Returns the path as selected in the dialog                         */
+/* ------------------------------------------------------------------ */
+const char *dialog_get_selected_path(void)
+{
+  return g_dialog_selected_path_buf;
+}

@@ -9,7 +9,11 @@ CFLAGS += \
 	-I ../platform/dos2_functions/include \
 	-I ../platform/dos2_mapper/include \
 	-I ../platform/vdp_text80/include \
-	-I ../text_ui/include
+	-I ../text_ui/include \
+	-I ../timers/include \
+	-I ../msx_devices/include \
+	-I ../player_host/include \
+	-I ../players/include
 
 # Output binary names
 IHX := $(OUTPUT)/$(TARGET).ihx
@@ -19,11 +23,19 @@ COM := $(OUTPUT)/$(TARGET).COM
 ifeq ($(OS),Windows_NT)
 LIBS := \
 	..\..\build\platform\platform.lib \
-	..\..\build\text_ui\text_ui.lib
+	..\..\build\support\support.lib \
+	..\..\build\player_host\player_host.lib \
+	..\..\build\msx_devices\msx_devices.lib \
+	..\..\build\text_ui\text_ui.lib \
+	..\..\build\timers\timers.lib
 else
 LIBS := \
 	../../build/platform/platform.lib \
-	../../build/text_ui/text_ui.lib
+	../../build/support/support.lib \
+	../../build/player_host/player_host.lib \
+	../../build/msx_devices/msx_devices.lib \
+	../../build/text_ui/text_ui.lib \
+	../../build/timers/timers.lib
 endif
 
 DISKFILE := $(DISK)/$(TARGET).COM

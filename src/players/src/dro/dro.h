@@ -1,0 +1,71 @@
+/*
+ * DOSBox Raw OPL player implementation for RoboPlay
+ */
+
+ #pragma once
+
+#include <stdint.h>
+
+// Supported DRO file types
+typedef enum
+{
+  DRO_TYPE_0_1,
+  DRO_TYPE_2_0 
+} DRO_TYPE;
+
+// Supported chip types
+typedef enum
+{
+  CHIP_TYPE_OPL2,
+  CHIP_TYPE_OPL3,
+  CHIP_TYPE_DUAL_OPL2,
+} CHIP_TYPE;
+
+// Structure representing the generic part of the header of a .dro file
+typedef struct 
+{
+  char signature[8];
+  uint16_t version_major;
+  uint16_t version_minor;
+} DRO_HEADER;
+
+// Structure representing the header of a .dro 1.0 or 1.1 file
+typedef struct
+{
+  uint32_t length_ms;
+  uint32_t length_bytes;
+  uint8_t  hardware_type;
+  uint8_t  hardware_extra[3];
+} DRO1_HEADER;
+
+// Structure representing the header of a .dro 2.0 file
+typedef struct
+{
+  uint32_t length_pairs;
+  uint32_t length_ms;
+  uint8_t  hardware_type;
+  uint8_t  format;
+  uint8_t  compression;
+  uint8_t  short_delay_code;
+  uint8_t  long_delay_code;
+  uint8_t  code_map_length;   
+} DRO2_HEADER;
+
+
+// Global variables
+static DRO_TYPE g_dro_type;
+
+static DRO_HEADER g_dro_header;
+static DRO1_HEADER g_dro1_header;
+static DRO2_HEADER g_dro2_header;
+
+static uint8_t g_code_map[256];
+
+static uint16_t g_delay_counter;
+static uint32_t g_index_pointer;
+
+static bool g_high_opl_chip;
+
+// Local functions
+void handle_dro_1_update(void);
+void handle_dro_2_update(void);

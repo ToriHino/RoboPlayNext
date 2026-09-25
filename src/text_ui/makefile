@@ -1,9 +1,8 @@
 LIB := text_ui.lib
 
-EXTRA_CFLAGS += -I ../platform/dos2/include
+EXTRA_CFLAGS += -I ../platform/dos2_functions/include
+EXTRA_CFLAGS += -I ../platform/dos2_mapper/include
 EXTRA_CFLAGS += -I ../platform/vdp_text80/include
-EXTRA_CFLAGS += -I ../platform/overlay/include
-EXTRA_CFLAGS += -I ../overlays/include
 EXTRA_CFLAGS += -I ../msx_devices/include
 EXTRA_CFLAGS += -I ../player_host/include
 EXTRA_CFLAGS += -I ../text_ui/include

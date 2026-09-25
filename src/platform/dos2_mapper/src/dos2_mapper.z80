@@ -22,6 +22,15 @@
 
         .module  dos2_mapper
 
+;--- BIOS entry points -------------------------------------------------------
+        .globl RDSLT
+        .globl WRSLT
+        .globl ENASLT
+
+RDSLT   .equ   0x000C          ; Read from indicated slot at indicated page
+WRSLT   .equ   0x0014          ; Write to indicated slot at indicated page
+ENASLT  .equ   0x0024          ; Switches indicated slot at indicated page on perpetually
+
 ;--- Extended BIOS / slot constants ------------------------------------------
 EXTBIO  .equ   0xFFCA          ; Extended BIOS entry point
 HOKVLD  .equ   0xFB20          ; Extended BIOS validity flag
@@ -420,7 +429,7 @@ _dos2_mapper_get_total_segments::
 ;
 ; Clobbers: AF, BC, DE, HL
 ;==============================================================================
-_mdos2_apper_get_free_segments::
+_dos2_mapper_get_free_segments::
         ld     c, #2
 
 .sum_field:
