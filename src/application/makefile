@@ -9,6 +9,7 @@ CFLAGS += \
 	-I ../platform/dos2_functions/include \
 	-I ../platform/dos2_mapper/include \
 	-I ../platform/vdp_text80/include \
+	-I ../platform/keyboard/include \
 	-I ../text_ui/include \
 	-I ../timers/include \
 	-I ../msx_devices/include \

@@ -1,3 +1,6 @@
+#ifndef __DOS2_MAPPER_H
+#define __DOS2_MAPPER_H
+
 /*==============================================================================
  * dos2_mapper.h  —  MSX-DOS 2.x mapper support
  *
@@ -39,9 +42,6 @@
  * slot routines. It is NOT a mapper segment number.
  * ---------------------------------------------------------------------------
  *============================================================================*/
-
-#ifndef __DOS2_MAPPER_H
-#define __DOS2_MAPPER_H
 
 #include <stdint.h>
 

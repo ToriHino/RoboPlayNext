@@ -1,5 +1,5 @@
 # RoboPlay platform library makefile
-# Builds all subfolders into a single platform.lib
+# Builds all subfolders into a single support.lib
 
 include ../../config.env
 
@@ -7,20 +7,20 @@ LIB := support.lib
 
 TARGET := $(OUTPUT)/$(LIB)
 
-# Find all C and Z80 sources in subfolders recursively
-SOURCES_C := $(wildcard */**/*.c)
-SOURCES_Z80 := $(wildcard */**/*.z80)
-SOURCES_S := $(wildcard */**/*.s)
+# Proper recursive wildcard (Make's $(wildcard) does NOT support ** globbing,
+# so */**/*.c only ever matches files exactly two directories deep).
+rwildcard = $(wildcard $1$2) $(foreach d,$(wildcard $1*),$(call rwildcard,$d/,$2))
 
-# Also check current directory
-SOURCES_C += $(wildcard *.c)
-SOURCES_Z80 += $(wildcard *.z80)
-SOURCES_S += $(wildcard *.s)
+SOURCES_C   := $(call rwildcard,,*.c)
+SOURCES_Z80 := $(call rwildcard,,*.z80)
+SOURCES_S   := $(call rwildcard,,*.s)
 
-# Convert to object paths inside build/
-OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
-OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
-OBJS_S := $(patsubst %.s,$(OUTPUT)/%.rel,$(SOURCES_S))
+# Convert to object paths inside build/.
+# NOTE: each source type gets its own object suffix (.c.rel / .z80.rel / .s.rel)
+# so a .c and .z80 file sharing the same base name never collide on the same output path.
+OBJS_C   := $(patsubst %.c,$(OUTPUT)/%.c.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.z80.rel,$(SOURCES_Z80))
+OBJS_S   := $(patsubst %.s,$(OUTPUT)/%.s.rel,$(SOURCES_S))
 
 .PHONY: all clean
 
@@ -32,17 +32,17 @@ $(TARGET): $(OBJS_C) $(OBJS_Z80) $(OBJS_S)
 	$(AR) -rcD $@ $(OBJS_C) $(OBJS_Z80) $(OBJS_S)
 
 # Compile C sources
-$(OUTPUT)/%.rel: %.c
+$(OUTPUT)/%.c.rel: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Assemble Z80 sources
-$(OUTPUT)/%.rel: %.z80
+$(OUTPUT)/%.z80.rel: %.z80
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 
 # Assemble S sources
-$(OUTPUT)/%.rel: %.s
+$(OUTPUT)/%.s.rel: %.s
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 

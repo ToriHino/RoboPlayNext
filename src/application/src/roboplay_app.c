@@ -7,17 +7,15 @@
 #include "dos2_functions.h"
 #include "dos2_mapper.h"
 #include "vdp_text80.h"
+#include "keyboard.h"
 
 #include "dialog.h"
 #include "timers.h"
 #include "player_host.h"
 
-#define KB_ROW_ESC   7
-#define KB_BIT_ESC   0x04   /* bit 2 */
+void roboplay_app_play_selected_path(const char *selected_path);
 
-__sfr __at 0xA9 PPI_B;      /* Register B - column input */
-__sfr __at 0xAA PPI_C;      /* Register C - row select (bits 0-3) */
-
+static uint8_t keys[KBD_NUM_ROWS];
 
 /* ------------------------------------------------------------------ */
 /* roboplay_app_init                                                  */
@@ -34,33 +32,43 @@ void roboplay_app_init(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* esc_pressed                                                        */
+/* roboplay_app_main_loop                                             */
 /*                                                                    */
-/* Checks if the ESC key is currently pressed on the keyboard.        */
-/* This function reads the keyboard state and returns true if the ESC */
-/* key is pressed, and false otherwise.                               */
+/* Handle the main loop of the application                            */
 /* ------------------------------------------------------------------ */
-
-bool esc_pressed(void)
+void roboplay_app_main_loop(void)
 {
-    unsigned char old_c, col;
+  dialog_draw_main();
+  dialog_draw_memory_info(dos2_mapper_get_total_segments() * 16, dos2_mapper_get_free_segments() * 16);
+  dialog_draw_device_status(&g_msx_devices_availability);
+  dialog_draw_file_list();
 
-    old_c = PPI_C;
-    PPI_C = (old_c & 0xF0) | KB_ROW_ESC;
+  /* Enter the main application loop, which will handle user input and playback. */
+  bool exit_requested = false;
+  while (!exit_requested)
+  {
+     /* Enter the dialog control loop/ */
+     dialog_control();
 
-    /* settling delay */
-    __asm
-        nop
-        nop
-    __endasm;
+    /* Use selected path from dialog if available */
+    const char *selected_path = dialog_get_selected_path();
+    if (selected_path && selected_path[0] != '\0')
+    {
+      /* Play the selected path. */
+      roboplay_app_play_selected_path(selected_path);
 
-    col = PPI_B;
+      /* Reset the player host after playback to ensure a clean state for the next selection. */
+      player_host_reset();
 
-    /* restore row select so we don't leave a click/LED bit disturbed
-       if something else (BIOS on return, etc.) expects it */
-    PPI_C = old_c;
-
-    return (col & KB_BIT_ESC) == 0;   /* 0 = pressed */
+      /* Refressh file list after playback */
+      dialog_refresh_file_list();  
+    }
+    else
+    {
+      /* No path selected, exit the application. */
+      exit_requested = true;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -102,8 +110,11 @@ void roboplay_app_play_selected_path(const char *selected_path)
   g_player_interface->rewind(0);
   while (g_player_interface->update())
   {
+    /* Scan the keyboard */
+    kbd_scan(keys);
+
     /* Exit playback if ESC is pressed. */
-    if(esc_pressed()) break;
+    if(KBD_DOWN(keys, MSXKEY_ESC)) break;
 
     /* Wait for the next timer tick to occur. */
     while (!timers_next_tick_occurred());
@@ -126,44 +137,4 @@ void roboplay_app_play_selected_path(const char *selected_path)
 
   /* Update memory info */
   dialog_draw_memory_info(player_host_total_segment_count() * 16, 0);
-}
-
-/* ------------------------------------------------------------------ */
-/* roboplay_app_main_loop                                             */
-/*                                                                    */
-/* Handle the main loop of the application                            */
-/* ------------------------------------------------------------------ */
-void roboplay_app_main_loop(void)
-{
-  dialog_draw_main();
-  dialog_draw_memory_info(dos2_mapper_get_total_segments() * 16, dos2_mapper_get_free_segments() * 16);
-  dialog_draw_device_status(&g_msx_devices_availability);
-  dialog_draw_file_list();
-
-  /* Enter the main application loop, which will handle user input and playback. */
-  bool exit_requested = false;
-  while (!exit_requested)
-  {
-     /* Enter the dialog control loop/ */
-     dialog_control();
-
-    /* Use selected path from dialog if available */
-    const char *selected_path = dialog_get_selected_path();
-    if (selected_path && selected_path[0] != '\0')
-    {
-      /* Play the selected path. */
-      roboplay_app_play_selected_path(selected_path);
-
-      /* Reset the player host after playback to ensure a clean state for the next selection. */
-      player_host_reset();
-
-      /* Refressh file list after playback */
-      dialog_refresh_file_list();  
-    }
-    else
-    {
-      /* No path selected, exit the application. */
-      exit_requested = true;
-    }
-  }
 }

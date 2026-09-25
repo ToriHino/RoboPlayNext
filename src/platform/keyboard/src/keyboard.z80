@@ -1,0 +1,28 @@
+; keyboard.s -- MSX keyboard matrix row read via direct PPI I/O.
+; Assemble with sdasz80 as part of an SDCC z80 build; link normally.
+;
+; By RoboSoft (c) 2026.  Released under the MIT License.
+;
+;   unsigned char kbd_read_row(unsigned char row) __sdcccall(1);
+;
+; row (0-10) selects a matrix row; returns the 8 column bits for that
+; row, bit N = column N, bit == 0 means that key is pressed.
+;
+; ABI: SDCC calling convention version 1 (__sdcccall(1), the SDCC
+; default since 4.1.12). A single 8-bit parameter is passed directly in
+; register A, and an 8-bit return value is passed back in register A -
+; no stack frame needed. IX must be preserved across the call; all
+; other registers are free to use.
+
+    .module keyboard
+    .area _CODE
+
+PPI_ROW_SELECT  == 0xAA        ; write: bits 0-3 select the matrix row
+PPI_ROW_READ    == 0xA9        ; read: column bits for the selected row
+
+_kbd_read_row::
+    and  #0x0F                  ; row arg already in A; clamp to 0-15
+    out  (PPI_ROW_SELECT), a
+    nop                         ; let the row-select latch settle
+    in   a, (PPI_ROW_READ)      ; result already ends up in A
+    ret

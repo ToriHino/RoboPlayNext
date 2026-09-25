@@ -11,23 +11,7 @@
 static dos2_mapper_handle_t g_original_P1;
 static dos2_mapper_handle_t g_original_P2;
 
-/* ------------------------------------------------------------------ */
-/* app_bootstrap_abort_exit                                           */
-/*                                                                    */
-/* Aborts and exits the application, performing necessary cleanup.    */
-/* ------------------------------------------------------------------ */
-void app_bootstrap_abort_exit(void)
-{
-  // Clear the screen before exiting
-  vdp_cls();
-
-  // Restore original P1 and P2 memory segments
-  dos2_mapper_put_p1(g_original_P1);
-  dos2_mapper_put_p2(g_original_P2);
-
-  // Shutdown MSX-DOS2 mapper support
-  dos2_mapper_shutdown();
-}
+void app_bootstrap_abort_exit(void);
 
 /* ------------------------------------------------------------------ */
 /* main                                                               */
@@ -55,4 +39,22 @@ int main(char **argv, int argc)
 
   // Return to DOS
   return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* app_bootstrap_abort_exit                                           */
+/*                                                                    */
+/* Aborts and exits the application, performing necessary cleanup.    */
+/* ------------------------------------------------------------------ */
+void app_bootstrap_abort_exit(void)
+{
+  // Clear the screen before exiting
+  vdp_cls();
+
+  // Restore original P1 and P2 memory segments
+  dos2_mapper_put_p1(g_original_P1);
+  dos2_mapper_put_p2(g_original_P2);
+
+  // Shutdown MSX-DOS2 mapper support
+  dos2_mapper_shutdown();
 }

@@ -1,3 +1,6 @@
+#ifndef __DOS2_FUNCTIONS_H
+#define __DOS2_FUNCTIONS_H
+
 /*==============================================================================
  * dos2_functions.h  —  MSX-DOS 2.x function support
  *
@@ -31,9 +34,6 @@
  *   return uint32_t            HL, DE
  * ---------------------------------------------------------------------------
  *============================================================================*/
-
-#ifndef __DOS2_FUNCTIONS_H
-#define __DOS2_FUNCTIONS_H
 
 #include <stdint.h>
 
