@@ -3,6 +3,8 @@
 
 include ../../config.env
 
+CFLAGS += -I ../platform/dos2_mapper/include
+
 LIB := support.lib
 
 TARGET := $(OUTPUT)/$(LIB)

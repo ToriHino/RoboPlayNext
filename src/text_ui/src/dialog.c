@@ -19,10 +19,9 @@
 
 #include "patterns.h"
 #include "entry_list.h"
+#include "dialog.h"
 
-/* Buffer to store the full path selected by the dialog.  */
-static char *g_dialog_selected_path_buf = NULL;
-static uint16_t g_dialog_selected_path_buf_size = 0;
+extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
 /* Temporary buffers used during dialog operations. */
 static char dialog_tmp_selected_name[64];
@@ -168,12 +167,8 @@ static const DIALOG_USED_RULE dialog_used_rules[] =
 /* Initializes the dialog system. This function sets up the necessary */
 /* resources and configurations for the dialog rendering.             */
 /* ------------------------------------------------------------------ */
-void dialog_init(char *selected_path_buf, uint16_t size)
+void dialog_init(void)
 {
-	// Remember resident buffer provided by caller
-	g_dialog_selected_path_buf = selected_path_buf;
-	g_dialog_selected_path_buf_size = size;
-
 	// Switch to SCREEN 0, 80 chars wide
 	vdp_init80();
 
@@ -347,7 +342,7 @@ bool dialog_handle_key(int key)
 	if (key == 'q' || key == 'Q')
 	{
 		/* Clear the selected path buffer */
-		g_dialog_selected_path_buf[0] = '\0';
+		g_dialog_selected_path[0] = '\0';
 		return true;
 	}
 
@@ -424,13 +419,11 @@ bool dialog_handle_key(int key)
 			}
 			strncat(dialog_tmp_tmp, dialog_tmp_selected_name, sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
 
-			/* Copy into resident buffer if provided */
-			if (g_dialog_selected_path_buf && g_dialog_selected_path_buf_size)
-			{
-				memset(g_dialog_selected_path_buf, 0, g_dialog_selected_path_buf_size);
-				/* Ensure we never write more than size-1 */
-				strncpy(g_dialog_selected_path_buf, dialog_tmp_tmp, g_dialog_selected_path_buf_size - 1);
-			}
+			/* Copy into resident buffer */
+      memset(g_dialog_selected_path, 0, sizeof(g_dialog_selected_path));
+      
+      /* Ensure we never write more than size-1 */
+      strncpy(g_dialog_selected_path, dialog_tmp_tmp, sizeof(g_dialog_selected_path) - 1);
 
 			/* Indicate to caller that dialog should exit so the application
 			 * can use `dialog_get_selected_path()` to retrieve the path. */
@@ -638,14 +631,4 @@ void dialog_show_message(const char *message)
 	
 	// Display the message at the bottom of the screen
 	VDP_PRINT_AT(1, 23, strlen(message), message);
-}
-
-/* ------------------------------------------------------------------ */
-/* dialog_get_selected_path                                           */
-/*                                                                    */
-/* Returns the path as selected in the dialog                         */
-/* ------------------------------------------------------------------ */
-const char *dialog_get_selected_path(void)
-{
-  return g_dialog_selected_path_buf;
 }

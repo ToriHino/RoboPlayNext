@@ -1,0 +1,136 @@
+#include "dos2_functions.h"
+
+#include "player_interface.h"
+
+#include "player_host_memory.h"
+#include "player_host_file.h"
+
+static bool g_file_open = false;
+static uint32_t g_file_position = 0;
+static uint32_t g_file_size = 0;
+
+// Check if a file exists by attempting to find it using the DOS2 API
+bool player_host_file_exists(const char * const file_name)
+{
+  if (!file_name)
+  {
+    return false;
+  }
+
+  return dos2_find_first(ATTR_NONE, file_name) == _OK;
+}
+
+// Open a file for reading and initialize the stream state
+void player_host_file_open(const char * const file_name)
+{
+  if (!file_name)
+  {
+    return;
+  }
+
+  if (g_file_open)
+  {
+    dos2_close();
+    g_file_open = false;
+  }
+
+  if (dos2_open(O_RDONLY, file_name) == _OK)
+  {
+    g_file_open = true;
+    g_file_position = 0;
+    g_file_size = g_file_info_block.filesize;
+  }
+}
+
+// Return if there is currently a file open
+bool player_host_file_is_open(void)
+{
+  return g_file_open;
+}
+
+// Return size of currently opened file
+uint32_t player_host_file_get_size(void)
+{
+  return g_file_size;
+}
+
+// Return current position within opened file
+uint32_t player_host_file_get_position(void)
+{
+  return g_file_position;
+}
+
+// Close the currently open file, if any
+void player_host_file_close(void)
+{
+  if (g_file_open)
+  {
+    dos2_close();
+    g_file_open = false;
+  }
+}
+
+// Seek to a specific position in the file
+uint32_t player_host_file_seek(const int32_t offset, const FILE_SEEK whence)
+{
+  int32_t base = 0;
+
+  if (!g_file_open)
+  {
+    return g_file_position;
+  }
+
+  switch (whence)
+  {
+    case FILE_SEEK_CURRENT:
+      base = (int32_t)g_file_position;
+      break;
+    case FILE_SEEK_END:
+      base = (int32_t)g_file_size;
+      break;
+    default:
+      break;
+  }
+
+  int32_t target = base + offset;
+  if (target < 0)
+  {
+    target = 0;
+  }
+
+  if (dos2_seek(SEEK_SET, (uint32_t)target) == _OK)
+  {
+    g_file_position = (uint32_t)target;
+  }
+
+  return g_file_position;
+}
+
+// Read a specified length of data from the file into the destination buffer
+uint16_t player_host_file_read(void * const destination, const uint16_t length)
+{
+  uint16_t bytes_read = 0;
+
+  if (!destination || !length || !g_file_open)
+  {
+    return 0;
+  }
+
+  if (dos2_read((uint8_t *)destination, length, &bytes_read) == _OK)
+  {
+    g_file_position += bytes_read;
+    return bytes_read;
+  }
+
+  return 0;
+}
+
+// Bind the player interface functions to the global player interface structure
+void player_host_file_bind_player_interface(void)
+{
+  g_player_interface->file_exists = player_host_file_exists;
+  g_player_interface->file_open = player_host_file_open;
+  g_player_interface->file_close = player_host_file_close;
+  g_player_interface->file_seek = player_host_file_seek;
+  g_player_interface->file_read = player_host_file_read;
+}

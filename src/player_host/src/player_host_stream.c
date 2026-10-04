@@ -1,10 +1,8 @@
-#include "dos2_functions.h"
-#include "dos2_mapper.h"
-
 #include "player_interface.h"
 
 #include "player_host_memory.h"
-#include "player_host_file_stream.h"
+#include "player_host_file.h"
+#include "player_host_stream.h"
 
 #define PLAYER_STREAM_BUFFER_SIZE 1024u
 #define PLAYER_STREAM_BUFFER ((uint8_t *)0xC000)
@@ -13,10 +11,6 @@
 #define PLAYER_STREAM_MAX_SEGMENTS 16u
 
 #define MAPPER_PAGE_BASE ((uint8_t *)0x8000)
-
-static bool g_file_open = false;
-static uint32_t g_file_position = 0;
-static uint32_t g_file_size = 0;
 
 static uint8_t *g_player_stream_buffer = PLAYER_STREAM_BUFFER;
 static uint32_t g_stream_length = 0;
@@ -64,182 +58,52 @@ static bool player_host_map_stream_position(const uint32_t position)
   return true;
 }
 
-// Reset the file stream state, closing any open files and 
-// releasing any allocated segments
-static void player_host_file_stream_reset_state(void)
-{
-  g_file_open = false;
-  g_file_position = 0;
-  g_file_size = 0;
-
-  g_stream_segment_count = 0;
-}
-
-// Check if a file exists by attempting to find it using the DOS2 API
-bool player_host_file_exists(const char * const file_name)
-{
-  if (!file_name)
-  {
-    return false;
-  }
-
-  return dos2_find_first(ATTR_NONE, file_name) == _OK;
-}
-
-// Open a file for reading and initialize the stream state
-void player_host_file_open(const char * const file_name)
-{
-  if (!file_name)
-  {
-    return;
-  }
-
-  if (g_file_open)
-  {
-    dos2_close();
-    g_file_open = false;
-  }
-
-  if (dos2_open(O_RDONLY, file_name) == _OK)
-  {
-    g_file_open = true;
-    g_file_position = 0;
-    g_file_size = g_file_info_block.filesize;
-  }
-}
-
-// Close the currently open file, if any
-void player_host_file_close(void)
-{
-  if (g_file_open)
-  {
-    dos2_close();
-    g_file_open = false;
-  }
-}
-
-// Seek to a specific position in the file
-uint32_t player_host_file_seek(const int32_t offset, const FILE_SEEK whence)
-{
-  int32_t base = 0;
-
-  if (!g_file_open)
-  {
-    return g_file_position;
-  }
-
-  switch (whence)
-  {
-    case FILE_SEEK_CURRENT:
-      base = (int32_t)g_file_position;
-      break;
-    case FILE_SEEK_END:
-      base = (int32_t)g_file_size;
-      break;
-    default:
-      break;
-  }
-
-  int32_t target = base + offset;
-  if (target < 0)
-  {
-    target = 0;
-  }
-
-  if (dos2_seek(SEEK_SET, (uint32_t)target) == _OK)
-  {
-    g_file_position = (uint32_t)target;
-  }
-
-  return g_file_position;
-}
-
-// Read a specified length of data from the file into the destination buffer
-uint16_t player_host_file_read(void * const destination, const uint16_t length)
-{
-  uint16_t bytes_read = 0;
-
-  if (!destination || !length || !g_file_open)
-  {
-    return 0;
-  }
-
-  if (dos2_read((uint8_t *)destination, length, &bytes_read) == _OK)
-  {
-    g_file_position += bytes_read;
-    return bytes_read;
-  }
-
-  return 0;
-}
-
-uint16_t player_host_file_read_to_segment(const uint16_t offset, const uint16_t length)
-{
-  uint16_t bytes_read = 0;
-
-  // TODO: read buffered when not on primary mapper
-
-  if(dos2_read(SONG_BASE + offset, length, &bytes_read) == _OK)
-    return bytes_read;
-
-  return 0;
-}
-
 // Read a specified length of data from the file into the stream
-bool player_host_file_read_to_stream(const uint32_t length)
+bool player_host_stream_read_from_file(const uint32_t length)
 {
-  uint32_t requested;
-  uint32_t copied;
-
   // If the file is not open, we cannot read to the stream
-  if (!g_file_open)
+  if (!player_host_file_is_open())
   {
     return false;
   }
 
   // If the requested length is zero, we want to read until the end of the file
-  requested = length;
-  copied = 0;
+  uint32_t requested = length;
+  uint32_t copied = 0;
+  uint32_t position = player_host_file_get_position();
   if (requested == 0)
   {
-    requested = (g_file_position < g_file_size) ? (g_file_size - g_file_position) : 0;
+    uint32_t size = player_host_file_get_size();
+    requested = (position < size) ? (size - position) : 0;
   }
 
   // Calculate the needed segment count
-  uint8_t segment_count = (uint8_t)((requested + MAPPER_SEGMENT_SIZE - 1u) / MAPPER_SEGMENT_SIZE);
-  if (segment_count > PLAYER_STREAM_MAX_SEGMENTS)
+  g_stream_segment_count = (uint8_t)((requested + MAPPER_SEGMENT_SIZE - 1u) / MAPPER_SEGMENT_SIZE);
+  if (g_stream_segment_count > PLAYER_STREAM_MAX_SEGMENTS)
   {
     return false;
-  }
-
-  // Allocate the required number of segments
-  for (uint8_t i = 0; i < segment_count; i++)
-  {
-    uint8_t index = player_host_memory_allocate_segment();
-    g_stream_segment_indexes[g_stream_segment_count] = index;
-    g_stream_segment_count++;
   }
 
   // Read the requested data from the file into the allocated mapper segments
   uint32_t remaining = requested;
   uint32_t total_read = 0;
-  for (uint8_t i = 0; i < segment_count; i++)
+  for (uint8_t i = 0; i < g_stream_segment_count; i++)
   {
     const uint16_t chunk_size = (uint16_t)min_u32(MAPPER_SEGMENT_SIZE, requested - total_read);
     uint16_t bytes_read = 0;
 
+    // Allocate and activated a new segments
+    g_stream_segment_indexes[i] = player_host_memory_allocate_segment();
     player_host_memory_activate_segment(g_stream_segment_indexes[i]);
-    if (dos2_read(MAPPER_PAGE_BASE, chunk_size, &bytes_read) != _OK)
-    {
-      return false;
-    }
+
+    // Read a chunk of data from the file into the mapper segment
+    bytes_read = player_host_file_read(MAPPER_PAGE_BASE, chunk_size);
 
     if (!bytes_read)
     {
       break;
     }
 
-    g_file_position += bytes_read;
     remaining -= bytes_read;
     total_read += bytes_read;
   }
@@ -251,9 +115,6 @@ bool player_host_file_read_to_stream(const uint32_t length)
 
   // Use the actual number of bytes read as the stream length
   requested = total_read;
-
-  // Restore the original segments after reading the data into the mapper segments
-  // TODO: player_host_memory_restore();
 
   // Initialize the stream state
   g_stream_length = requested;
@@ -267,6 +128,7 @@ bool player_host_file_read_to_stream(const uint32_t length)
 void player_host_stream_seek(uint32_t position)
 {
   g_stream_position = min_u32(position, g_stream_length);
+  player_host_map_stream_position(g_stream_position);
 }
 
 uint8_t player_host_stream_read_u8(void)
@@ -278,7 +140,8 @@ uint8_t player_host_stream_read_u8(void)
 
   uint8_t value = 0x00;
 
-  if (!player_host_map_stream_position(g_stream_position))
+  if ((g_stream_position % MAPPER_SEGMENT_SIZE) == 0 &&
+      !player_host_map_stream_position(g_stream_position))
   {
     return 0x00;
   }
@@ -306,7 +169,8 @@ uint8_t player_host_stream_peek_u8(void)
     return 0x00;
   }
 
-  if (!player_host_map_stream_position(g_stream_position))
+  if ((g_stream_position % MAPPER_SEGMENT_SIZE) == 0 &&
+      !player_host_map_stream_position(g_stream_position))
   {
     return 0x00;
   }
@@ -326,13 +190,22 @@ uint16_t player_host_stream_peek_u16(void)
     return low;
   }
 
-  if (!player_host_map_stream_position(position + 1u))
+  const uint8_t current_segment_index = (uint8_t)(position / MAPPER_SEGMENT_SIZE);
+  const uint8_t next_segment_index = (uint8_t)((position + 1u) / MAPPER_SEGMENT_SIZE);
+  if (next_segment_index != current_segment_index &&
+      !player_host_map_stream_position(position + 1u))
   {
     return low;
   }
 
   const uint16_t offset = (uint16_t)((position + 1u) % MAPPER_SEGMENT_SIZE);
-  return low | (uint16_t)(MAPPER_PAGE_BASE[offset] << 8);
+  const uint16_t value = low | (uint16_t)(MAPPER_PAGE_BASE[offset] << 8);
+  if (next_segment_index != current_segment_index)
+  {
+    player_host_map_stream_position(position);
+  }
+
+  return value;
 }
 
 // Check if the stream has reached its end, returning true if the current position is 
@@ -343,15 +216,9 @@ bool player_host_stream_at_end(void)
 }
 
 // Bind the player interface functions to the global player interface structure
-void player_host_file_stream_bind_player_interface(void)
+void player_host_stream_bind_player_interface(void)
 {
-  g_player_interface->file_exists = player_host_file_exists;
-  g_player_interface->file_open = player_host_file_open;
-  g_player_interface->file_close = player_host_file_close;
-  g_player_interface->file_seek = player_host_file_seek;
-  g_player_interface->file_read = player_host_file_read;
-  g_player_interface->file_read_to_segment = player_host_file_read_to_segment;
-  g_player_interface->file_read_to_stream = player_host_file_read_to_stream;
+  g_player_interface->stream_read_from_file = player_host_stream_read_from_file;
 
   g_player_interface->stream_seek = player_host_stream_seek;
   g_player_interface->stream_read_u8 = player_host_stream_read_u8;

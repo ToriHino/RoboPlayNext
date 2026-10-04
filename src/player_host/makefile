@@ -5,6 +5,7 @@ LIB := player_host.lib
 CFLAGS += -I ../platform/dos2_functions/include
 CFLAGS += -I ../platform/dos2_mapper/include
 CFLAGS += -I ../support/include
+CFLAGS += -I ../support/flatmem/include
 CFLAGS += -I ../msx_devices/include
 CFLAGS += -I ../players/include
 CFLAGS += -I ../timers/include

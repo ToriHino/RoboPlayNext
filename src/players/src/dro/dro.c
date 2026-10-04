@@ -136,7 +136,7 @@ bool load(const char* const file_name)
   }
 
   // Load the entire register dump into memory. 
-  bool result = g_player_interface->file_read_to_stream(data_size);
+  bool result = g_player_interface->stream_read_from_file(data_size);
 
   // And finally close the file
   g_player_interface->file_close();

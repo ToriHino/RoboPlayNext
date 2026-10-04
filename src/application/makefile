@@ -8,6 +8,7 @@ include ../../config.env
 CFLAGS += \
 	-I ../platform/dos2_functions/include \
 	-I ../platform/dos2_mapper/include \
+	-I ../support/include \
 	-I ../platform/vdp_text80/include \
 	-I ../platform/keyboard/include \
 	-I ../text_ui/include \

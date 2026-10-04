@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "dos2_functions.h"
+#include "dos2_mapper.h"
 
 #include "player_interface.h"
 
@@ -15,28 +16,47 @@
 
 #include "player_host_audio.h"
 #include "player_host_memory.h"
-#include "player_host_file_stream.h"
+#include "player_host_file.h"
+#include "player_host_stream.h"
+
+#include "page_mapping.h"
 
 char * g_player_name = 0xD000;
 const char * g_extension;
 
+dos2_mapper_handle_t g_player_segment;
+
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
+
+static void player_host_probe_devices_in_code_page_1(void *context)
+{
+  msx_devices_probe_and_reset((MSX_DEVICES_AVAILABILITY *)context);
+}
+
+static void player_host_reset_devices_in_code_page_1(void *context)
+{
+  msx_devices_reset((MSX_DEVICES_AVAILABILITY *)context);
+}
 
 void player_host_init(void)
 {
   // Detect MSX devices present
-  msx_devices_probe_and_reset(&g_msx_devices_availability);
+  page_mapping_run_on_p1(player_host_probe_devices_in_code_page_1, &g_msx_devices_availability);
 
   // Initialize the host audio part
   player_host_audio_init();
+
+  // Allocate a segment to use for the player
+  g_player_segment = dos2_mapper_alloc();
 }
 
 void player_host_reset(void)
 {
-  msx_devices_reset(&g_msx_devices_availability);
+  page_mapping_restore_default_page_2();
+  player_host_stream_reset();
+  page_mapping_run_on_p1(player_host_reset_devices_in_code_page_1, &g_msx_devices_availability);
 
   player_host_memory_free_segments();
-  player_host_stream_reset();
   player_host_audio_reset();
 }
 
@@ -61,16 +81,44 @@ static void find_player_name(const char* const song_name)
   strcat(g_player_name, ".PLY");
 }
 
-static void player_host_update_refresh_rate(void)
+void player_host_update_refresh_rate(void)
 {
   /* Configure timers to the player's requested refresh */
   float rate = g_player_interface->get_refresh_rate();
   timers_set_refresh(rate);
 }
 
+char *player_host_get_player_info(void)
+{
+  return g_player_interface->get_player_info();
+}
+
+char *player_host_get_song_title(void)
+{
+  return g_player_interface->get_song_title();
+}
+
+char *player_host_get_song_author(void)
+{
+  return g_player_interface->get_song_author();
+}
+
+void player_host_rewind(const uint8_t subsong)
+{
+  g_player_interface->rewind(subsong);
+}
+
+bool player_host_update(void)
+{
+  return g_player_interface->update();
+}
+
 void player_host_load_player(const char* const song_name)
 {
   find_player_name(song_name);
+
+  // Activate the player segment
+  dos2_mapper_put_p1(g_player_segment);
 
   // Load the player binary into memory
   uint16_t bytes_read;
@@ -86,9 +134,10 @@ void player_host_load_player(const char* const song_name)
   }
 
   // Bind the player interface to the RoboPlay framework
-  player_host_file_stream_bind_player_interface();
   player_host_memory_bind_player_interface();
   player_host_audio_bind_player_interface();
+  player_host_file_bind_player_interface();
+  player_host_stream_bind_player_interface();
 
   g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
 }
@@ -100,7 +149,4 @@ void player_host_load_song(const char* const song_name)
 
   // Activate the used audio devices by the loaded song
   player_host_audio_apply_selection();
-
-  /* Set initial refresh rate for the player */
-  player_host_update_refresh_rate();
 }

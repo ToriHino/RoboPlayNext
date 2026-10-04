@@ -20,6 +20,7 @@ uint8_t player_host_used_segment_count(void)
 
 uint8_t player_host_memory_allocate_segment(void)
 {
+  g_segments[g_next_free_segment_index] = dos2_mapper_alloc();
   return g_next_free_segment_index++;
 }
 
@@ -30,6 +31,11 @@ void player_host_memory_activate_segment(const uint8_t index)
 
 void player_host_memory_free_segments(void)
 {
+  for (uint8_t i = 0; i < g_next_free_segment_index; i++)
+  {
+    dos2_mapper_free(g_segments[i]);
+  }
+
   g_next_free_segment_index = 0;
 }
 

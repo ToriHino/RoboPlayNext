@@ -4,7 +4,8 @@
  * Defines the interface that all music players use to connect to the main application
  */
 
-#pragma once
+#ifndef PLAYER_INTERFACE_H
+#define PLAYER_INTERFACE_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -90,7 +91,7 @@ typedef struct
   uint8_t get_subsongs(void);
 
   /*
-   * Get the initial playback refresh rate required by the player.
+   * Get the playback refresh rate required by the player.
    * Returns the refresh rate in Hz (e.g. 50.0 for PAL, 60.0 for NTSC).
    */
   float (*get_refresh_rate)(void);
@@ -128,11 +129,19 @@ typedef struct
   /* -------------------------------------------------------------------------
    * Audio support — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
-  void (*use_audio_type)(const AUDIO_TYPE type);
+  
+  /*
+   * Used by players to indicate which audio type(s) they use
+   */
+   void (*use_audio_type)(const AUDIO_TYPE type);
 
   /* -------------------------------------------------------------------------
    * Timing control — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
+
+   /*
+    * Used by players to indicate a request to read the new refresh rate
+    */
   void (*update_refresh_rate)(void);
   
   /* -------------------------------------------------------------------------
@@ -172,18 +181,18 @@ typedef struct
    */
   uint16_t (*file_read_to_segment)(uint16_t offset, const uint16_t length);
 
-  /*
+  /* -------------------------------------------------------------------------
+   * Stream handling — RoboPlay framework callbacks
+   * ---------------------------------------------------------------------- */
+
+   /*
    * Reads bytes to a memory stream from the currently open file.
    * 
    * The player can use this read sequentially from the file to a memory stream. The data
    * will become accesible as a stream of bytes in memory, hiding the underlying mechanism
    * used by the framework to cache and access the data.
    */
-  bool (*file_read_to_stream)(const uint32_t length);
-
-  /* -------------------------------------------------------------------------
-   * Stream handling — RoboPlay framework callbacks
-   * ---------------------------------------------------------------------- */
+  bool (*stream_read_from_file)(const uint32_t length);
 
   /*
    * Seek to a specific location in the byte stream
@@ -422,3 +431,5 @@ typedef struct
 
 // Global entry point for the interface
 static PLAYER_INTERFACE * const g_player_interface = (PLAYER_INTERFACE *)PLAYER_BASE_ADDRESS;
+
+#endif /* PLAYER_INTERFACE_H */

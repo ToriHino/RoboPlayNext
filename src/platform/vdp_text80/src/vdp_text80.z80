@@ -61,15 +61,22 @@ ASCII_0  .equ   0x30            ; ASCII code for '0' (used in decimal printing)
 
 ;==============================================================================
 ; _vdp_wr_reg (internal) — write VDP register C with value in A
-; Clobbers: A
+; Clobbers: AF, B
 ;==============================================================================
 _vdp_wr_reg:
+        ld      b,  a
+        ld      a,  i
+        push    af                      ; P/V captures the previous IFF2 state
         di
+        ld      a,  b
         out     (VDP_ADDR), a
         ld      a,  c
         or      #0x80
-        ei
         out     (VDP_ADDR), a
+        pop     af
+        jp      po, 1$
+        ei
+1$:
         ret
  
 ;==============================================================================
@@ -86,14 +93,19 @@ _vdp_wr_reg:
 ; Clobbers: AF.
 ;==============================================================================
 _vdp_setwrt:
+        ld      a,  i
+        push    af                      ; P/V captures the previous IFF2 state
         di
         ld      a,  l
         out     (VDP_ADDR), a           ; low 8 bits of address
         ld      a,  h
         and     #0x3F                   ; keep bits 13:8 only
         or      #0x40                   ; bit 6 = 1 → write mode
-        ei                              ; interrupt delayed by 1 instruction
         out     (VDP_ADDR), a           ; upper 6 bits + write-mode flag
+        pop     af
+        jp      po, 1$
+        ei
+1$:
         ret
 
 ;==============================================================================
@@ -269,15 +281,20 @@ _fa_mask_done:
         add     hl, de                  ; HL = COLORTBL + byte_offset
  
         ; ── Step 3: read current blink byte from VRAM ───────────────────────
+        ld      a,  i
+        push    af                      ; P/V captures the previous IFF2 state
         di
         ld      a,  l
         out     (VDP_ADDR), a
         ld      a,  h
         and     #0x3F                   ; read mode: bit6 = 0
-        ei
         out     (VDP_ADDR), a
         in      a,  (VDP_DATA)          ; A = current blink table byte
         ld      c,  a                   ; C = current byte (save before modify)
+        pop     af
+        jp      po, 1$
+        ei
+1$:
  
         ; ── Step 4: set or clear the bit ────────────────────────────────────
         ; Registers: B = mask,  C = current byte,  A = current byte
@@ -301,17 +318,22 @@ _fa_write_byte:
         ; HL still holds the VRAM address from step 2 (read did not change it)
  
         ; ── Step 5: write modified byte back to VRAM ────────────────────────
-        di
         ld      e,  a                   ; save modified byte (DE low, won't use D)
+        ld      a,  i
+        push    af                      ; P/V captures the previous IFF2 state
+        di
         ld      a,  l
         out     (VDP_ADDR), a
         ld      a,  h
         and     #0x3F
         or      #0x40                   ; write mode: bit6 = 1
-        ei
         out     (VDP_ADDR), a
         ld      a,  e                   ; restore modified byte
         out     (VDP_DATA), a
+        pop     af
+        jp      po, 2$
+        ei
+2$:
  
         ; ── Step 6: advance to next cell ────────────────────────────────────
         pop     de                      ; restore cell index (saved in step 2)
@@ -517,10 +539,17 @@ _vdp_hline::
         ret    z                       ; len == 0: nothing to do
         
         ld     b,  a                    ; B = len (loop count)
+        ld     a,  i
+        push    af                      ; P/V captures the previous IFF2 state
+        di                              ; keep the VRAM data stream uninterrupted
         ld     a,  l                    ; A = ch
 1$:
         out     (VDP_DATA), a           ; write first character to VRAM
         djnz    1$                      ; loop until B=0 (len chars written)
+        pop     af
+        jp      po, _vdp_hline_restore_iff
+        ei
+_vdp_hline_restore_iff:
         ret
 
 ;==============================================================================
@@ -540,6 +569,9 @@ _vdp_vline::
         
         ld      b,  a
         ld      c,  l                   ; C = ch
+        ld      a,  i
+        push    af                      ; P/V captures the previous IFF2 state
+        di                              ; keep each address/data update uninterrupted
 
         ld      hl, (_vdp_address)      ; HL = current VRAM address (from last locate)
         ld      de, #80
@@ -557,6 +589,10 @@ _vdp_vline::
         djnz    2$                      ; repeat until B = 0
 
 1$:
+        pop     af
+        jp      po, _vdp_vline_done
+        ei
+_vdp_vline_done:
         ret
 
 ;==============================================================================

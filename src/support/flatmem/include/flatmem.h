@@ -1,9 +1,3 @@
-#ifndef DOS_FLATMEM_H
-#define DOS_FLATMEM_H
-
-#include <stdint.h>
-#include "mapper.h"
-
 /*
  * Flat memory window
  *
@@ -28,7 +22,21 @@
  * table_capacity is the maximum number of 16 KiB segments that may be
  * stored in the table.
  */
-void flatmem_init(mapper_handle_t *table, uint16_t table_capacity);
+
+#ifndef _FLATMEM_H
+#define __FLATMEM_H
+
+#include <stdint.h>
+#include "dos2_mapper.h"
+
+/*
+ * Initialize flatmem and setup the segment table.
+ *
+ * Return:
+ *     0 = success
+ *     1 = failure
+ */
+uint8_t flatmem_init(dos2_mapper_handle_t *table, uint16_t table_capacity);
 
 /*
  * Allocate enough physical mapper segments for byte_size.
@@ -97,4 +105,4 @@ void flatmem_read(void *dst, uint16_t size) __sdcccall(1);
  */
 #define FLATMEM_WINDOW ((uint8_t *)0x8000)
 
-#endif
+#endif /* __FLATMEM_H */

@@ -12,11 +12,9 @@
 #include <stdint.h>
 
 #include "msx_devices_availability.h"
+#include "player_host_audio_types.h"
 
-/* ------------------------------------------------------------------ */
-/* Forward declarations                                               */
-/* ------------------------------------------------------------------ */
-typedef struct PLAYER_HOST_AUDIO_SELECTION PLAYER_HOST_AUDIO_SELECTION;
+#define DIALOG_SELECTED_PATH_SIZE 128
 
 /* ------------------------------------------------------------------ */
 /* Public functions                                                   */
@@ -34,11 +32,5 @@ void dialog_draw_player_info(const char *player, const char *title, const char *
 void dialog_show_message(const char *format, ...);
 void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selection);
 void dialog_reset_used_devices(void);
-
-/* 
- * Returns the full path of the file selected by `dialog_control()`.
- * The returned pointer is valid until the next call into the dialog overlay.
- */
-const char *dialog_get_selected_path(void);
 
 #endif /* __DIALOG_H */

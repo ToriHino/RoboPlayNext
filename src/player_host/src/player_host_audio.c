@@ -1,6 +1,7 @@
 
 #include "player_interface.h"
 
+#include "darky/Darky.h"
 #include "midi_pac/MIDI-PAC.h"
 #include "moonsound/MoonSound.h"
 #include "msx_audio/MSX-AUDIO.h"
@@ -18,6 +19,7 @@
 #include "dialog.h"
 #include "msx_devices_availability.h"
 
+#include "page_mapping.h"
 #include "player_host_audio_backend.h"
 #include "player_host_audio.h"
 
@@ -41,6 +43,9 @@ SID_BACKEND g_sid_backend = SID_BACKEND_NONE;
 
 static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
 static PLAYER_HOST_AUDIO_SELECTION    g_pending_selection;
+
+static void player_host_audio_configure_backend_in_code_page_1(void *context);
+static void player_host_audio_show_used_devices(void *context);
 
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
@@ -346,16 +351,36 @@ static void player_host_bind_sid(const SID_BACKEND backend)
   }
 }
 
-/*
- * TODO:
- * PSG is bound unconditionally, PSG_BACKEND (NONE/SINGLE/DUAL/DARKY) is not consulted here
- */
-static void player_host_bind_psg(void)
+static void player_host_bind_psg(const PSG_BACKEND backend)
 {
-  g_player_interface->write_psg_register = psg_write_register;
-  g_player_interface->read_psg_register = psg_read_register;
-  g_player_interface->write_psg_register_1 = psg2_write_register;
-  g_player_interface->read_psg_register_1 = psg2_read_register;
+  if(backend == PSG_BACKEND_SINGLE)
+  {
+    g_player_interface->write_psg_register = psg_write_register;
+    g_player_interface->read_psg_register = psg_read_register;
+    g_player_interface->write_psg_register_1 = stub_write_register;
+    g_player_interface->read_psg_register_1 = stub_read_register;
+  }
+  else if(backend == PSG_BACKEND_DUAL)
+  {
+    g_player_interface->write_psg_register = psg_write_register;
+    g_player_interface->read_psg_register = psg_read_register;
+    g_player_interface->write_psg_register_1 = psg2_write_register;
+    g_player_interface->read_psg_register_1 = psg2_read_register;
+  }
+  if(backend == PSG_BACKEND_DARKY)
+  {
+    g_player_interface->write_psg_register = darky_epsg1_write_register;
+    g_player_interface->read_psg_register = darky_epsg1_read_register;
+    g_player_interface->write_psg_register_1 = darky_epsg2_write_register;
+    g_player_interface->read_psg_register_1 = darky_epsg2_read_register;
+  }
+  else
+  {
+    g_player_interface->write_psg_register = stub_write_register;
+    g_player_interface->read_psg_register = stub_read_register;
+    g_player_interface->write_psg_register_1 = stub_write_register;
+    g_player_interface->read_psg_register_1 = stub_read_register;
+  }
 }
 
 /* Bind every device class according to the current g_*_backend selection */
@@ -366,7 +391,7 @@ static void player_host_bind_backends(void)
   player_host_bind_adpcm(g_adpcm_backend);
   player_host_bind_midi(g_midi_backend);
   player_host_bind_opm(g_opm_backend);
-  player_host_bind_psg();
+  player_host_bind_psg(g_psg_backend);
   player_host_bind_saa1099(g_saa1099_backend);
   player_host_bind_scc(g_scc_backend);
   player_host_bind_sid(g_sid_backend);
@@ -432,18 +457,6 @@ void player_host_audio_init(void)
   player_host_audio_reset();
 }
 
-/* Once at startup, after MSX device detection */
-void player_host_audio_set_scc_slot(const uint8_t slot)
-{
-  scc_set_slot(slot);
-}
-
-/* Once at startup, after MSX device detection */
-void player_host_audio_set_sfg_slot(const uint8_t slot)
-{
-  sfg_set_slot(slot);
-}
-
 /*
  * Clears the pending and the active selection.
  */
@@ -460,6 +473,13 @@ void player_host_audio_reset(void)
  */
 static void player_host_use_audio_type(const AUDIO_TYPE type)
 {
+  AUDIO_TYPE type_context = type;
+  page_mapping_run_on_p1(player_host_audio_configure_backend_in_code_page_1, &type_context);
+}
+
+static void player_host_audio_configure_backend_in_code_page_1(void *context)
+{
+  const AUDIO_TYPE type = *(const AUDIO_TYPE *)context;
   player_host_audio_configure_backend(type, &g_device_flags, &g_pending_selection);
 }
 
@@ -469,7 +489,7 @@ static void player_host_use_audio_type(const AUDIO_TYPE type)
  */
 void player_host_audio_apply_selection(void)
 {
-  dialog_show_used_devices(&g_pending_selection);
+  page_mapping_run_on_p1(player_host_audio_show_used_devices, &g_pending_selection);
 
   player_host_publish_backends(&g_pending_selection);
 
@@ -479,6 +499,11 @@ void player_host_audio_apply_selection(void)
   }
 
   player_host_bind_backends();
+}
+
+static void player_host_audio_show_used_devices(void *context)
+{
+  dialog_show_used_devices((const PLAYER_HOST_AUDIO_SELECTION *)context);
 }
 
 /*

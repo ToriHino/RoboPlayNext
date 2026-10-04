@@ -107,6 +107,8 @@ void timers_stop(void)
       break;
   }
 
+  timers_reset();
+
   /* Re-enable interrupts after stopping the timers. */
   __asm
   ei
