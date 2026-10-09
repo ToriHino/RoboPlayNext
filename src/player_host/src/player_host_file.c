@@ -125,6 +125,18 @@ uint16_t player_host_file_read(void * const destination, const uint16_t length)
   return 0;
 }
 
+uint16_t player_host_file_read_to_segment(const uint16_t offset, const uint16_t length)
+{
+  uint16_t bytes_read = 0;
+
+  // TODO: read buffered when not on primary mapper
+
+  if(dos2_read(SONG_BASE + offset, length, &bytes_read) == _OK)
+    return bytes_read;
+
+  return 0;
+}
+
 // Bind the player interface functions to the global player interface structure
 void player_host_file_bind_player_interface(void)
 {
@@ -133,4 +145,6 @@ void player_host_file_bind_player_interface(void)
   g_player_interface->file_close = player_host_file_close;
   g_player_interface->file_seek = player_host_file_seek;
   g_player_interface->file_read = player_host_file_read;
+
+  g_player_interface->file_read_to_segment = player_host_file_read_to_segment;
 }

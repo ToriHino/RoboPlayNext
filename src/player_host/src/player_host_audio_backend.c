@@ -140,6 +140,58 @@ static void player_host_select_sid_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS 
   selection->sid_backend = flags->playsoniq_available ? SID_BACKEND_PLAYSONIQ : SID_BACKEND_NONE;
 }
 
+static void player_host_mark_missing_device(const AUDIO_TYPE type, PLAYER_HOST_AUDIO_SELECTION * const selection)
+{
+  uint16_t expected_device = 0;
+
+  switch (type)
+  {
+    case AUDIO_TYPE_OPL1:
+      if (selection->opl_backend == OPL_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_MSX_AUDIO;
+      break;
+    case AUDIO_TYPE_ADPCM:
+      if (selection->adpcm_backend == ADPCM_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_MSX_AUDIO;
+      break;
+    case AUDIO_TYPE_MIDI:
+      if (selection->midi_backend == MIDI_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_MSX_MIDI;
+      break;
+    case AUDIO_TYPE_OPL2:
+    case AUDIO_TYPE_OPL2_DUAL:
+    case AUDIO_TYPE_OPL3:
+    case AUDIO_TYPE_OPL4:
+      if (selection->opl_backend == OPL_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_MOONSOUND;
+      break;
+    case AUDIO_TYPE_OPLL:
+      if (selection->opll_backend == OPLL_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_MSX_MUSIC;
+      break;
+    case AUDIO_TYPE_OPM:
+      if (selection->opm_backend == OPM_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_SFG;
+      break;
+    case AUDIO_TYPE_SAA1099:
+      if (selection->saa1099_backend == SAA1099_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_SOUNDSTAR;
+      break;
+    case AUDIO_TYPE_SCC:
+      if (selection->scc_backend == SCC_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_SCC;
+      break;
+    case AUDIO_TYPE_SID:
+      if (selection->sid_backend == SID_BACKEND_NONE)
+        expected_device = PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ;
+      break;
+    default:
+      break;
+  }
+
+  selection->expected_devices |= expected_device;
+}
+
 void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
   switch (type)
@@ -179,4 +231,6 @@ void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOS
     default:
       break;
   }
+
+  player_host_mark_missing_device(type, selection);
 }

@@ -20,9 +20,6 @@
 bool sfg_present(void);
 char *sfg_description(void);
 
-void sfg_set_slot(const uint8_t slot);
-uint8_t sfg_get_slot(void);
-
 void sfg_reset(void);
 
 uint8_t sfg_read_status_register(void);

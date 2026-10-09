@@ -12,17 +12,10 @@
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-static uint8_t g_sfg_slot;
+uint8_t g_sfg_slot;
+
 static uint8_t g_sfg_register;
 static uint8_t g_sfg_value;
-
-/* ------------------------------------------------------------------ */
-/* Set the slot of the SFG-0x device.                                 */
-/* ------------------------------------------------------------------ */
-void sfg_set_slot(const uint8_t slot)
-{
-  g_sfg_slot = slot;
-}
 
 /* ------------------------------------------------------------------ */
 /* Read the status register of the SFG-0x device.                     */

@@ -35,9 +35,7 @@ static const SCC_REGISTERS g_scc_registers =
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-static uint8_t g_scc_slot;
-static uint8_t g_original_bank_select;
-static uint8_t g_original_register_base;
+extern uint8_t g_scc_slot;
 
 static volatile uint8_t g_io_slot;
 static volatile uint16_t g_io_address;
@@ -88,8 +86,11 @@ static bool test_slot(uint8_t slot)
 
   g_scc_slot = slot;
 
-  g_original_bank_select = scc_read(slot, SCC_BANK_SELECT);
-  g_original_register_base = scc_read(slot, SCC_REGISTER_BASE);
+  static uint8_t original_bank_select;
+  static uint8_t original_register_base;
+
+  original_bank_select = scc_read(slot, SCC_BANK_SELECT);
+  original_register_base = scc_read(slot, SCC_REGISTER_BASE);
 
   scc_write(slot, SCC_BANK_SELECT, 0x3f);
 
@@ -101,8 +102,8 @@ static bool test_slot(uint8_t slot)
 
   result = result && (scc_read(slot, SCC_BANK_SELECT) != 0x3f);
 
-  scc_write(slot, SCC_BANK_SELECT, g_original_bank_select);
-  scc_write(slot, SCC_REGISTER_BASE, g_original_register_base);
+  scc_write(slot, SCC_BANK_SELECT, original_bank_select);
+  scc_write(slot, SCC_REGISTER_BASE, original_register_base);
 
   return result;
 }
@@ -121,14 +122,6 @@ bool scc_present(void)
 char *scc_description(void)
 {
   return "Konami SCC";
-}
-
-/* ------------------------------------------------------------------ */
-/* Return the slot of the detected Konami SCC device.                 */
-/* ------------------------------------------------------------------ */
-uint8_t scc_get_slot(void)
-{
-  return g_scc_slot;
 }
 
 /* ------------------------------------------------------------------ */

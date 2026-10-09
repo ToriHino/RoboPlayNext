@@ -37,7 +37,7 @@ static const SCC_REGISTERS g_scc_registers =
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-static uint8_t  g_scc_slot;
+uint8_t  g_scc_slot;
 static uint8_t  g_original_slot;
 
 static uint8_t  g_waveform_buffer[SCC_WAVEFORM_SIZE];
@@ -51,6 +51,8 @@ void select_scc_slot(void) __naked
     push  hl 
     push  de
     push  bc
+    ld a, (#RAMAD2)
+    ld (#_g_original_slot), a
     ld h, #SCC_PAGE
     ld a, (#_g_scc_slot)
     call  ENASLT
@@ -78,18 +80,6 @@ void deselect_scc_slot(void) __naked
     pop   af
     ret
   __endasm;
-}
-
-/* ------------------------------------------------------------------ */
-/* Set the slot of the SCC device.                                    */
-/* ------------------------------------------------------------------ */
-void scc_set_slot(const uint8_t slot)
-{
-  g_scc_slot = slot;
-
-  // Also cache the original RAM slot
-  uint8_t* ramad2 = (uint8_t *)RAMAD2;
-  g_original_slot = *ramad2;
 }
 
 /* ------------------------------------------------------------------ */

@@ -367,7 +367,7 @@ static void player_host_bind_psg(const PSG_BACKEND backend)
     g_player_interface->write_psg_register_1 = psg2_write_register;
     g_player_interface->read_psg_register_1 = psg2_read_register;
   }
-  if(backend == PSG_BACKEND_DARKY)
+  else if(backend == PSG_BACKEND_DARKY)
   {
     g_player_interface->write_psg_register = darky_epsg1_write_register;
     g_player_interface->read_psg_register = darky_epsg1_read_register;
@@ -434,6 +434,7 @@ static void player_host_reset_pending_selection(void)
   g_pending_selection.sid_backend = SID_BACKEND_NONE;
   g_pending_selection.opl_mode = OPL_MODE_OPL4;
   g_pending_selection.set_opl_mode = false;
+  g_pending_selection.expected_devices = 0;
 }
 
 /* Make the given selection the active one (the g_*_backend globals) */

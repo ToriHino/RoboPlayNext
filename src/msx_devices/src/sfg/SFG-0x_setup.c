@@ -33,7 +33,8 @@ static const char g_sfg_id[] = "MCHFM0";
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-static uint8_t g_sfg_slot;
+extern uint8_t g_sfg_slot;
+
 static uint8_t g_sfg_call_result;
 static uint8_t g_sfg_index;
 static uint8_t g_sfg_register;
@@ -133,13 +134,6 @@ bool sfg_present(void)
 char *sfg_description(void)
 {
   return "SFG-0x";
-}
-/* ------------------------------------------------------------------ */
-/* Return the slot of the detected SFG-0x device.                     */
-/* ------------------------------------------------------------------ */
-uint8_t sfg_get_slot(void)
-{
-  return g_sfg_slot;
 }
 
 /* ------------------------------------------------------------------ */

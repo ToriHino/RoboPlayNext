@@ -128,6 +128,7 @@ bool player_host_stream_read_from_file(const uint32_t length)
 void player_host_stream_seek(uint32_t position)
 {
   g_stream_position = min_u32(position, g_stream_length);
+  g_stream_mapped_segment_index = 0xFF;
   player_host_map_stream_position(g_stream_position);
 }
 

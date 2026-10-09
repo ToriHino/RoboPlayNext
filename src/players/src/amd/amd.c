@@ -20,7 +20,7 @@ static uint16_t s_read_len;
 
 char* get_player_info(void)
 {
-  return "AMUSiC Adlib Tracker player V1.1 by RoboSoft";
+  return "AMUSiC Adlib Tracker player V1.2 by RoboSoft";
 }
 
 char* get_song_title(void)
@@ -246,13 +246,11 @@ bool update(void)
   if(g_delay == 0)
     g_delay = g_speed;
 
+  /* Effects run on every timer tick, including the row-processing tick. */
+  handle_fx();
+
   g_delay--;
-  if(g_delay)
-  {
-    /* Just handle the FX */
-    handle_fx();
-  }
-  else
+  if(!g_delay)
   {
     /* Segment lookup and pattern addressing is done in channel_next_event() */
     for(uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
@@ -387,6 +385,9 @@ void channel_update(const uint8_t channel)
 
 void channel_set_volume(const uint8_t channel)
 {
+  if(!g_last_events[channel].instrument)
+    return;
+
   AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_last_events[channel].instrument - 1];
 
   uint8_t volume = (g_volume_table[g_last_events[channel].volume] ^ 0x3f) + (g_last_events[channel].carrier_volume & 0x3f);
@@ -414,7 +415,13 @@ void channel_set_volume(const uint8_t channel)
 
 void channel_play_note(const uint8_t channel)
 {
-    AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_current_event.instrument - 1];
+    if(!g_last_events[channel].instrument)
+      return;
+
+    g_player_interface->write_opl_fm_register(0xB0 + channel, 0x00);
+    g_player_interface->write_opl_fm_register_1(0xB0 + channel, 0x00);
+
+    AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_last_events[channel].instrument - 1];
 
     g_last_events[channel].modulator_volume = instrument->data[1] & 0x3f;
     g_last_events[channel].carrier_volume   = instrument->data[6] & 0x3f;
@@ -448,8 +455,6 @@ void channel_play_note(const uint8_t channel)
     g_player_interface->write_opl_fm_register(0xC0 + channel, instrument->data[offset + 5] | PAN_SETTING_LEFT);
     g_player_interface->write_opl_fm_register_1(0xC0 + channel, instrument->data[offset + 5] | PAN_SETTING_RIGHT);
 
-    g_player_interface->write_opl_fm_register(0xB0 + channel, 0x00);
-    g_player_interface->write_opl_fm_register_1(0xB0 + channel, 0x00);
     set_frequency(channel, g_last_events[channel].frequency);
 }
 
@@ -497,12 +502,11 @@ void arpeggio(const uint8_t channel)
     switch(g_last_events[channel].arpeggio)
     {
       case 1:
-        if(g_delay > 1)
-          pitch += g_last_events[channel].parameters / 10;
+        pitch += g_last_events[channel].parameters / 10;
         break;
       case 2:
-        if(g_delay > 2)
-          pitch += g_last_events[channel].parameters % 10;
+        pitch += g_last_events[channel].parameters % 10;
+        break;
     }
 
     uint8_t octave = g_last_events[channel].octave;

@@ -4,7 +4,8 @@
  * the Yamaha OPLL (YM2413) FM synthesis chip. 
  */
 
-#pragma once
+#ifndef __OPLL_H
+#define __OPLL_H
 
 /* ------------------------------------------------------------------ */
 /* Number of channels for Yamaha OPLL (YM2413)                        */
@@ -133,3 +134,5 @@
 #define OPLL_REG_FNUM_LOW(ch)          (OPLL_REG_FNUM_LOW_BASE + (ch))
 #define OPLL_REG_KEYON_BLOCK(ch)       (OPLL_REG_KEYON_BLOCK_BASE + (ch))
 #define OPLL_REG_VOLUME(ch)            (OPLL_REG_VOLUME_BASE + (ch))
+
+#endif /* __OPLL_H */

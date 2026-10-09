@@ -18,9 +18,6 @@
 bool scc_present(void);
 char *scc_description(void);
 
-void scc_set_slot(const uint8_t slot);
-uint8_t scc_get_slot(void);
-
 void scc_reset(void);
 
 void scc_write_register(const uint8_t reg, const uint8_t value);

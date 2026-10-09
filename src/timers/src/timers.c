@@ -40,6 +40,9 @@ static uint8_t timers_read_status(void)
 /* Configure timer to fire at the given refresh rate in Hz. */
 void timers_set_refresh(float refresh_rate)
 {
+  if (refresh_rate <= 0.0f || refresh_rate != refresh_rate)
+    return;
+
   switch (timers_select_backend())
   {
     case TIMER_BACKEND_MSX_AUDIO:

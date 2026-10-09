@@ -5,7 +5,8 @@
  * SID (6581/8580) synthesizer chip.
  */
 
- #pragma once
+#ifndef __SID_H
+#define __SID_H
 
 #include <stdint.h>
 
@@ -81,31 +82,12 @@
 /* ------------------------------------------------------------------ */
 /* Voice register index helpers (SID_REG_VOICEn_*)                    */
 /* ------------------------------------------------------------------ */
-static inline uint8_t sid_voice_freq_lo_reg(unsigned voice) {
-    return (uint8_t)(0x00 + (voice) * 7);
-}
+#define sid_voice_freq_lo_reg(voice)         ((uint8_t)((voice) * 7))
+#define sid_voice_freq_hi_reg(voice)         ((uint8_t)(1 + (voice) * 7))
+#define sid_voice_pw_lo_reg(voice)           ((uint8_t)(2 + (voice) * 7))
+#define sid_voice_pw_hi_reg(voice)           ((uint8_t)(3 + (voice) * 7))
+#define sid_voice_control_reg(voice)         ((uint8_t)(4 + (voice) * 7))
+#define sid_voice_attack_decay_reg(voice)    ((uint8_t)(5 + (voice) * 7))
+#define sid_voice_sustain_release_reg(voice) ((uint8_t)(6 + (voice) * 7))
 
-static inline uint8_t sid_voice_freq_hi_reg(unsigned voice) {
-    return (uint8_t)(0x01 + (voice) * 7);
-}
-
-static inline uint8_t sid_voice_pw_lo_reg(unsigned voice) {
-    return (uint8_t)(0x02 + (voice) * 7);
-}
-
-static inline uint8_t sid_voice_pw_hi_reg(unsigned voice) {
-    return (uint8_t)(0x03 + (voice) * 7);
-}
-
-static inline uint8_t sid_voice_control_reg(unsigned voice) {
-    return (uint8_t)(0x04 + (voice) * 7);
-}
-
-static inline uint8_t sid_voice_attack_decay_reg(unsigned voice) {
-    return (uint8_t)(0x05 + (voice) * 7);
-}
-
-static inline uint8_t sid_voice_sustain_release_reg(unsigned voice) {
-    return (uint8_t)(0x06 + (voice) * 7);
-}
-
+#endif /* __SID_H */

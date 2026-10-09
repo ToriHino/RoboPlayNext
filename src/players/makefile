@@ -8,9 +8,11 @@ CFLAGS += \
 
 # Library paths
 ifeq ($(OS),Windows_NT)
-LIBS :=
+LIBS := ..\..\build\support\support.lib
+SUPPORT_LIB := ..\..\build\support\support.lib
 else
-LIBS :=
+LIBS := ../../build/support/support.lib
+SUPPORT_LIB := ../../build/support/support.lib
 endif
 
 CODE := 0x4100
@@ -56,7 +58,7 @@ $(OUTPUT)/%.base.rel: include/player_base.z80
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 
-$(OUTPUT)/%.rel: src/%/*.c $(OUTPUT)/%.base.rel
+$(OUTPUT)/%.rel: src/%/*.c $(OUTPUT)/%.base.rel $(SUPPORT_LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I./$(OUTPUT) $(LDFLAGS) $(LIBS) --code-loc $(CODE) --data-loc $(DATA) $< $(OUTPUT)/$*.base.rel -o $(OUTPUT)/$*.ihx
 

@@ -5,7 +5,8 @@
  * SAA1099 sound chip.
  */
 
-#pragma once
+#ifndef __SAA1099_H
+#define __SAA1099_H
 
 #include <stdint.h>
 
@@ -78,3 +79,4 @@ static inline uint8_t saa1099_noise_enable_value(int n0, int n1) {
     return (uint8_t)(((n0 & 1) << 0) | ((n1 & 1) << 1));
 }
 
+#endif /* __SAA1099_H */

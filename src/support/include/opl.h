@@ -5,7 +5,8 @@
  * synthesis chips (MSX-AUDIO / OPL1, OPL2, OPL3 and OPL4). 
  */
 
- #pragma once
+#ifndef __OPL_H
+#define __OPL_H
 
 /* ------------------------------------------------------------------ */
 /* Number of channels per OPL type                                    */               
@@ -215,3 +216,5 @@
 #define     OPL_ADPCM_START_BIT 0x80
 
 #define OPL_ADPCM_DATA    0x0F    /* MSX-AUDIO only */
+
+#endif /* __OPL_H */

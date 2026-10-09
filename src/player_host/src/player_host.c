@@ -85,6 +85,9 @@ void player_host_update_refresh_rate(void)
 {
   /* Configure timers to the player's requested refresh */
   float rate = g_player_interface->get_refresh_rate();
+  if(rate <= 0.0f || rate != rate)
+    rate = 50.0f;
+
   timers_set_refresh(rate);
 }
 
