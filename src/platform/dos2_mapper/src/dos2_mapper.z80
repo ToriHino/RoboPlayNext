@@ -442,7 +442,7 @@ _dos2_mapper_get_free_segments::
 
         ld     b, #0
 .loop:
-        ; Slot address 0 = end of table
+        ; Slot address 0 marks the end of the mapper table.
         ld     a, (hl)
         or     a
         jr     z, .sum_field_end

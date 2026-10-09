@@ -4,16 +4,16 @@
 
 #include "player_host_memory.h"
 
-static uint8_t g_total_segments = 0;
+static uint16_t g_total_segments = 0;
 static uint8_t g_next_free_segment_index = 0;
 static dos2_mapper_handle_t g_segments[MAPPER_MAX_SEGMENTS];
 
-uint8_t player_host_total_segment_count(void)
+uint16_t player_host_total_segment_count(void)
 {
   return g_total_segments;
 }
 
-uint8_t player_host_used_segment_count(void)
+uint16_t player_host_used_segment_count(void)
 {
   return g_next_free_segment_index;
 }
@@ -35,13 +35,13 @@ void player_host_memory_free_segments(void)
   {
     dos2_mapper_free(g_segments[i]);
   }
-
   g_next_free_segment_index = 0;
 }
 
 // Bind the player interface functions to the global player interface structure
 void player_host_memory_bind_player_interface(void)
 {
+  g_total_segments = dos2_mapper_get_total_segments();
   g_player_interface->memory_allocate_segment = player_host_memory_allocate_segment;
   g_player_interface->memory_activate_segment = player_host_memory_activate_segment;
 }

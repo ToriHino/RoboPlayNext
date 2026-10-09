@@ -37,8 +37,12 @@ static void roboplay_app_initialize_dialog(void *context)
 static void roboplay_app_draw_main_dialog(void *context)
 {
   (void)context;
+  uint16_t total_segments = dos2_mapper_get_total_segments();
+  uint16_t free_segments = dos2_mapper_get_free_segments();
+  uint16_t used_segments = total_segments - free_segments;
+
   dialog_draw_main();
-  dialog_draw_memory_info(dos2_mapper_get_total_segments() * 16, dos2_mapper_get_free_segments() * 16);
+  dialog_draw_memory_info(total_segments * 16, used_segments * 16);
   dialog_draw_device_status(&g_msx_devices_availability);
   dialog_draw_file_list();
 }
@@ -159,9 +163,12 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   // Rewind to the first subsong before starting playback
   player_host_rewind(0);
   
-  // Enter the playback loop, which will continue until the song ends or the user presses ESC
-  while (player_host_update())
+  // Keep playing until ESC; rewind whenever the player reports the song ended.
+  while (true)
   {
+    if(!player_host_update())
+      player_host_rewind(0);
+
     // Scan the keyboard
     kbd_scan(keys);
 

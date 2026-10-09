@@ -12,6 +12,35 @@
 
 #define NR_OF_VOICES   8
 
+#define TFC_REG_CHANNEL_BASE 0xa0
+#define TFC_REG_CHANNEL_FREQUENCY_MSB 0xa4
+#define TFC_REG_CHANNEL_FREQUENCY_END 0xa8
+#define TFC_REG_CHANNEL_FEEDBACK 0xb0
+#define TFC_REG_CHANNEL_PAN 0xb4
+#define TFC_REG_CHANNEL_PAN_1 0xb5
+#define TFC_REG_CHANNEL_PAN_2 0xb6
+#define TFC_REG_CHANNEL_END 0xb8
+#define TFC_PAN_RIGHT_FLAG 0x80
+
+#define GET_UINT8_T     g_data[cursor++]
+#define GET_UINT16_T    read_uint16_be(&cursor)
+
+#define READ_BUFFER 0xC000
+
+enum
+{
+  /* TFC register numbers interpreted by set_register(). */
+  TFC_REG_LFO = 0x22,
+  TFC_REG_KEY_ON = 0x28,
+  TFC_REG_OPERATOR_BASE = 0x30,
+  TFC_REG_OPERATOR_END = 0x90,
+  TFC_OPERATOR_GROUP_MASK = 0xfc,
+  TFC_OPERATOR_SLOT_MASK = 0x03,
+  TFC_CHANNEL_DATA_MASK = 0x3f,
+  TFC_PAN_LEFT_FLAG = 0x40,
+  TFC_PMS_AMS_SHIFT = 4
+};
+
 typedef struct
 {
     uint8_t  signature[6];

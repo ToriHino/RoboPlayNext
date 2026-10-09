@@ -4,15 +4,11 @@
 
 #include <string.h>
 
+#include "opm.h"
 #include "opm_frequency_to_key.h"
 
 #include "player_interface.h"
 #include "tfc.h"
-
-#define GET_UINT8_T     g_data[cursor++]
-#define GET_UINT16_T    read_uint16_be(&cursor)
-
-#define READ_BUFFER 0xC000
 
 /*
  * Reads a big-endian word from the song data and advances the stream cursor.
@@ -29,7 +25,7 @@ static uint16_t read_uint16_be(uint16_t *cursor)
  */
 char* get_player_info(void)
 {
-  return "TurboFM Compiled player V1.0 by RoboSoft";
+  return "TurboFM Compiled player V1.1 by RoboSoft";
 }
 
 /*
@@ -85,7 +81,7 @@ bool load(char *const file_name)
   g_player_interface->file_close();
 
   g_tfc_header = (TFC_HEADER *)SONG_BASE_ADDRESS;
-  g_data     = (uint8_t *)SONG_BASE_ADDRESS;
+  g_data       = SONG_BASE;
 
   /* Check song signature */
   const uint8_t signature[] = { {'T', 'F', 'M', 'c', 'o', 'm'} };
@@ -141,18 +137,19 @@ void rewind(int8_t subsong)
 
   /* Enable left/right output on both banks of the split OPM chip. */
   g_channel_offset = CHANNEL_SPLIT;
-  set_register(0xB4, 0x40);           /* Enable L/R */
-  set_register(0xB5, 0x80);           /* Enable L/R */
-  set_register(0xB6, 0x40);           /* Enable L/R */
+  set_register(TFC_REG_CHANNEL_PAN, TFC_PAN_LEFT_FLAG);
+  set_register(TFC_REG_CHANNEL_PAN_1, TFC_PAN_RIGHT_FLAG);
+  set_register(TFC_REG_CHANNEL_PAN_2, TFC_PAN_LEFT_FLAG);
 
-  g_channel_offset = 0x0;
-  set_register(0xB4, 0xC0);           /* Enable L/R */
-  set_register(0xB5, 0xC0);           /* Enable L/R */
-  set_register(0xB6, 0x80);           /* Enable L/R */
+  g_channel_offset = 0;
+  set_register(TFC_REG_CHANNEL_PAN, TFC_PAN_LEFT_FLAG | TFC_PAN_RIGHT_FLAG);
+  set_register(TFC_REG_CHANNEL_PAN_1, TFC_PAN_LEFT_FLAG | TFC_PAN_RIGHT_FLAG);
+  set_register(TFC_REG_CHANNEL_PAN_2, TFC_PAN_RIGHT_FLAG);
 
-  g_player_interface->write_opm_register(0x19, 0x10);  /* AMD, rescales AMS */
-  g_player_interface->write_opm_register(0x19, 0xA8);  /* PMD, rescales PMS */
-  g_player_interface->write_opm_register(0x1B, 0x02);  /* W, triangle LFO waveform */
+  g_player_interface->write_opm_register(OPM_REG_PMD_AMD, OPM_AMD_ENABLE);
+  g_player_interface->write_opm_register(OPM_REG_PMD_AMD, OPM_PMD_ENABLE);
+  g_player_interface->write_opm_register(
+      OPM_REG_CONTROL_LFO_WAVEFORM, OPM_LFO_WAVEFORM_TRIANGLE);
 }
 
 /*
@@ -190,18 +187,22 @@ bool update(void)
  */
 void set_register(uint8_t reg, uint8_t val)
 {
-  if(reg == 0x22)
+  if(reg == TFC_REG_LFO)
   {
-    g_player_interface->write_opm_register(0x18, g_lfo_lut[val]);
-    g_player_interface->write_opm_register(0x08, (val & 0x07) | ((val & 0xF0) >> 1) );
+    g_player_interface->write_opm_register(OPM_REG_LFO_FREQUENCY, g_lfo_lut[val]);
+    g_player_interface->write_opm_register(OPM_REG_KEY_ON,
+        (val & OPM_KEY_CODE_MASK) |
+        ((val & OPM_KEY_FRACTION_MASK) >> OPM_KEY_FRACTION_SHIFT));
   }
-  if(reg == 0x28)
+  if(reg == TFC_REG_KEY_ON)
   {
-    g_player_interface->write_opm_register(0x08, (val & 0x07) | ((val & 0xF0) >> 1) );   
+    g_player_interface->write_opm_register(OPM_REG_KEY_ON,
+        (val & OPM_KEY_CODE_MASK) |
+        ((val & OPM_KEY_FRACTION_MASK) >> OPM_KEY_FRACTION_SHIFT));
   }
-  else if(reg < 0x30) return;
-  else if(reg < 0x90) write_slots(reg, val);
-  else if(reg >= 0xA0) write_channels(reg, val);
+  else if(reg < TFC_REG_OPERATOR_BASE) return;
+  else if(reg < TFC_REG_OPERATOR_END) write_slots(reg, val);
+  else if(reg >= TFC_REG_CHANNEL_BASE) write_channels(reg, val);
 }
 
 /*
@@ -210,7 +211,8 @@ void set_register(uint8_t reg, uint8_t val)
  */
 void write_slots(uint8_t reg, uint8_t val)
 {
-  uint8_t opm_reg = ((((reg - 0x30) & 0xFC) << 1) | (reg & 0x03)) + 0x40;
+  uint8_t opm_reg = ((((reg - TFC_REG_OPERATOR_BASE) & TFC_OPERATOR_GROUP_MASK) << 1) |
+                     (reg & TFC_OPERATOR_SLOT_MASK)) + OPM_REG_DETUNE_MULTIPLE;
 
   g_player_interface->write_opm_register( opm_reg + g_channel_offset, val );
 }
@@ -221,35 +223,49 @@ void write_slots(uint8_t reg, uint8_t val)
  */
 void write_channels(uint8_t reg, uint8_t val)
 {
-  if(reg < 0xA4)
+  if(reg < TFC_REG_CHANNEL_FREQUENCY_MSB)
   {
-    opm_frequency2key(g_frequency_msb[reg - 0xA0 + g_channel_offset], val);
+    opm_frequency2key(g_frequency_msb[reg - TFC_REG_CHANNEL_BASE + g_channel_offset], val);
 
-    g_player_interface->write_opm_register(reg - 0xA0 + 0x30 + g_channel_offset, g_key_fraction);
-    g_player_interface->write_opm_register(reg - 0xA0 + 0x28 + g_channel_offset, g_key_code);
+    g_player_interface->write_opm_register(
+        reg - TFC_REG_CHANNEL_BASE + OPM_REG_KEY_FRACTION + g_channel_offset, g_key_fraction);
+    g_player_interface->write_opm_register(
+        reg - TFC_REG_CHANNEL_BASE + OPM_REG_KEY_CODE + g_channel_offset, g_key_code);
   } 
-  else if(reg < 0xA8) 
+  else if(reg < TFC_REG_CHANNEL_FREQUENCY_END)
   {     
-    g_frequency_msb[reg - 0xA4 + g_channel_offset] = val;
+    g_frequency_msb[reg - TFC_REG_CHANNEL_FREQUENCY_MSB + g_channel_offset] = val;
   }
-  else if(reg < 0xB0) return;
-  else if(reg < 0xB4)
+  else if(reg < TFC_REG_CHANNEL_FEEDBACK) return;
+  else if(reg < TFC_REG_CHANNEL_PAN)
   {
      /* Write FB connect */
-     g_rl_fb_connect[reg - 0xB0 + g_channel_offset] = (g_rl_fb_connect[reg - 0xB0 + g_channel_offset] & 0xC0) | (val &0x3F);
+     g_rl_fb_connect[reg - TFC_REG_CHANNEL_FEEDBACK + g_channel_offset] =
+         (g_rl_fb_connect[reg - TFC_REG_CHANNEL_FEEDBACK + g_channel_offset] &
+          OPM_CHANNEL_PAN_MASK) | (val & TFC_CHANNEL_DATA_MASK);
 
-     g_player_interface->write_opm_register(reg - 0xB0 + 0x20 + g_channel_offset, g_rl_fb_connect[reg - 0xB0 + g_channel_offset]);
+     g_player_interface->write_opm_register(
+         reg - TFC_REG_CHANNEL_FEEDBACK + OPM_REG_FEEDBACK_CONNECTION + g_channel_offset,
+         g_rl_fb_connect[reg - TFC_REG_CHANNEL_FEEDBACK + g_channel_offset]);
   }
-  else if(reg < 0xB8)
+  else if(reg < TFC_REG_CHANNEL_END)
   {
      /* Write PMS, AMS, LR */
-     g_rl_fb_connect[reg - 0xB4 + g_channel_offset] = g_rl_fb_connect[reg - 0xB4 + g_channel_offset] & 0x3F;
+     g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset] =
+         g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset] &
+         OPM_CHANNEL_FEEDBACK_MASK;
   
-     if(val & 0x40) g_rl_fb_connect[reg - 0xB4 + g_channel_offset] = g_rl_fb_connect[reg - 0xB4 + g_channel_offset] | 0x80;
-     if(val & 0x80) g_rl_fb_connect[reg - 0xB4 + g_channel_offset] = g_rl_fb_connect[reg - 0xB4 + g_channel_offset] | 0x40;
+     if(val & TFC_PAN_LEFT_FLAG)
+       g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset] |= OPM_PAN_LEFT_FLAG;
+     if(val & TFC_PAN_RIGHT_FLAG)
+       g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset] |= OPM_PAN_RIGHT_FLAG;
 
-     g_player_interface->write_opm_register(reg - 0xB4 + 0x38 + g_channel_offset, val << 4);
-     g_player_interface->write_opm_register(reg - 0xB4 + 0x20 + g_channel_offset, g_rl_fb_connect[reg - 0xB4 + g_channel_offset]);
+     g_player_interface->write_opm_register(
+         reg - TFC_REG_CHANNEL_PAN + OPM_REG_PMS_AMS_PAN + g_channel_offset,
+         val << TFC_PMS_AMS_SHIFT);
+     g_player_interface->write_opm_register(
+         reg - TFC_REG_CHANNEL_PAN + OPM_REG_FEEDBACK_CONNECTION + g_channel_offset,
+         g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset]);
   }
 }
 
@@ -322,7 +338,7 @@ uint16_t parse_frame_commands(uint16_t cursor)
   }
   else if(cmd >= 0xC0)  /* %110ddddd */
   {
-    set_slide(cmd + 0x30);
+    set_slide(cmd + TFC_REG_OPERATOR_BASE);
   }
   else cursor = parse_frame_data(cursor - 1);
 
@@ -377,8 +393,8 @@ void set_slide(uint8_t slide)
 void set_frequency(uint16_t frequency)
 {
   g_frequency[g_channel] = frequency;
-  set_register(0xA4 + g_channel - g_channel_offset, frequency >> 8);
-  set_register(0xA0 + g_channel - g_channel_offset, frequency & 0xFF);
+  set_register(TFC_REG_CHANNEL_FREQUENCY_MSB + g_channel - g_channel_offset, frequency >> 8);
+  set_register(TFC_REG_CHANNEL_BASE + g_channel - g_channel_offset, frequency & 0xff);
 }
 
 /*
@@ -386,7 +402,7 @@ void set_frequency(uint16_t frequency)
  */
 void set_key_off(void)
 {
-  set_register(0x28, g_channel);
+  set_register(TFC_REG_KEY_ON, g_channel);
 }
 
 /*
@@ -394,5 +410,5 @@ void set_key_off(void)
  */
 void set_key_on(void)
 {
-  set_register(0x28, 0xF0 | g_channel);
+  set_register(TFC_REG_KEY_ON, OPM_KEY_ON_CHANNEL_MASK | g_channel);
 }

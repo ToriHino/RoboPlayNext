@@ -4,26 +4,10 @@
 
 #include "slot-detection.h"
 
+#include "opm.h"
 #include "sfg/SFG-0x.h"
 
 #define OPM_ID_ADDRESS 0x0080
-
-#define OPM_REG_TEST        0x01
-#define OPM_REG_KEYON       0x08
-#define OPM_REG_NOISE       0x0F
-#define OPM_REG_TIMER_CTRL  0x14
-#define OPM_REG_LFO_FREQ    0x18
-#define OPM_REG_PMD_AMD     0x19
-#define OPM_REG_CT_LFOWAVE  0x1B
-#define OPM_REG_RL_FB_CON   0x20   /* + channel 0-7 */
-#define OPM_REG_TL          0x60   /* + slot 0-31 */
- 
-/* Full registers per operator slot, base 0x40, 0x80, 0xA0, 0xC0, 0xE0 */
-#define OPM_REG_DT1_MUL     0x40
-#define OPM_REG_KS_AR       0x80
-#define OPM_REG_AMS_D1R     0xA0
-#define OPM_REG_DT2_D2R     0xC0
-#define OPM_REG_D1L_RR      0xE0
 
 /* ------------------------------------------------------------------ */
 /* Identifier ID's for the SFG-0x device.                             */
@@ -109,7 +93,7 @@ static void sfg_write_register_local(uint8_t reg, uint8_t value)
     call WRSLT
   __endasm;
 
-  while (sfg_read_status_register_local() & 0x80);
+  while (sfg_read_status_register_local() & OPM_STATUS_BUSY);
 
   __asm
     ld a, (_g_sfg_value)
@@ -146,25 +130,25 @@ void sfg_reset(void)
   /* 1. Key-off every channel first, before any TL/EG-affecting writes.
     *    Writing the channel index with no M1/M2/C1/C2 bits set forces
     *    release on all four operators of that channel without retrigger. */
-  for (ch = 0; ch < 8; ch++)
-      sfg_write_register_local(OPM_REG_KEYON, ch);
+  for (ch = 0; ch < OPM_FM_CHANNELS; ch++)
+      sfg_write_register_local(OPM_REG_KEY_ON, ch);
 
   /* 2. Silence routing: RL=00 (no output), FB=0, CON=0 on every channel. */
-  for (ch = 0; ch < 8; ch++)
-    sfg_write_register_local(OPM_REG_RL_FB_CON + ch, 0x00);
+  for (ch = 0; ch < OPM_FM_CHANNELS; ch++)
+    sfg_write_register_local(OPM_REG_FEEDBACK_CONNECTION + ch, 0x00);
 
   /* 3. Max-attenuate every operator's Total Level (32 slots: 8ch x 4op). */
-  for (slot = 0; slot < 32; slot++)
-    sfg_write_register_local(OPM_REG_TL + slot, 0x7F);
+  for (slot = 0; slot < OPM_OPERATOR_SLOTS; slot++)
+    sfg_write_register_local(OPM_REG_TOTAL_LEVEL + slot, OPM_TOTAL_LEVEL_MAX);
 
   /* 4. Reset LFO phase, then clear test register. */
-  sfg_write_register_local(OPM_REG_TEST, 0x02);   /* bit 1 = LFO phase reset */
+  sfg_write_register_local(OPM_REG_TEST, OPM_TEST_LFO_PHASE_RESET);
   sfg_write_register_local(OPM_REG_TEST, 0x00);
 
-  sfg_write_register_local(OPM_REG_LFO_FREQ, 0x00);
-  sfg_write_register_local(OPM_REG_PMD_AMD, 0x00);   /* bit7=0: clears AMD */
-  sfg_write_register_local(OPM_REG_PMD_AMD, 0x80);   /* bit7=1: clears PMD */
-  sfg_write_register_local(OPM_REG_CT_LFOWAVE, 0x00);
+  sfg_write_register_local(OPM_REG_LFO_FREQUENCY, 0x00);
+  sfg_write_register_local(OPM_REG_PMD_AMD, OPM_PMD_AMD_AMD_RESET);
+  sfg_write_register_local(OPM_REG_PMD_AMD, OPM_PMD_AMD_PMD_RESET);
+  sfg_write_register_local(OPM_REG_CONTROL_LFO_WAVEFORM, 0x00);
 
   /* 5. Noise off. */
   sfg_write_register_local(OPM_REG_NOISE, 0x00);
@@ -173,10 +157,10 @@ void sfg_reset(void)
     *    deterministic state (not strictly required for silence, but
     *    avoids stale AR/D1R/D2R/RR/KS/MUL/DT1/DT2 bleeding into the
     *    next voice load). */
-  for (slot = 0; slot < 32; slot++) {
-    sfg_write_register_local(OPM_REG_DT1_MUL  + slot, 0x00);
-    sfg_write_register_local(OPM_REG_KS_AR    + slot, 0x00);
-    sfg_write_register_local(OPM_REG_AMS_D1R  + slot, 0x00);
-    sfg_write_register_local(OPM_REG_DT2_D2R  + slot, 0x00);
-    sfg_write_register_local(OPM_REG_D1L_RR   + slot, 0x00);
+  for (slot = 0; slot < OPM_OPERATOR_SLOTS; slot++) {
+    sfg_write_register_local(OPM_REG_DETUNE_MULTIPLE + slot, 0x00);
+    sfg_write_register_local(OPM_REG_KEY_SCALE_ATTACK_RATE + slot, 0x00);
+    sfg_write_register_local(OPM_REG_AMS_DECAY1_RATE + slot, 0x00);
+    sfg_write_register_local(OPM_REG_DETUNE2_DECAY2_RATE + slot, 0x00);
+    sfg_write_register_local(OPM_REG_DECAY1_LEVEL_RELEASE_RATE + slot, 0x00);
   }}

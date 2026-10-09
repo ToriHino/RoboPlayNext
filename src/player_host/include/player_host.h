@@ -20,7 +20,7 @@ char *player_host_get_song_author(void);
 void player_host_rewind(const uint8_t subsong);
 bool player_host_update(void);
 
-uint8_t player_host_total_segment_count(void);
-uint8_t player_host_used_segment_count(void);
+uint16_t player_host_total_segment_count(void);
+uint16_t player_host_used_segment_count(void);
 
 #endif /* __PLAYER_HOST_H */
