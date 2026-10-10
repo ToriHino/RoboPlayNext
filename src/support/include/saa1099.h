@@ -21,6 +21,9 @@
 #define SAA1099_OCT_1_0            0x10
 #define SAA1099_OCT_3_2            0x11
 #define SAA1099_OCT_5_4            0x12
+#define SAA1099_OCTAVE_CHANNEL_MASK 0x01
+#define SAA1099_OCTAVE_CHANNEL_SHIFT 1
+#define SAA1099_OCTAVE_PAIR_SHIFT 4
 
 #define SAA1099_FREQ_ENABLE        0x14  // channel enable bits, 6 bits for tone channels 0..5
 #define SAA1099_NOISE_ENABLE       0x15  // noise enable bits, 2 bits for noise generators
@@ -35,6 +38,36 @@
 #define SAA1099_ATTENUATION_ENABLE 0x1B  // attenuation enable bits (0..5 tone channels)
 
 #define SAA1099_RESET_SOUND_ENABLE 0x1C  // master enable/reset
+
+/* ------------------------------------------------------------------ */
+/* Envelope generator controls                                        */
+/* ------------------------------------------------------------------ */
+#define SAA1099_ENVELOPE_LEFT_RIGHT_SAME       0b00000000
+#define SAA1099_ENVELOPE_LEFT_RIGHT_INVERSE    0b00000001
+
+#define SAA1099_ENVELOPE_MODE_ZERO             0b00000000
+#define SAA1099_ENVELOPE_MODE_MAXIMUM          0b00000010
+#define SAA1099_ENVELOPE_MODE_DECAY            0b00000100
+#define SAA1099_ENVELOPE_MODE_REPEAT_DECAY     0b00000110
+#define SAA1099_ENVELOPE_MODE_TRIANGLE         0b00001000
+#define SAA1099_ENVELOPE_MODE_REPEAT_TRIANGLE  0b00001010
+#define SAA1099_ENVELOPE_MODE_ATTACK           0b00001100
+#define SAA1099_ENVELOPE_MODE_REPEAT_ATTACK    0b00001110
+
+#define SAA1099_ENVELOPE_BITS_4                0b00000000
+#define SAA1099_ENVELOPE_BITS_3                0b00010000
+
+#define SAA1099_ENVELOPE_INTERNAL_CLOCK        0b00000000
+#define SAA1099_ENVELOPE_EXTERNAL_CLOCK        0b00100000
+
+#define SAA1099_ENVELOPE_RESET                 0b00000000
+#define SAA1099_ENVELOPE_ENABLED               0b10000000
+
+/* ------------------------------------------------------------------ */
+/* Noise generator controls                                           */
+/* ------------------------------------------------------------------ */
+#define SAA1099_NOISE_0_VARIABLE               0b00000011
+#define SAA1099_NOISE_1_VARIABLE               0b00110000
 
 /* ------------------------------------------------------------------ */
 /* Amplitude controls                                                 */

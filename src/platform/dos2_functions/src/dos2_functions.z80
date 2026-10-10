@@ -225,19 +225,29 @@ _dos2_read::
 ; Returns:
 ;   A  = 0 on success, DOS error code on failure
 ;
-; Clobbers: AF, HL, DE, BC, IX
+; Clobbers: AF, HL, DE, BC
 ;==============================================================================
 _dos2_seek::
+        push   ix
+        push   af
         ld     ix, #0
         add    ix, sp
+        ld     e, 6(ix)                 ; DE = offset low word
+        ld     d, 7(ix)
+        ld     l, 8(ix)                 ; HL = offset high word
+        ld     h, 9(ix)
         ld     a, (_file_handle)
         ld     b, a                     ; B = handle tracked by dos2_open
-        ld     e, 2(ix)                 ; DE = offset low word
-        ld     d, 3(ix)
-        ld     l, 4(ix)                 ; HL = offset high word
-        ld     h, 5(ix)
+        ld     a, 1(ix)                 ; A = seek mode
         ld     c, #_SEEK
+        push   hl
+        ld     hl, #.seek_return
+        ex     (sp), hl
         jp     BDOS
+.seek_return:
+        pop    bc                       ; Discard saved AF without changing result
+        pop    ix                       ; Restore caller's IX
+        ret
 
 ;==============================================================================
 ; dos2_get_current directory — return current directory
