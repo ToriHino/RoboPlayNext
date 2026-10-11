@@ -2,10 +2,15 @@
  * Pro-Tracker player implementation for RoboPlay
  */
 
- #pragma once
+#ifndef __PRO_H
+#define __PRO_H
 
  #include <stdint.h>
 #include <stdbool.h>
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
 
 #define MAX_SONG_LENGTH 99
 
@@ -34,72 +39,6 @@
 #define FLIP                0xE0    /* 0xE0 - 0xE7, 0xE8 - 0xEF */
 #define PITCH               0xF0    /* 0xF0 - 0xF7, 0xF8 - 0xFF */
 
-// Structure representing the ProTracker header
-typedef struct
-{
-  char signature[4];
-  char song_name[SONG_NAME_LENGTH];
-  char author[AUTHOR_LENGTH];
-  uint8_t original_instruments[15][16];
-  uint8_t instrument_volumes[32];
-  uint8_t start_instruments[NR_OF_FM_CHANNELS];
-  uint8_t speed;
-  uint8_t drum_frequencies[6];
-  uint8_t drum_volume;
-  uint8_t song_length;
-  uint8_t unknown[2];
-} PRO_HEADER;
-
-// Structure representing attributes of an instrument
-typedef struct
-{
-  bool update;
-  uint8_t instrument;
-  uint8_t volume;
-} INSTRUMENT_DATA;
-
-// Structure representing a frequency
-typedef struct 
-{
-  uint8_t low;
-  uint8_t high;
-} PRO_FREQUENCY;
-
-// Note sliding types
-typedef enum
-{
-  SLIDE_TYPE_OFF,
-  SLIDE_TYPE_UP,
-  SLIDE_TYPE_DOWN
-} SLIDE_TYPE;
-
-// Structure representing data related to a note slide;
-typedef struct
-{
-  SLIDE_TYPE type;
-  uint16_t   value;
-  uint8_t    remainder;
-} SLIDE_DATA;
-
-// Structure repesenting note flip data
-typedef struct 
-{
-  uint8_t counter;
-  uint8_t value;
-} FLIP_DATA;
-
-// Structure representing channel related data
-typedef struct
-{
-  INSTRUMENT_DATA instrument_data;
-  SLIDE_DATA      slide_data;
-  FLIP_DATA       flip_data;
-
-  PRO_FREQUENCY   frequency;
-  uint8_t         note;
-  uint8_t         pitch_value;
-} CHANNEL_DATA;
-
 // Registers to set note frequencies
 const uint8_t g_music_freq_registers[] =
 {
@@ -107,6 +46,13 @@ const uint8_t g_music_freq_registers[] =
   0x13, 0x23, 0x14, 0x24, 0x15, 0x25,
   0x16, 0x26, 0x17, 0x27, 0x18, 0x28,
 };
+
+// Structure representing a frequency
+typedef struct 
+{
+  uint8_t low;
+  uint8_t high;
+} PRO_FREQUENCY;
 
 // Frequencies used for notes
 const PRO_FREQUENCY g_frequency_table[] =
@@ -138,8 +84,74 @@ const uint8_t g_drums_table[] =
   0b00100110, 0b00100101, 0b00111100
 };
 
-// Global variables
-PRO_HEADER g_pro_header;
+// Note sliding types
+typedef enum
+{
+  SLIDE_TYPE_OFF,
+  SLIDE_TYPE_UP,
+  SLIDE_TYPE_DOWN
+} SLIDE_TYPE;
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+// Structure representing the ProTracker header
+typedef struct
+{
+  char signature[4];
+  char song_name[SONG_NAME_LENGTH];
+  char author[AUTHOR_LENGTH];
+  uint8_t original_instruments[15][16];
+  uint8_t instrument_volumes[32];
+  uint8_t start_instruments[NR_OF_FM_CHANNELS];
+  uint8_t speed;
+  uint8_t drum_frequencies[6];
+  uint8_t drum_volume;
+  uint8_t song_length;
+  uint8_t unknown[2];
+} PRO_HEADER;
+
+// Structure representing attributes of an instrument
+typedef struct
+{
+  bool update;
+  uint8_t instrument;
+  uint8_t volume;
+} INSTRUMENT_DATA;
+
+// Structure representing data related to a note slide;
+typedef struct
+{
+  SLIDE_TYPE type;
+  uint16_t   value;
+  uint8_t    remainder;
+} SLIDE_DATA;
+
+// Structure repesenting note flip data
+typedef struct 
+{
+  uint8_t counter;
+  uint8_t value;
+} FLIP_DATA;
+
+// Structure representing channel related data
+typedef struct
+{
+  INSTRUMENT_DATA instrument_data;
+  SLIDE_DATA      slide_data;
+  FLIP_DATA       flip_data;
+
+  PRO_FREQUENCY   frequency;
+  uint8_t         note;
+  uint8_t         pitch_value;
+} CHANNEL_DATA;
+
+/* =========================================================
+ * Globals
+ * ========================================================= */
+
+ PRO_HEADER g_pro_header;
 
 char g_song_name[SONG_NAME_LENGTH + 1];
 char g_author[AUTHOR_LENGTH + 1];
@@ -163,7 +175,10 @@ uint8_t g_original_instrument[INSTRUMENT_LENGTH];
 
 CHANNEL_DATA g_channel_data[NR_OF_FM_CHANNELS];
 
-// Local functions
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
 bool next_pattern(void);
 void unpack_line(void);
 
@@ -191,3 +206,5 @@ void slide_up(uint8_t channel, uint8_t value);
 void slide_down(uint8_t channel, uint8_t value);
 void flip(uint8_t channel, uint8_t value);
 void pitch(uint8_t channel, uint8_t value);
+
+#endif /* __PRO_H */

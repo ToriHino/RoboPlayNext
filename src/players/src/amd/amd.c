@@ -5,34 +5,48 @@
 #include <string.h>
 
 #include "player_interface.h"
+#include "opl.h"
 #include "amd.h"
 
-/*
- * Buffered file reading, used while loading packed modules.
- * The buffer must live in normal (non-mapped) memory, so that it stays
- * visible while pattern segments are switched in and out.
- */
-#define READ_BUFFER_SIZE 512
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
 
-static uint8_t  s_read_buffer[READ_BUFFER_SIZE];
-static uint16_t s_read_pos;
-static uint16_t s_read_len;
-
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "AMUSiC Adlib Tracker player V1.2 by RoboSoft";
 }
 
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return g_song_name;
 }
 
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return g_author;
 }
 
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Get additional description of currently loaded song
+ * ========================================================= */
 char* get_song_description(void)
 {
   if(g_amd_header.version == PACKED_MODULE)
@@ -41,16 +55,33 @@ char* get_song_description(void)
     return "Unpacked module";
 }
 
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   return g_refresh;
 }
 
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified IMS file and its associated BNK file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char* file_name)
 {
   g_player_interface->file_open(file_name);
@@ -194,6 +225,11 @@ bool load(const char* file_name)
   return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(const uint8_t subsong)
 {
   subsong;
@@ -235,6 +271,12 @@ void rewind(const uint8_t subsong)
   }
 }
 
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   if(g_speed == 0)
@@ -289,6 +331,10 @@ bool update(void)
 
   return true;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 static uint8_t read_byte(void)
 {
@@ -393,23 +439,26 @@ void channel_set_volume(const uint8_t channel)
   uint8_t volume = (g_volume_table[g_last_events[channel].volume] ^ 0x3f) + (g_last_events[channel].carrier_volume & 0x3f);
   if (volume > 0x3f) volume = 0x3f;
 
-  g_player_interface->write_opl_fm_register(g_channel_offsets[channel] + 0x23, volume | (instrument->data[6] & 0xC0));
-  g_player_interface->write_opl_fm_register_1(g_channel_offsets[channel] + 0x23, volume | (instrument->data[6] & 0xC0));
+  uint8_t carrier_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel] + 3;
+  g_player_interface->write_opl_fm_register(carrier_level_reg, volume | (instrument->data[6] & 0xC0));
+  g_player_interface->write_opl_fm_register_1(carrier_level_reg, volume | (instrument->data[6] & 0xC0));
 
   if(instrument->data[10] & 1)
   {
     volume = (g_volume_table[g_last_events[channel].volume] ^ 0x3f) + (g_last_events[channel].modulator_volume & 0x3f);
     if (volume > 0x3f) volume = 0x3f;
 
-    g_player_interface->write_opl_fm_register(g_channel_offsets[channel] + 0x20, volume | (instrument->data[1] & 0xC0));
-    g_player_interface->write_opl_fm_register_1(g_channel_offsets[channel] + 0x20, volume | (instrument->data[1] & 0xC0));
+    uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
+    g_player_interface->write_opl_fm_register(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
+    g_player_interface->write_opl_fm_register_1(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
   }
   else
   {
     volume = g_last_events[channel].modulator_volume & 0x3f;
 
-    g_player_interface->write_opl_fm_register(g_channel_offsets[channel] + 0x20, volume | (instrument->data[1] & 0xC0));
-    g_player_interface->write_opl_fm_register_1(g_channel_offsets[channel] + 0x20, volume | (instrument->data[1] & 0xC0));
+    uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
+    g_player_interface->write_opl_fm_register(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
+    g_player_interface->write_opl_fm_register_1(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
   }
 }
 
@@ -429,7 +478,7 @@ void channel_play_note(const uint8_t channel)
     if(g_current_event.command == CMD_INTENSITY)
       set_carrier_modulator_volume(channel);
 
-    uint8_t reg = g_channel_offsets[channel];
+    uint8_t reg = OPL_REG_AM_VIB + OPL_OPERATOR_OFFSET[channel];
     uint8_t offset = 0;
     for(uint8_t i = 0; i < 4; i++)
     {
@@ -709,7 +758,7 @@ void slide_volume_down(const uint8_t channel)
 
 uint16_t get_frequency(const uint8_t pitch, const uint8_t octave)
 {
-  return  (g_note_frequencies[pitch - 1] - FREQ_START) + (octave * FREQ_RANGE);
+  return  (OPL_NOTE_FREQUENCIES[pitch - 1] - FREQ_START) + (octave * FREQ_RANGE);
 }
 
 void set_frequency(const uint8_t channel, const int16_t frequency)

@@ -4,7 +4,6 @@
 
 #include <string.h>
 
-#include "opl.h"
 #include "player_interface.h"
 #include "d00.h"
 
@@ -270,7 +269,7 @@ bool update(void)
           /* Restore the instrument sustain/release value before its next note. */
           if(ch->nextnote)
               opl_write(
-                  OPL_REG_SUSTAIN_RELEASE + 3 + op_table[c],
+                  OPL_REG_SUSTAIN_RELEASE + 3 + OPL_OPERATOR_OFFSET[c],
                   in->sr);
         }
       }
@@ -730,7 +729,7 @@ static uint8_t scale_level(const uint8_t level, const uint8_t vol)
  */
 void set_modvolume(const uint8_t channel, CHANNEL_DATA *ch)
 {
-  uint8_t  op = op_table[channel];
+  uint8_t  op = OPL_OPERATOR_OFFSET[channel];
   INSTRUMENT_DATA *in = &g_inst[ch->inst];
 
   if(in->data[D00_INST_FEEDBACK_CONNECTION] & D00_INSTRUMENT_SCALE_BY_CHANNEL_VOLUME)
@@ -748,7 +747,7 @@ void set_modvolume(const uint8_t channel, CHANNEL_DATA *ch)
  */
 void set_volume(const uint8_t channel, CHANNEL_DATA *ch)
 {
-  uint8_t  op = op_table[channel];
+  uint8_t  op = OPL_OPERATOR_OFFSET[channel];
   INSTRUMENT_DATA *in = &g_inst[ch->inst];
 
   opl_write(OPL_REG_KSL_LEVEL + 3 + op,
@@ -796,7 +795,7 @@ void set_frequency(const uint8_t channel, CHANNEL_DATA *ch)
  */
 void set_instrument(const uint8_t channel, CHANNEL_DATA *ch)
 {
-  uint8_t  op = op_table[channel];
+  uint8_t  op = OPL_OPERATOR_OFFSET[channel];
   INSTRUMENT_DATA *in = &g_inst[ch->inst];
 
   /* Map the module's instrument fields to the OPL operator registers. */

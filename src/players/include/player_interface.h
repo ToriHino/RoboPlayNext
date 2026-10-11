@@ -162,6 +162,14 @@ typedef struct
   void (*file_open)(const char * const file_name);
 
   /*
+   * Opens a file for reading that is part of the RoboPlay framework.
+   *
+   * This is used by players that need to access files which are distributed 
+   * with the framework, e.g. instrument banks or sample data. 
+   */
+  void (*file_open_from_framework)(const char * const filename);
+
+  /*
    * Closes the currently open file.
    */
   void (*file_close)(void);

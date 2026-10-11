@@ -1,13 +1,13 @@
 LIBRARIES := platform support text_ui timers msx_devices player_host
-SUBDIRS   := $(LIBRARIES) application players
+SUBDIRS   := $(LIBRARIES) data application players
 
 .PHONY: all clean $(SUBDIRS)
 
-# Build everything: libraries first, then  application and players in parallel
-all: $(LIBRARIES) application players
+# Build libraries and data, then application and players in parallel
+all: $(LIBRARIES) data application players
 
-# Both 'application' and 'players' depend on the libraries,
-# but are independent of each other — they can build in parallel.
+# Application and players depend on the libraries, but are independent of
+# each other and the data build.
 application: $(LIBRARIES)
 players: $(LIBRARIES)
 

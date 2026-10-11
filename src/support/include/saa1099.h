@@ -13,10 +13,10 @@
 /* ------------------------------------------------------------------ */
 /* SAA1099 PSG registers (0x00 - 0x1F)                                */
 /* ------------------------------------------------------------------ */
-#define SAA1099_NUMBER_OF_CHANNELS 9
+#define SAA1099_NUMBER_OF_CHANNELS 6
 
-#define SAA1099_AMP_CHANNEL(ch)    (0x00 + (ch))   // 0..8
-#define SAA1099_FREQ_CHANNEL(ch)   (0x08 + (ch))   // 0..8
+#define SAA1099_AMP_CHANNEL(ch)    (0x00 + (ch))   // 0..5
+#define SAA1099_FREQ_CHANNEL(ch)   (0x08 + (ch))   // 0..5
 
 #define SAA1099_OCT_1_0            0x10
 #define SAA1099_OCT_3_2            0x11

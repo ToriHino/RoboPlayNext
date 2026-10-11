@@ -4,8 +4,8 @@
 
 #include <string.h>
 
-#include "etc.h"
 #include "player_interface.h"
+#include "etc.h"
 
 /*
  * Returns a short description of this player.
@@ -248,15 +248,15 @@ void update_song_position(void)
   bool pattern_found = false;
   do
   {
-    value = *g_song_position++;
+    g_value = *g_song_position++;
 
-    if(value == ETC_SONG_LOOP_MARKER) g_song_position = g_loop_position;
-    else if(value == ETC_SONG_LOOP_POSITION_MARKER) g_loop_position = g_song_position;
-    else if(value >= ETC_SONG_TRANSPOSE_COMMAND)
-      g_transposition = value - ETC_SONG_TRANSPOSE_COMMAND;
+    if(g_value == ETC_SONG_LOOP_MARKER) g_song_position = g_loop_position;
+    else if(g_value == ETC_SONG_LOOP_POSITION_MARKER) g_loop_position = g_song_position;
+    else if(g_value >= ETC_SONG_TRANSPOSE_COMMAND)
+      g_transposition = g_value - ETC_SONG_TRANSPOSE_COMMAND;
     else
     {
-      uint16_t *track = &g_patterns[(value / ETC_CHANNELS_PER_PATTERN) * NR_OF_CHANNELS];
+      uint16_t *track = &g_patterns[(g_value / ETC_CHANNELS_PER_PATTERN) * NR_OF_CHANNELS];
       for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
       {
         g_channel_data[i].track = SONG_BASE + *track++;
@@ -313,34 +313,34 @@ void handle_instrument(void)
 
   do
   {
-    value = *g_current_channel_data->instrument++;
+    g_value = *g_current_channel_data->instrument++;
 
-    loop_or_delay = (value & ETC_INSTRUMENT_DELAY_FLAG) == 0;
+    loop_or_delay = (g_value & ETC_INSTRUMENT_DELAY_FLAG) == 0;
     if(loop_or_delay)
     {
-      if(value == ETC_INSTRUMENT_LOOP_START_MARKER)
+      if(g_value == ETC_INSTRUMENT_LOOP_START_MARKER)
         g_current_channel_data->instrument_loop = g_current_channel_data->instrument;
-      else if(value == ETC_INSTRUMENT_LOOP_MARKER)
+      else if(g_value == ETC_INSTRUMENT_LOOP_MARKER)
         g_current_channel_data->instrument = g_current_channel_data->instrument_loop;
       else
         delay_next_instrument = ETC_INSTRUMENT_DELAY_BASE +
-            (value >> ETC_INSTRUMENT_DELAY_SHIFT);
+            (g_value >> ETC_INSTRUMENT_DELAY_SHIFT);
     }
   } while (loop_or_delay);
 
   g_current_channel_data->delay_next_instrument = delay_next_instrument;
   if(delay_next_instrument == 0) g_current_channel_data->delay_next_instrument++;
 
-  g_current_channel_data->frequency_enable = ((value & ETC_INSTRUMENT_TONE_ENABLE) != 0);
-  g_current_channel_data->noise_enable = ((value & ETC_INSTRUMENT_NOISE_ENABLE) != 0);
+  g_current_channel_data->frequency_enable = ((g_value & ETC_INSTRUMENT_TONE_ENABLE) != 0);
+  g_current_channel_data->noise_enable = ((g_value & ETC_INSTRUMENT_NOISE_ENABLE) != 0);
 
   if(g_current_channel < ETC_CHANNELS_PER_PATTERN)
-    g_noise_0 = value >> ETC_INSTRUMENT_NOISE_SHIFT;
+    g_noise_0 = g_value >> ETC_INSTRUMENT_NOISE_SHIFT;
   else
-    g_noise_1 = (value >> ETC_INSTRUMENT_NOISE_SHIFT) << ETC_INSTRUMENT_NOISE_GROUP_SHIFT;
+    g_noise_1 = (g_value >> ETC_INSTRUMENT_NOISE_SHIFT) << ETC_INSTRUMENT_NOISE_GROUP_SHIFT;
 
   g_current_channel_data->tone_deviation =
-      ((value & ETC_INSTRUMENT_TONE_DEVIATION_MASK) >> ETC_INSTRUMENT_TONE_DEVIATION_SHIFT)
+      ((g_value & ETC_INSTRUMENT_TONE_DEVIATION_MASK) >> ETC_INSTRUMENT_TONE_DEVIATION_SHIFT)
       << ETC_INSTRUMENT_OCTAVE_SHIFT;
   g_current_channel_data->tone_deviation += *g_current_channel_data->instrument++;
 }
@@ -356,24 +356,24 @@ void handle_ornament(void)
 
   do 
   {
-    value = *g_current_channel_data->ornament++;
+    g_value = *g_current_channel_data->ornament++;
 
-    loop_or_delay = (value >= ETC_ORNAMENT_CONTROL_THRESHOLD);
+    loop_or_delay = (g_value >= ETC_ORNAMENT_CONTROL_THRESHOLD);
     if(loop_or_delay)
     {
-      if(value == ETC_ORNAMENT_LOOP_MARKER)
+      if(g_value == ETC_ORNAMENT_LOOP_MARKER)
         g_current_channel_data->ornament = g_current_channel_data->ornament_loop;
-      else if(value == ETC_ORNAMENT_LOOP_START_MARKER)
+      else if(g_value == ETC_ORNAMENT_LOOP_START_MARKER)
         g_current_channel_data->ornament_loop = g_current_channel_data->ornament;
       else
-        delay_next_ornament = value - ETC_ORNAMENT_CONTROL_THRESHOLD;
+        delay_next_ornament = g_value - ETC_ORNAMENT_CONTROL_THRESHOLD;
     }
   } while(loop_or_delay);
 
   g_current_channel_data->delay_next_ornament = delay_next_ornament;
   if(delay_next_ornament == 0) g_current_channel_data->delay_next_ornament++;
   
-  g_current_channel_data->ornament_note = value;
+  g_current_channel_data->ornament_note = g_value;
 }
 
 /*
@@ -382,9 +382,9 @@ void handle_ornament(void)
  */
 void handle_volume(void)
 {
-  value = *g_current_channel_data->instrument++;
+  g_value = *g_current_channel_data->instrument++;
 
-  if(value == g_default_volume_marker)
+  if(g_value == g_default_volume_marker)
   {
     g_current_channel_data->delay_next_volume = *g_current_channel_data->instrument++;
     g_current_channel_data->amplitude = *g_current_channel_data->instrument++;
@@ -394,7 +394,7 @@ void handle_volume(void)
     uint8_t index = 0;
     while(g_volume_table[index].code)
     {
-      if(g_volume_table[index].code == value)
+      if(g_volume_table[index].code == g_value)
       {
         g_current_channel_data->delay_next_volume = g_volume_table[index].delay;
         g_current_channel_data->amplitude = *g_current_channel_data->instrument++;
@@ -402,10 +402,10 @@ void handle_volume(void)
       }
       index++;
     }
-    if(!value == g_volume_table[index].code)
+    if(!g_value == g_volume_table[index].code)
     {
         g_current_channel_data->delay_next_volume = 1;
-        g_current_channel_data->amplitude = value;
+        g_current_channel_data->amplitude = g_value;
     }
   }
 
@@ -440,54 +440,54 @@ bool get_note(uint8_t channel)
   bool wait_for_next_note = false;
   do
   {
-    value = *g_channel_data[channel].track++;
+    g_value = *g_channel_data[channel].track++;
 
-    if(value >= DELAY_NEXT_NOTE)
+    if(g_value >= DELAY_NEXT_NOTE)
     {
-      cmd_set_delay_next_note(channel, value - DELAY_NEXT_NOTE);
+      cmd_set_delay_next_note(channel, g_value - DELAY_NEXT_NOTE);
       wait_for_next_note = true;
     }
-    else if(value >= SET_NOTE)
+    else if(g_value >= SET_NOTE)
     {
-      cmd_set_note(channel, value - SET_NOTE);
+      cmd_set_note(channel, g_value - SET_NOTE);
     }
-    else if(value >= SET_INSTRUMENT)
+    else if(g_value >= SET_INSTRUMENT)
     {
-      cmd_set_instrument(channel, value - SET_INSTRUMENT);
+      cmd_set_instrument(channel, g_value - SET_INSTRUMENT);
     }
-    else if(value >= END_OF_TRACK)
+    else if(g_value >= END_OF_TRACK)
     {
       cmd_end_of_track();
       result = false;
       wait_for_next_note = true;
     }
-    else if(value >= STOP_SOUND)
+    else if(g_value >= STOP_SOUND)
     {
       cmd_stop_sound(channel);
     }
-    else if(value >= SET_ORNAMENT)
+    else if(g_value >= SET_ORNAMENT)
     {
-      cmd_set_ornament(channel, value - SET_ORNAMENT);
+      cmd_set_ornament(channel, g_value - SET_ORNAMENT);
     }
-    else if(value >= INSTRUMENT_INVERSION)
+    else if(g_value >= INSTRUMENT_INVERSION)
     {
-      cmd_instrument_inversion(channel, value - INSTRUMENT_INVERSION);
+      cmd_instrument_inversion(channel, g_value - INSTRUMENT_INVERSION);
     }
-    else if(value >= ENVELOPE)
+    else if(g_value >= ENVELOPE)
     {
-      cmd_envelope(channel, value - ENVELOPE);
+      cmd_envelope(channel, g_value - ENVELOPE);
     }
-    else if(value >= VOLUME_REDUCTION)
+    else if(g_value >= VOLUME_REDUCTION)
     {
-      cmd_volume_reduction(channel, value - VOLUME_REDUCTION);
+      cmd_volume_reduction(channel, g_value - VOLUME_REDUCTION);
     }
-    else if(value >= EXTENDED_NOISE)
+    else if(g_value >= EXTENDED_NOISE)
     {
-      cmd_extended_noise(channel, value - EXTENDED_NOISE);
+      cmd_extended_noise(channel, g_value - EXTENDED_NOISE);
     }
     else
     {
-      cmd_tune_delay(value);
+      cmd_tune_delay(g_value);
     }
   } while (!wait_for_next_note); 
 

@@ -6,8 +6,14 @@
 #define _D00_H
 
 #include <stdint.h>
+#include "opl.h"
 
-#define NR_OF_CHANNELS 9
+/* =========================================================
+ * Constants
+ * ========================================================= */
+
+#define NR_OF_CHANNELS OPL_2_FM_CHANNELS
+
 #define D00_NOTE_COUNT 12
 #define D00_NAME_LENGTH 32
 #define D00_HEADER_ID_LENGTH 6
@@ -145,6 +151,11 @@ enum
   D00_INST_FEEDBACK_CONNECTION = 10
 };
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+// Structure representing the header of a D00 file
 typedef struct 
 {
     char id[D00_HEADER_ID_LENGTH]; /* "JCH\x26\x02\x66" for versions 2-4 */
@@ -168,6 +179,7 @@ typedef struct
     uint16_t endmark;
 } D00_HEADER;
 
+// Structure representing the header of a D00 v1 file
 typedef struct
 {
     uint8_t version;
@@ -182,6 +194,7 @@ typedef struct
     uint16_t endmark;   
 } D00_HEADER_V1;
 
+// Structure representing a single event in a D00 pattern
 typedef struct
 {
     bool      key, sequence_end;
@@ -193,6 +206,7 @@ typedef struct
     uint8_t   vol, vibdepth, fxdel, modvol, cvol, levpuls, frameskip, nextnote, note, ilevpuls, trigger, fxflag;
 } CHANNEL_DATA;
 
+// Structure representing an instrument in a D00 file
 typedef struct 
 {
     uint8_t data[11];
@@ -202,6 +216,7 @@ typedef struct
     uint8_t dummy[2];
 } INSTRUMENT_DATA;
 
+// Structure representing a special effect in a D00 file
 typedef struct
 {
     uint16_t instnr;
@@ -212,6 +227,7 @@ typedef struct
     uint16_t ptr;
 } SPFX_DATA;
 
+// Structure representing a level pulse in a D00 file
 typedef struct
 {
     uint8_t level;
@@ -220,6 +236,7 @@ typedef struct
     uint8_t ptr;
 } LEVEL_PULSE_DATA;
 
+// Structure representing the arrangement of a D00 file
 typedef struct
 {
     uint16_t ptr[NR_OF_CHANNELS];
@@ -227,9 +244,9 @@ typedef struct
     uint8_t  dummy[5];             /* Reserved bytes in the on-disk arrangement. */
 } ARRANGEMENT;
 
-/* OPL operator offsets for the nine melodic channels. */
-static const unsigned char op_table[NR_OF_CHANNELS] =
-    {0x00, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x10, 0x11, 0x12};
+/* =========================================================
+ * Globals
+ * ========================================================= */
 
 CHANNEL_DATA      g_channel_info[NR_OF_CHANNELS];
 INSTRUMENT_DATA  *g_inst;
@@ -248,6 +265,10 @@ uint8_t  g_version;
 uint8_t  g_current_subsong;
 
 bool g_song_end;
+
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
 
 void update_fx(void);
 

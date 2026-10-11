@@ -1,10 +1,14 @@
 /*
- * DOSBox Raw OPL player implementation for RoboPlay
+ * DRO: DOSBox Raw OPL player implementation for RoboPlay
  */
 
  #pragma once
 
 #include <stdint.h>
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
 
 // Supported DRO file types
 typedef enum
@@ -52,7 +56,10 @@ typedef struct
 } DRO2_HEADER;
 
 
-// Global variables
+/* =========================================================
+ * Globals
+ * ========================================================= */
+
 static DRO_TYPE g_dro_type;
 
 static DRO_HEADER g_dro_header;
@@ -66,6 +73,9 @@ static uint32_t g_index_pointer;
 
 static bool g_high_opl_chip;
 
-// Local functions
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
 void handle_dro_1_update(void);
 void handle_dro_2_update(void);

@@ -1,5 +1,5 @@
 /*
- * DOSBox Raw OPL player implementation for RoboPlay
+ * DRO: DOSBox Raw OPL player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -7,25 +7,45 @@
 #include "player_interface.h"
 #include "dro.h"
 
- // Get short description of this player
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "DOSBox Raw OPL Player v1.0 by RoboSoft";
 }
 
-// Get title of currently loaded song
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return "-";
 }
 
-// Get the author of currently loaded song
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return "-";
 }
 
-// Get addtional description of currently loaded song
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Returns the description of the currently loaded song.
+ * ========================================================= */
 char* get_song_description(void)
 {
   if(g_dro_type == DRO_TYPE_0_1)
@@ -54,27 +74,34 @@ char* get_song_description(void)
   }
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
  * Note: This format does not support subsongs, so this function returns a fixed value of 0.
- */
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   // Set to a fixed refresh rate of 1000 Hz
   return 1000.0f;
 }
 
-/*
- * Loads a new song file
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified IMS file and its associated BNK file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char* const file_name)
 {
   g_player_interface->file_open(file_name);
@@ -144,9 +171,11 @@ bool load(const char* const file_name)
   return result;
 }
 
-/*
+/* =========================================================
+ * Player interface: rewind
+ *
  * Rewinds the player to the start of the specified subsong.
- */
+ * ========================================================= */
 void rewind(const uint8_t subsong)
 {
   // No subsongs supported for this format
@@ -160,9 +189,12 @@ void rewind(const uint8_t subsong)
   g_high_opl_chip = false;
 }
 
-/*
+/* ========================================================
+ * Player interface: update
+ *
  * Advances song playback by one tick.
- */
+ * Returns true while the song is still playing, false when playback has ended.
+ * ========================================================= */
  bool update(void)
 {
   if(g_delay_counter) g_delay_counter--;
@@ -186,9 +218,15 @@ void rewind(const uint8_t subsong)
   return true;
 }
 
-/*
+/* =========================================================
+ * Support functions
+ * ========================================================= */
+
+/* ========================================================
+ * DRO1 update handler
+ *
  * Handles the update for the DRO1 format
- */
+ * ========================================================= */
 void handle_dro_1_update(void)
 {
   uint8_t data_value;
@@ -229,9 +267,11 @@ void handle_dro_1_update(void)
   }
 }
 
-/*
+/* ========================================================
+ * DRO2 update handler
+ *
  * Handles the update for the DRO2 format
- */
+ * ========================================================= */
 void handle_dro_2_update(void)
 {
   uint8_t register_index = g_player_interface->stream_read_u8();

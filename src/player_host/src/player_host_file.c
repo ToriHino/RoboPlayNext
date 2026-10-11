@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "dos2_functions.h"
 
 #include "player_interface.h"
@@ -39,6 +41,24 @@ void player_host_file_open(const char * const file_name)
     g_file_open = true;
     g_file_position = 0;
     g_file_size = g_file_info_block.filesize;
+  }
+}
+
+// Open a file from the RoboPlay framework directory for reading
+void player_host_file_open_from_framework(const char * const filename)
+{
+  if (!filename)
+  {
+    return;
+  }
+  
+  // Construct the full path to the framework file by prepending the framework directory path
+  char full_path[64];
+  full_path[0] = '\0';
+  if(!dos2_get_env("PROGRAM", full_path, 64))
+  {
+    strcat(full_path, filename);
+    player_host_file_open(full_path);
   }
 }
 
@@ -142,6 +162,7 @@ void player_host_file_bind_player_interface(void)
 {
   g_player_interface->file_exists = player_host_file_exists;
   g_player_interface->file_open = player_host_file_open;
+  g_player_interface->file_open_from_framework = player_host_file_open_from_framework;
   g_player_interface->file_close = player_host_file_close;
   g_player_interface->file_seek = player_host_file_seek;
   g_player_interface->file_read = player_host_file_read;

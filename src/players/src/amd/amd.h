@@ -2,10 +2,15 @@
  * AMUSiC Adlib Tracker player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __AMD_H
+#define __AMD_H
 
 #include <stdint.h>
 #include <stdbool.h>
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
 
 #define NAME_SIZE 24
 #define INSTRUMENT_NAME_SIZE 23
@@ -19,6 +24,8 @@
 
 #define NORMAL_MODULE 0x10
 #define PACKED_MODULE 0x11
+
+#define READ_BUFFER_SIZE 512
 
 #define PATTERNS_PER_SEGMENT  9
 
@@ -56,12 +63,18 @@
 #define PAN_SETTING_MID   0x30
 #define PAN_SETTING_RIGHT 0x20
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+// Structure representing an AMD instrument
 typedef struct
 {
   char    name[INSTRUMENT_NAME_SIZE];
   uint8_t data[INSTRUMENT_DATA_SIZE];
 } AMD_INSTRUMENT;
 
+// Structure representing the header of an AMD file
 typedef struct
 {
   char title[NAME_SIZE];
@@ -77,6 +90,7 @@ typedef struct
   uint8_t version;              // 0x10 = normal module, 0x11 = packed module
 } AMD_HEADER;
 
+// Structure representing a single event in an AMD pattern
 typedef struct 
 {
   uint8_t data_1;
@@ -84,17 +98,20 @@ typedef struct
   uint8_t data_3;
 } AMD_EVENT;
 
+// Structure representing a pattern in an AMD file
 typedef struct
 {
   AMD_EVENT lines[MAX_PATTERN_LINE + 1][NUMBER_OF_CHANNELS];
 } AMD_PATTERN;
 
+// Structure representing a data segment in memory, which can be allocated and activated
 typedef struct
 {
   bool    isAllocated;
   uint8_t allocated_segment;
 } DATA_SEGMENT;
 
+// Structure representing the current event being processed for a channel
 typedef struct
 {
   uint8_t pitch;
@@ -104,6 +121,7 @@ typedef struct
   uint8_t parameters;
 } AMD_CURRENT_EVENT;
 
+// Structure representing the last event processed for a channel, including its state
 typedef struct
 {
   uint8_t instrument;
@@ -123,16 +141,7 @@ typedef struct
   uint8_t modulator_volume;
 } AMD_LAST_EVENT;
 
-const uint16_t g_note_frequencies[] = 
-{
-  343, 363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647
-};
-
-const uint8_t g_channel_offsets[] =
-{
-  0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x30, 0x31, 0x32
-};
-
+// Volume table mapping 0-63 volume levels to OPL register values
 const uint8_t g_volume_table[] =
 {
   0/31,    95/31,   182/31,  262/31,  336/31,  405/31,  470/31,  530/31,  587/31,  641/31,
@@ -143,6 +152,10 @@ const uint8_t g_volume_table[] =
   1791/31, 1808/31, 1824/31, 1840/31,	1856/31, 1871/31, 1887/31, 1902/31, 1916/31, 1931/31, 
   1945/31, 1960/31, 1974/31, 1980/31
 };
+
+/* =========================================================
+ * Globals
+ * ========================================================= */
 
 char g_song_name[NAME_SIZE + 1];
 char g_author[NAME_SIZE + 1];
@@ -168,6 +181,20 @@ uint8_t g_regbd;
 
 AMD_CURRENT_EVENT g_current_event;
 AMD_LAST_EVENT    g_last_events[NUMBER_OF_CHANNELS];
+
+
+/*
+ * Buffered file reading, used while loading packed modules.
+ * The buffer must live in normal (non-mapped) memory, so that it stays
+ * visible while pattern segments are switched in and out.
+ */
+static uint8_t  s_read_buffer[READ_BUFFER_SIZE];
+static uint16_t s_read_pos;
+static uint16_t s_read_len;
+
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
 
 static uint8_t read_byte(void);
 
@@ -195,3 +222,5 @@ void slide_volume_down(const uint8_t channel);
 
 uint16_t get_frequency(const uint8_t pitch, const uint8_t octave);
 void     set_frequency(const uint8_t channel, const int16_t frequency);
+
+#endif /* __AMD_H */

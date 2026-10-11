@@ -7,6 +7,10 @@
 
 #include <stdint.h>
 
+/* =========================================================
+ * Constants
+ * ========================================================= */
+
 #define NR_OF_CHANNELS 6
 #define CHANNEL_SPLIT  3
 
@@ -25,7 +29,7 @@
 #define GET_UINT8_T     g_data[cursor++]
 #define GET_UINT16_T    read_uint16_be(&cursor)
 
-#define READ_BUFFER 0xC000
+#define LOG2_TABLE 0xC000
 
 enum
 {
@@ -40,30 +44,6 @@ enum
   TFC_PAN_LEFT_FLAG = 0x40,
   TFC_PMS_AMS_SHIFT = 4
 };
-
-typedef struct
-{
-    uint8_t  signature[6];
-    uint8_t  version[3];
-    uint8_t  frequency;
-    uint16_t offsets[NR_OF_CHANNELS];
-    uint8_t  reserved[12];
-} TFC_HEADER;
-
-static TFC_HEADER *g_tfc_header;
-static uint8_t    *g_data;
-
-char *g_title;
-char *g_author;
-char *g_comment;
-
-uint8_t g_channel;
-uint16_t g_cursor[NR_OF_CHANNELS];
-
-uint8_t  g_repeat_frames[NR_OF_CHANNELS];
-uint16_t g_return_address[NR_OF_CHANNELS];
-
-uint16_t g_loop[NR_OF_CHANNELS];
 
 const uint8_t g_lfo_lut[] =
 {
@@ -90,6 +70,40 @@ const uint16_t g_log2_table[] =
   62534, 62915, 63294, 63671, 64047, 64421, 64794, 65166
 };
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+ // Structure representing the header of a TFC file
+typedef struct
+{
+    uint8_t  signature[6];
+    uint8_t  version[3];
+    uint8_t  frequency;
+    uint16_t offsets[NR_OF_CHANNELS];
+    uint8_t  reserved[12];
+} TFC_HEADER;
+
+/* =========================================================
+ * Globals
+ * ========================================================= */
+
+static TFC_HEADER *g_tfc_header;
+static uint8_t    *g_data;
+
+char *g_title;
+char *g_author;
+char *g_comment;
+
+uint8_t g_channel;
+uint16_t g_cursor[NR_OF_CHANNELS];
+
+uint8_t  g_repeat_frames[NR_OF_CHANNELS];
+uint16_t g_return_address[NR_OF_CHANNELS];
+
+uint16_t g_loop[NR_OF_CHANNELS];
+
+
 uint8_t g_frequency_msb[NR_OF_VOICES];
 uint8_t g_rl_fb_connect[NR_OF_VOICES];
 
@@ -97,6 +111,10 @@ uint16_t g_frequency[NR_OF_CHANNELS];
 uint8_t  g_skip[NR_OF_CHANNELS];
 
 uint8_t g_channel_offset;
+
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
 
 void set_register(uint8_t reg, uint8_t val);
 void frequency_to_key(uint8_t msb, uint8_t lsb);

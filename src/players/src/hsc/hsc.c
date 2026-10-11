@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "player_interface.h"
-#include "opl.h"
 #include "hsc.h"
 
 // Get short description of this player
@@ -301,19 +300,19 @@ void handle_event(uint8_t channel, uint8_t note, uint8_t effect)
     case 0xa0:
       // Set carrier volume while retaining the instrument's other operator bits
       value = effect_operator << 2; 
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + g_op_table[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
+      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xb0:
       // Set modulator volume while retaining the instrument's other operator bits
       value = effect_operator << 2; 
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + g_op_table[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
+      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xc0:
       // Set carrier volume and, for additive instruments, modulator volume
       value = effect_operator << 2;
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + g_op_table[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
+      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
       if(g_instruments[instrument][8] & OPL_CONNECTION_BIT)
-        g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + g_op_table[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
+        g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xd0:
       // Jump to the requested track position and stop playback
@@ -335,7 +334,7 @@ void handle_event(uint8_t channel, uint8_t note, uint8_t effect)
 void play_note(uint8_t channel, uint8_t note)
 {
   uint8_t  octave = ((note / 12) << 2) & OPL_BLOCKNUM_MASK;
-  uint16_t frequency = g_note_table[note % 12] + g_instruments[g_channels[channel].instrument][11] + g_channels[channel].slide;
+  uint16_t frequency = OPL_NOTE_FREQUENCIES[(note % 12) + 1] + g_instruments[g_channels[channel].instrument][11] + g_channels[channel].slide;
 
   g_channels[channel].frequency = frequency;
   
@@ -387,7 +386,7 @@ void set_frequency(uint8_t channel, uint16_t frequency)
 void set_volume(uint8_t channel, uint8_t volume_carrier, uint8_t volume_modulator)
 {
   uint8_t *instrument = g_instruments[g_channels[channel].instrument];
-  uint8_t  op         = g_op_table[channel];
+  uint8_t  op         = OPL_OPERATOR_OFFSET[channel];
 
   // Apply the carrier level and update the modulator only for additive instruments
   g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + op, volume_carrier | (instrument[2] & ~OPL_TOTAL_LEVEL_MASK));
@@ -403,7 +402,7 @@ void set_volume(uint8_t channel, uint8_t volume_carrier, uint8_t volume_modulato
 void set_instrument(uint8_t channel, uint8_t instrument_number)
 {
   uint8_t *instrument = g_instruments[instrument_number];
-  uint8_t  op         = g_op_table[channel];
+  uint8_t  op         = OPL_OPERATOR_OFFSET[channel];
 
   g_channels[channel].instrument = instrument_number;
   g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + op, 0x00);

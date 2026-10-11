@@ -2,9 +2,16 @@
  * HSC: AdLib Composer player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __HSC_H
+#define __HSC_H
 
-#define NUMBER_OF_CHANNELS    9
+#include "opl.h"
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
+
+#define NUMBER_OF_CHANNELS    OPL_2_FM_CHANNELS
 
 #define NUMBER_OF_INSTRUMENTS 128
 #define INSTRUMENT_SIZE       12
@@ -13,12 +20,18 @@
 #define PATTERN_LENGTH        64
 #define PATTERN_SIZE          (PATTERN_LENGTH * NUMBER_OF_CHANNELS * sizeof(HSC_NOTE))
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+ // HSC_NOTE represents a single note/effect pair in a pattern.
 typedef struct
 {
   uint8_t note;
   uint8_t effect;
 } HSC_NOTE;
 
+// HSC_CHANNEL represents the state of a single OPL channel during playback.
 typedef struct
 {
   uint8_t  instrument;
@@ -26,26 +39,20 @@ typedef struct
   uint16_t frequency;
 } HSC_CHANNEL;
 
+// HSC_PATTERN represents a single pattern in the HSC song.
 typedef struct
 {
   uint8_t   segment;
   HSC_NOTE *data;
 } HSC_PATTERN;
 
+/* =========================================================
+ * Globals
+ * ========================================================= */
 
 HSC_CHANNEL g_channels[NUMBER_OF_CHANNELS];
 uint8_t     g_instruments[NUMBER_OF_INSTRUMENTS][INSTRUMENT_SIZE];
 uint8_t     g_tracklist[TRACKLIST_SIZE];
-
-const uint16_t g_note_table[12] =
-{ 
-  363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647, 686
-};
-
-const unsigned char g_op_table[NUMBER_OF_CHANNELS] =
-{
-  0x00, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x10, 0x11, 0x12
-};
 
 HSC_PATTERN g_patterns[TRACKLIST_SIZE];
 
@@ -62,9 +69,15 @@ uint8_t g_delay;
 
 uint8_t g_frequencies[NUMBER_OF_CHANNELS];
 
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
 void handle_event(uint8_t channel, uint8_t note, uint8_t effect);
 void play_note(uint8_t channel, uint8_t note);
 
 void set_frequency(uint8_t channel, uint16_t frequency);
 void set_volume(uint8_t channel, uint8_t volume_carrier, uint8_t volume_modulator);
 void set_instrument(uint8_t channel, uint8_t instrument);
+
+#endif /* __HSC_H */

@@ -8,6 +8,8 @@
 #ifndef __OPL_H
 #define __OPL_H
 
+#include <stdint.h>
+
 /* ------------------------------------------------------------------ */
 /* Number of channels per OPL type                                    */               
 /* ------------------------------------------------------------------ */
@@ -117,6 +119,7 @@
 #define OPL_REG_KEYON_BLOCK		0xB0
 #define	  OPL_KEYON_BIT		      0x20
 #define	  OPL_BLOCKNUM_MASK		  0x1C
+#define   OPL_BLOCK_SHIFT           2
 #define   OPL_FNUM_HIGH_MASK		0x03
 
 /* ------------------------------------------------------------------ */
@@ -216,5 +219,21 @@
 #define     OPL_ADPCM_START_BIT 0x80
 
 #define OPL_ADPCM_DATA    0x0F    /* MSX-AUDIO only */
+
+/* ------------------------------------------------------------------ */
+/* OPL F-number values for semitones
+ * ------------------------------------------------------------------ */
+static const uint16_t OPL_NOTE_FREQUENCIES[13] =
+{
+  343, 363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647, 686
+};
+
+/* ------------------------------------------------------------------ */
+/* OPL operator offsets for the nine melodic channels.
+ * ------------------------------------------------------------------ */
+static const uint8_t OPL_OPERATOR_OFFSET[OPL_1_FM_CHANNELS] =
+{
+  0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12
+};
 
 #endif /* __OPL_H */

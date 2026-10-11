@@ -102,8 +102,8 @@ bool load(char *const file_name)
   while(*g_comment) g_comment++;
   g_comment++;
 
-  /* The frequency converter reads its logarithm table from page C0. */
-  memcpy((uint8_t *)READ_BUFFER, g_log2_table, sizeof(g_log2_table));
+  /* The frequency converter reads its logarithm table from page 3. */
+  memcpy((uint8_t *)LOG2_TABLE, g_log2_table, sizeof(g_log2_table));
 
   return true;
 }

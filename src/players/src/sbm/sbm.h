@@ -2,9 +2,14 @@
  * SCC Blaffer NT implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __SBM_H
+#define __SBM_H
 
 #include <stdint.h>
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
 
 #define SBM_SONG_NAME_LENGTH 67
 
@@ -76,6 +81,30 @@
 #define PSG_NOISE_FREQUENCY_DOWN 0x20
 #define PSG_NOISE_FREQUENCY_UP   0x40
 
+typedef enum
+{
+  SBM_DIRECTION_DOWN = 0,
+  SBM_DIRECTION_UP   = 1
+} SBM_DIRECTION;
+
+// Frequencies used for notes
+static const uint16_t g_frequency_table[] =
+{
+  3421, 3228, 3047, 2876, 2715, 2562, 2419, 2283, 2155, 2034, 1920, 1812,      /* C1 - B1 */
+  1711, 1614, 1524, 1438, 1358, 1281, 1210, 1142, 1078, 1017,  960,  906,      /* C2 - B2 */
+   855,  807,  762,  719,  679,  641,  605,  569,  539,  509,  480,  453,      /* C3 - B3 */
+   428,  404,  381,  360,  339,  320,  302,  285,  269,  254,  240,  227,      /* C4 - B4 */
+   214,  202,  190,  180,  170,  160,  151,  143,  135,  127,  120,  113,      /* C5 - B5 */
+   107,  101,   95,   90,   85,   80,   76,   71,   67,   64,   60,   57,      /* C6 - B6 */
+    53,   50,   48,   45,   42,   40,   38,   36,   34,   32,   30,   28,      /* C7 - B7 */
+    27,   25,   24,   22,   21,   20,   19,   18,   17,   16,   15,   14       /* C8 - B8 */
+};
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+// Structure representing the SBM header
 typedef struct 
 {
   char song_name[SBM_SONG_NAME_LENGTH];
@@ -94,12 +123,14 @@ typedef struct
   uint8_t future[91];
 } SBM_HEADER;
 
+// Structure representing a single row of an SBM pattern
 typedef struct
 {
   uint8_t command;
   uint8_t value;
 } SCC_DATA;
 
+// Structure representing a single row of an SBM pattern
 typedef struct
 {
   SCC_DATA scc_data[SBM_NR_OF_SCC_CHANNELS];
@@ -107,17 +138,20 @@ typedef struct
   uint8_t  command;
 } SBM_ROW;
 
+// Structure representing a single pattern in an SBM song
 typedef struct
 {
   SBM_ROW row[SBM_NR_OF_ROWS];
 } SBM_PATTERN;
 
+// Structure representing an SCC instrument in an SBM song
 typedef struct
 {
   char    name[8];
   uint8_t data[SBK_SCC_INSTRUMENT_DATA_SIZE];
 } SBK_SCC_INSTRUMENT;
 
+// Structure representing PSG instrument data in an SBM song
 typedef struct
 {
   uint8_t  command;
@@ -126,18 +160,14 @@ typedef struct
   uint8_t  noise_frequency;
 } SBK_PSG_DATA;
 
+// Structure representing a PSG instrument in an SBM song
 typedef struct
 {
   char         name[8];
   SBK_PSG_DATA data[SBM_PSG_LAST_ROW];
 } SBK_PSG_INSTRUMENT;
 
-typedef enum
-{
-  SBM_DIRECTION_DOWN = 0,
-  SBM_DIRECTION_UP   = 1
-} SBM_DIRECTION;
-
+// Structure representing pitch slide data in an SBM song
 typedef struct
 {
     uint8_t       type;
@@ -146,6 +176,7 @@ typedef struct
     uint8_t       value;
 } SBM_PITCH_DATA;
 
+// Structure representing modulation data in an SBM song
 typedef struct 
 {
     bool          active;   
@@ -153,6 +184,7 @@ typedef struct
     uint8_t       value;
 } SBM_MODULATE_DATA;
 
+// Structure representing volume slide data in an SBM song
 typedef struct
 {
     bool          active;   
@@ -161,6 +193,7 @@ typedef struct
     uint8_t       counter;
 } SBM_VOLUME_SLIDE_DATA;
 
+// Structure representing the data block used during playback of an SBM song
 typedef struct
 {
   bool     last_row_played;
@@ -179,17 +212,9 @@ typedef struct
   uint8_t auto_volume_slide[SBM_NR_OF_SCC_CHANNELS];
 } SBM_DATABLOCK;
 
-static const uint16_t g_frequency_table[] =
-{
-  3421, 3228, 3047, 2876, 2715, 2562, 2419, 2283, 2155, 2034, 1920, 1812,      /* C1 - B1 */
-  1711, 1614, 1524, 1438, 1358, 1281, 1210, 1142, 1078, 1017,  960,  906,      /* C2 - B2 */
-   855,  807,  762,  719,  679,  641,  605,  569,  539,  509,  480,  453,      /* C3 - B3 */
-   428,  404,  381,  360,  339,  320,  302,  285,  269,  254,  240,  227,      /* C4 - B4 */
-   214,  202,  190,  180,  170,  160,  151,  143,  135,  127,  120,  113,      /* C5 - B5 */
-   107,  101,   95,   90,   85,   80,   76,   71,   67,   64,   60,   57,      /* C6 - B6 */
-    53,   50,   48,   45,   42,   40,   38,   36,   34,   32,   30,   28,      /* C7 - B7 */
-    27,   25,   24,   22,   21,   20,   19,   18,   17,   16,   15,   14       /* C8 - B8 */
-};
+/* =========================================================
+ * Globals
+ * ========================================================= */
 
 static SBM_HEADER *g_sbm_header;
 static char g_song_name[SBM_SONG_NAME_LENGTH + 1];
@@ -235,6 +260,10 @@ static uint8_t  g_psg_point;
 static uint8_t  g_psg_max_volume;
 static uint8_t  g_psg_volume[SBM_NR_OF_PSG_CHANNELS];
 
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
 bool new_position(void);
 void end_of_pattern(void);
 void do_command_channel(void);
@@ -264,3 +293,5 @@ void volume_slide_up(uint8_t channel, uint8_t value);
 void volume_slide_down(uint8_t channel, uint8_t value);
 void auto_slide_up(uint8_t channel, uint8_t value);
 void auto_slide_down(uint8_t channel, uint8_t value);
+
+#endif /* __SBM_H */
