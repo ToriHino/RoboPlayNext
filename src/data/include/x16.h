@@ -1,9 +1,9 @@
 /*
  * RoboPlay for MSX
  * Created by RoboSoft Inc. in 2026
- *
- * x16.h
- *
  */
 
-#pragma once
+ #ifndef __X16_H
+ #define __X16_H
+
+ #endif

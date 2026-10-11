@@ -28,7 +28,8 @@ HEX2BIN := ../../tools/hex2bin-2.0/bin/hex2bin
 RELS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).rel)
 PLAYER_BASE_ASMFILES := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).base.rel)
 PLAYERS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY)
-DISKFILES := $(foreach s,$(SOURCES_C),$(DISK)/$(call upper,$(basename $(notdir $(s)))).PLY)
+PLAYER_DISK := $(DISK)/PLAYERS
+DISKFILES := $(foreach s,$(SOURCES_C),$(PLAYER_DISK)/$(call upper,$(basename $(notdir $(s)))).PLY)
 
 $(HEX2BIN):
 	$(MAKE) -C ../../tools/hex2bin-2.0
@@ -41,17 +42,24 @@ $(foreach s,$(SOURCES_C),$(eval $(OUTPUT)/$(call upper,$(basename $(notdir $(s))
 
 all: $(PLAYER_BASE_ASMFILES) $(RELS) $(PLAYERS)
 
-$(OUTPUT)/%.PLY:
+$(OUTPUT)/%.PLY: | $(PLAYER_DISK)
 ifeq ($(OS),Windows_NT)
 	@mkdir $(OUTPUT)
 	@..\..\tools\hex2bin-2.0\bin\hex2bin -e ply $(OUTPUT)\$(call lower,$*).ihx
 	@ren $(OUTPUT)\$(call lower,$*).ply $(call upper,$*).PLY
-	@copy $(OUTPUT)\$(call upper,$*).PLY $(DISK)
+	@copy $(OUTPUT)\$(call upper,$*).PLY $(subst /,\,$(PLAYER_DISK))
 else
 	@mkdir -p $(OUTPUT)
 	../../tools/hex2bin-2.0/bin/hex2bin -e ply $(OUTPUT)/$(call lower,$*).ihx
 	mv $(OUTPUT)/$(call lower,$*).ply $(OUTPUT)/$(call upper,$*).PLY
-	cp $(OUTPUT)/$(call upper,$*).PLY $(DISK)/$(call upper,$*).PLY
+	cp $(OUTPUT)/$(call upper,$*).PLY $(PLAYER_DISK)/$(call upper,$*).PLY
+endif
+
+$(PLAYER_DISK):
+ifeq ($(OS),Windows_NT)
+	@if not exist $(subst /,\,$@) mkdir $(subst /,\,$@)
+else
+	mkdir -p $@
 endif
 
 $(OUTPUT)/%.base.rel: include/player_base.z80
@@ -66,7 +74,7 @@ clean:
 ifeq ($(OS),Windows_NT)
 	@if exist $(OUTPUT) del /s/q $(OUTPUT)
 	@if exist $(OUTPUT) rmdir $(OUTPUT)
-	@if exist $(DISK) del /s/q $(DISKFILES)
+	@if exist $(PLAYER_DISK) del /s/q $(DISKFILES)
 else
 	rm -rf $(OUTPUT)
 	rm -f $(DISKFILES)

@@ -52,11 +52,26 @@ void player_host_file_open_from_framework(const char * const filename)
     return;
   }
   
-  // Construct the full path to the framework file by prepending the framework directory path
+  // Construct the full path to the framework file in the DATA folder
   char full_path[64];
+  uint16_t path_length;
+  uint16_t framework_path_length;
+
   full_path[0] = '\0';
-  if(!dos2_get_env("PROGRAM", full_path, 64))
+  if(!dos2_get_env("PROGRAM", full_path, sizeof(full_path)) && full_path[0])
   {
+    uint8_t found = strlen(full_path) - 1;
+    while(full_path[found] != '\\' && full_path[found] != ':' && found > 0) found--;
+    if(found) full_path[found + 1] = '\0';
+
+    path_length = strlen(full_path);
+    framework_path_length = sizeof("DATA\\") - 1 + strlen(filename);
+    if(path_length + framework_path_length >= sizeof(full_path))
+    {
+      return;
+    }
+
+    strcat(full_path, "DATA\\");
     strcat(full_path, filename);
     player_host_file_open(full_path);
   }

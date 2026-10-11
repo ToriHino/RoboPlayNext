@@ -1,13 +1,23 @@
 include ../../config.env
 
-# Build the data files and copy them to the MSX disk folder
-all: build $(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/X16.DAT $(OUTPUT)/STANDARD.BNK
+# Build the data files and copy them to the MSX data folder
+DATA_DISK := $(DISK)/DATA
+
+all: build $(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/X16.DAT $(OUTPUT)/STANDARD.BNK | $(DATA_DISK)
 ifeq ($(OS),Windows_NT)
-	@copy $(OUTPUT)\*.DAT $(DISK)
-	@copy $(OUTPUT)\STANDARD.BNK $(DISK)
+	@copy $(OUTPUT)\*.DAT $(subst /,\,$(DATA_DISK))
+	@copy $(OUTPUT)\STANDARD.BNK $(subst /,\,$(DATA_DISK))
 else
-	cp $(OUTPUT)/*.DAT $(DISK)
-	cp $(OUTPUT)/STANDARD.BNK $(DISK)
+	cp $(OUTPUT)/*.DAT $(DATA_DISK)
+	cp $(OUTPUT)/STANDARD.BNK $(DATA_DISK)
+endif
+
+# Create the MSX data folder before copying assets
+$(DATA_DISK):
+ifeq ($(OS),Windows_NT)
+	@if not exist $(subst /,\,$@) mkdir $(subst /,\,$@)
+else
+	mkdir -p $@
 endif
 
 # Build the YM2413 instrument data and convert it to a binary data file
@@ -69,11 +79,11 @@ clean:
 ifeq ($(OS),Windows_NT)
 	@if exist $(OUTPUT) del /s/q $(OUTPUT)
 	@if exist $(OUTPUT) rmdir $(OUTPUT)
-	@if exist $(DISK)\YRW801.DAT del $(DISK)\YRW801.DAT
-	@if exist $(DISK)\WAVES.DAT del $(DISK)\WAVES.DAT
-	@if exist $(DISK)\X16.DAT del $(DISK)\X16.DAT
-	@if exist $(DISK)\STANDARD.BNK del $(DISK)\STANDARD.BNK
+	@if exist $(DATA_DISK)\YRW801.DAT del $(DATA_DISK)\YRW801.DAT
+	@if exist $(DATA_DISK)\WAVES.DAT del $(DATA_DISK)\WAVES.DAT
+	@if exist $(DATA_DISK)\X16.DAT del $(DATA_DISK)\X16.DAT
+	@if exist $(DATA_DISK)\STANDARD.BNK del $(DATA_DISK)\STANDARD.BNK
 else
 	rm -rf $(OUTPUT)
-	rm -f $(DISK)/YRW801.DAT $(DISK)/WAVES.DAT $(DISK)/X16.DAT $(DISK)/STANDARD.BNK
+	rm -f $(DATA_DISK)/YRW801.DAT $(DATA_DISK)/WAVES.DAT $(DATA_DISK)/X16.DAT $(DATA_DISK)/STANDARD.BNK
 endif

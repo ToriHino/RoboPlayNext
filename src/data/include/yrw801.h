@@ -1,13 +1,16 @@
 /*
  * RoboPlay for MSX
  * Created by RoboSoft Inc. in 2026
- *
- * yrw801.h
  */
 
-#pragma once
+#ifndef __YRW801_H
+#define __YRW801_H
 
 #include <stdint.h>
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
 
 typedef struct
 {
@@ -32,3 +35,5 @@ typedef struct
 
     YRW801_WAVE_DATA wave_data;
 } YRW801_REGION_DATA;
+
+#endif /* __YRW801_H */
