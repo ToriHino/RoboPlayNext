@@ -1,5 +1,5 @@
  /*
- * AMUSiC Adlib Tracker player implementation for RoboPlay
+ * AMD: AMUSiC Adlib Tracker player implementation for RoboPlay
  */
 
 #ifndef __AMD_H

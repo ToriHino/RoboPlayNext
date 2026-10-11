@@ -24,6 +24,8 @@
 #define NR_OF_LINES 64
 #define LINE_SIZE 8
 
+#define PATTERN_SIZE_BYTES 2
+
 #define NR_OF_VOICE_PATCHES 15
 #define NR_OF_DRUM_PATCHES  3
 #define INSTRUMENT_LENGTH   8

@@ -1,5 +1,5 @@
 /*
- * AMUSiC Adlib Tracker player implementation for RoboPlay
+ * AMD: AMUSiC Adlib Tracker player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -59,7 +59,8 @@ char* get_song_description(void)
  * Player interface: get_subsongs
  *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function returns a fixed value of 0.
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
  * ========================================================= */
 uint8_t get_subsongs(void)
 {
@@ -79,7 +80,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified IMS file and its associated BNK file.
+ * Loads the specified AMD file.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(const char* file_name)
@@ -275,7 +276,8 @@ void rewind(const uint8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when playback has ended.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
  * ========================================================= */
 bool update(void)
 {

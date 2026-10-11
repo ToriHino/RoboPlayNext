@@ -7,59 +7,79 @@
 #include "player_interface.h"
 #include "sng.h"
 
-/*
- * Get short description of this player
- */
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "SCC Musixx player V1.0 by RoboSoft";
 }
 
-/*
- * Get title of currently loaded song
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return "-";
 }
 
-/*
- * Get the author of currently loaded song
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return "-";
 }
 
-/*
- * Get addtional description of currently loaded song
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_description(void)
 {
   return "-";
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function returns a fixed value of 0.
- */
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 { 
   /* Fixed replay rate of 50Hz */
   return 50.0;
 }
 
-/*
- * Loads a new song file
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified SNG file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char* file_name)
 {
   // Set used audio to SCC
@@ -106,9 +126,11 @@ bool load(const char* file_name)
   return true;
 }
 
-/*
+/* =========================================================
+ * Player interface: rewind
+ *
  * Rewinds the player to the start of the specified subsong.
- */
+ * ========================================================= */
 void rewind(int8_t subsong)
 {
   /* No subsongs in this format */
@@ -153,9 +175,13 @@ void rewind(int8_t subsong)
   next_pattern();
 }
 
-/*
+/* =========================================================
+ * Player interface: update
+ *
  * Advances song playback by one tick.
- */
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   g_speed_count--;
@@ -220,6 +246,10 @@ bool update(void)
 
   return true;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 /*
  * Execute frequency slide step

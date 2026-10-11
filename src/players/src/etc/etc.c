@@ -1,5 +1,5 @@
 /*
- * Sam Coupe E-Tracker compiled player implementation for RoboPlay
+ * ETC: Sam Coupe E-Tracker compiled player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -7,60 +7,79 @@
 #include "player_interface.h"
 #include "etc.h"
 
-/*
- * Returns a short description of this player.
- */
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char *get_player_info(void) 
 {
   return "Sam Coupe E-Tracker Compiled player V1.2 by RoboSoft Inc.";
 }
 
-/*
- * ETC files do not store a separate song title.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char *get_song_title(void) 
 {
   return "-";
 }
 
-/*
- * ETC files do not store a separate author.
- */
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char *get_song_author(void) 
 {
   return "-";
 }
 
-/*
- * ETC files do not provide a player-visible description.
- */
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Get additional description of currently loaded song
+ * ========================================================= */
 char *get_song_description(void)
 {
   return "-";
 }
 
-/*
- * Returns the number of subsongs supported by the format.
- */
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function
+ *  returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void) 
 {
-  // No subsongs in this format
   return 0;
 }
 
-/*
- * Returns the fixed 50Hz playback rate used by E-Tracker.
- */
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void) 
 {
   // Fixed replay rate of 50Hz
   return ETC_REFRESH_RATE_HZ;
 }
 
-/*
- * Loads and validates an E-Tracker file, then resolves its pattern,
- * sample, ornament, and volume-table data.
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified ETC file
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name) 
 {
   g_player_interface->file_open(file_name);
@@ -93,9 +112,11 @@ bool load(char *const file_name)
   return true;
 }
 
-/*
- * Rewinds playback and initializes song-level and per-channel state.
- */
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(int8_t subsong) 
 {
   // No subsongs in this format
@@ -154,17 +175,22 @@ void rewind(int8_t subsong)
   }
 }
 
-/*
- * Writes the previous frame's SAA1099 register values, advances sequencer
- * events when due, updates each channel, and prepares the next register set.
- */
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void) 
 {
+  // Update the SAA1099 registers with the current output values
   for(uint8_t i = 0; i < NR_OF_REGISTERS; i++)
   {
     g_player_interface->write_saa1099_register(i, g_out_values[i]);
   }
 
+  // Decrement the global delay counter and process channel commands when it reaches zero
   if(--g_delay == 0)
   {
     g_delay = g_tune_delay;
@@ -177,11 +203,13 @@ bool update(void)
     }
   }
 
+  // Update each channel's output values based on its current state
   for(uint8_t i = 0; i < NR_OF_CHANNELS; i++) 
   {
     update_channel(i);
   }
 
+  // Pack the channel states into the SAA1099 output registers
   for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
   {
     // Pack the six channel states into the SAA1099 amplitude, tone,
@@ -217,6 +245,10 @@ bool update(void)
 
   return true; 
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 /*
  * Selects an instrument stream and restarts ornament and volume timing.

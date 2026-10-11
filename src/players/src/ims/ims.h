@@ -14,13 +14,12 @@
 
 #define IMS_REFRESH_HZ           60.0f
 
-#define IMS_MAX_SONG_INSTRUMENTS 32
+#define IMS_MAX_SONG_INSTRUMENTS 64
 
 #define IMS_MAX_CHANNELS         11
 #define IMS_MELODIC_CHANNELS     9
 #define IMS_MAX_INSTRUMENTS      64
 #define IMS_MAX_BNK_NAMES        672
-#define MAX_SEGMENTS             8
 
 /* Header sizes */
 #define IMS_TUNE_NAME_SIZE       30
@@ -136,11 +135,10 @@ typedef struct
     uint16_t current_pitch_bend;   /* NEW: proper per-channel pitch */
 } IMS_Channel;
 
-// Structure representing a pointer to a segment in the IMS file, consisting of a segment number and an offset
+// Stream position within the IMS file.
 typedef struct
 {
-    uint8_t  seg;
-    uint16_t ofs;
+    uint32_t position;
 } IMS_PTR;
 
 /* =========================================================
@@ -176,20 +174,19 @@ static uint8_t  g_rhythm_mode, g_amvib_rhythm_cache;
 static uint8_t  g_ims_to_slot[IMS_MAX_SONG_INSTRUMENTS];
 static char     g_bnk_filename[64];
 
-static uint8_t  g_segment_list[MAX_SEGMENTS];
-static uint8_t  g_num_segments;
-static uint8_t  g_current_segment;
+static uint32_t g_stream_cursor;
+static bool     g_stream_read_failed;
 
 /* =========================================================
  * Function declarations
  * ========================================================= */
 
-static void set_segment(uint8_t seg_index);
 static uint8_t ptr_read_u8(IMS_PTR *p);
 static uint16_t ptr_read_u16(IMS_PTR *p);
 static int32_t ptr_read_i32(IMS_PTR *p);
 static void ptr_skip(IMS_PTR *p, uint16_t n);
 static void ptr_skip_32(IMS_PTR *p, int32_t n);
+static bool load_ims_stream(const char *file_name);
 static uint8_t bnk_read_u8(void);
 static uint16_t bnk_read_u16(void);
 static int32_t bnk_read_i32(void);
@@ -209,7 +206,6 @@ static void note_on_percussive(uint8_t ch, int8_t note);
 static void note_off_percussive(uint8_t ch);
 static void set_rhythm_mode(uint8_t mode);
 
-static bool load_file_data(void);
 static void update_refresh(uint16_t multiplier_q8_8);
 static void build_bnk_filename(const char *ims_filename);
 static bool parse_ims(void);

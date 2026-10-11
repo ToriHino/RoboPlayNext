@@ -7,51 +7,79 @@
 #include "player_interface.h"
 #include "hsc.h"
 
-// Get short description of this player
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "HSC AdLib Composer player V1.0 by RoboSoft Inc.";
 }
 
-// Get title of currently loaded song
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return "-";
 }
 
-// Get the author of the currently loaded song
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return "-";
 }
 
-// Get additional description of currently loaded song
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Return additional description of the currently loaded song.
+ * ========================================================= */
 char* get_song_description(void)
 {
   return "-";
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
- * HSC files do not support subsongs, so this function returns 0.
- */
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   /* Fixed replay rate of 18.2 Hz */
   return 18.2;
 }
 
-/*
- * Loads an HSC song and prepares its instruments, track list, and patterns.
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified HSC file
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name)
 {  
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
@@ -116,9 +144,11 @@ bool load(char *const file_name)
   return true;
 }
 
-/*
+/* =========================================================
+ * Player interface: rewind
+ *
  * Rewinds the player to the start of the specified subsong.
- */
+ * ========================================================= */
 void rewind(int8_t subsong)
 {
   /* No subsongs in this format */
@@ -144,9 +174,13 @@ void rewind(int8_t subsong)
     set_instrument(i, i);
 }
 
-/*
+/* =========================================================
+ * Player interface: update
+ *
  * Advances song playback by one tick.
- */
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   g_delay--;

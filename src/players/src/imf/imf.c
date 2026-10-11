@@ -7,33 +7,45 @@
 #include "player_interface.h"
 #include "imf.h"
 
-/*
- * Returns the short description of this player.
- */
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "id Software Music Format player V1.0 by RoboSoft Inc.";
 }
 
-/*
- * Returns the title of the currently loaded song.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return "-";
 }
 
-/*
- * Returns the author of the currently loaded song.
- */
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return "-";
 }
 
-/*
- * Returns the format of the currently loaded file.
- */
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Get additional description of currently loaded song
+ * ========================================================= */
 char* get_song_description(void)
 {
   if(g_imf_type == IMF_TYPE_0)
@@ -42,26 +54,34 @@ char* get_song_description(void)
     return "IMF type 1 file";
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
- * IMF and WLF files do not support subsongs, so this function returns 0.
- */
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   return g_refresh;
 }
 
-/*
- * Loads an IMF or WLF file into the playback stream.
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified IMF or WLF file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char *file_name)
 {  
   // IMF playback uses OPL2
@@ -103,9 +123,11 @@ bool load(const char *file_name)
   return result;
 }
 
-/*
- * Rewinds playback to the start of the specified subsong.
- */
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(int8_t subsong)
 {
   // No subsongs in this format
@@ -117,9 +139,13 @@ void rewind(int8_t subsong)
   g_delay_counter = 0;
 }
 
-/*
- * Advances IMF playback until the next delay or end of stream.
- */
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   if(g_delay_counter)
@@ -138,6 +164,10 @@ bool update(void)
 
   return true;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 /*
  * Reads and applies one IMF event from the playback stream.

@@ -10,70 +10,78 @@
 #include "player_interface.h"
 #include "tfc.h"
 
-/*
- * Reads a big-endian word from the song data and advances the stream cursor.
- */
-static uint16_t read_uint16_be(uint16_t *cursor)
-{
-  uint16_t value = (uint16_t)g_data[(*cursor)++] << 8;
-  value |= g_data[(*cursor)++];
-  return value;
-}
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
 
-/*
- * Returns a short description of this player.
- */
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "TurboFM Compiled player V1.1 by RoboSoft";
 }
 
-/*
- * Returns the title stored in the loaded TFC file.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return g_title;
 }
 
-/*
- * Returns the author stored in the loaded TFC file.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return g_author;
 }
 
-/*
- * Returns the comment stored in the loaded TFC file.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_description(void)
 {
   return g_comment;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function returns a fixed value of 0.
- */
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   return g_tfc_header->frequency;
 }
 
-/*
- * Loads a TFC file into the song-data area, validates its signature, and
- * locates its metadata strings. The format stores its channel streams
- * separately; rewind() initializes a cursor for each stream.
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified SNG file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name)
 {  
   g_player_interface->file_open(file_name);
@@ -108,9 +116,11 @@ bool load(char *const file_name)
   return true;
 }
 
-/*
- * Rewinds the player and initializes playback state for all six channels.
- */
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(int8_t subsong)
 {
   /* No subsongs in this format */
@@ -152,11 +162,13 @@ void rewind(int8_t subsong)
       OPM_REG_CONTROL_LFO_WAVEFORM, OPM_LFO_WAVEFORM_TRIANGLE);
 }
 
-/*
- * Advances each channel by one frame, unless it is currently being skipped.
- * A zero cursor marks the end of a channel stream and restarts it at its
- * most recently declared loop position.
- */
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   for(g_channel = 0; g_channel < NR_OF_CHANNELS; g_channel++)
@@ -179,6 +191,20 @@ bool update(void)
     }
   }
   return true;
+}
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
+
+/*
+ * Reads a big-endian word from the song data and advances the stream cursor.
+ */
+static uint16_t read_uint16_be(uint16_t *cursor)
+{
+  uint16_t value = (uint16_t)g_data[(*cursor)++] << 8;
+  value |= g_data[(*cursor)++];
+  return value;
 }
 
 /*

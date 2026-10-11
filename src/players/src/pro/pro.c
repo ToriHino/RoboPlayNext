@@ -9,53 +9,79 @@
 #include "player_interface.h"
 #include "pro.h"
 
-#define PATTERN_SIZE_BYTES 2
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
 
- // Get short description of this player
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "Pro-Tracker player V1.0 by RoboSoft";
 }
 
-// Get title of currently loaded song
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   return g_song_name;
 }
 
-// Get the author of currently loaded song
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   return g_author;
 }
 
-// Get addtional description of currently loaded song
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Return an additional description of the currently loaded song.
+ * ========================================================= */
 char* get_song_description(void)
 {
   return "-";
 }
 
-/*
+/* =========================================================
+ * Player interface: get_subsongs
+ *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function returns a fixed value of 0.
- */
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
-/*
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
  * Returns the playback refresh rate required by this player in Hz.
- */
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   // Set to a fixed refresh rate of 50 Hz
   return 50.0f;
 }
 
-/*
- * Loads a new song file
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified IMF or WLF file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char* const file_name)
 {
   g_player_interface->file_open(file_name);
@@ -93,9 +119,11 @@ bool load(const char* const file_name)
 
 }
 
-/*
+/* =========================================================
+ * Player interface: rewind
+ *
  * Rewinds the player to the start of the specified subsong.
- */
+ * ========================================================= */
 void rewind(const uint8_t subsong)
 {
   // No subsongs supported for this format
@@ -130,9 +158,13 @@ void rewind(const uint8_t subsong)
   set_drum_frequencies();
 }
 
-/*
+/* =========================================================
+ * Player interface: update
+ *
  * Advances song playback by one tick.
- */
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
  bool update(void)
 {
   // First handle the slides
@@ -209,6 +241,10 @@ void rewind(const uint8_t subsong)
 
   return true;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 /*
  * Advances to the next pattern

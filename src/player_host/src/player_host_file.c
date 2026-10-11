@@ -51,7 +51,7 @@ void player_host_file_open_from_framework(const char * const filename)
   {
     return;
   }
-  
+
   // Construct the full path to the framework file in the DATA folder
   char full_path[64];
   uint16_t path_length;

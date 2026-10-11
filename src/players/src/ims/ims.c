@@ -56,7 +56,8 @@ char *get_song_description(void)
  * Player interface: get_subsongs
  *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function returns a fixed value of 0.
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
  * ========================================================= */
 uint8_t get_subsongs(void)
 {
@@ -85,19 +86,13 @@ bool load(const char *file_name)
   g_num_instruments = 0;
   g_ims_num_instruments = 0;
 
-  // Load IMS into segments
-  g_player_interface->file_open(file_name);
-  if (!load_file_data())
-  {
-    g_player_interface->file_close();
+  if (!load_ims_stream(file_name))
     return false;
-  }
-  g_player_interface->file_close();
 
   // Select OPL2 audio type for playback
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
 
-  // Parse header and instrument table from segments
+  // Parse header and instrument table from the stream
   if (!parse_ims()) return false;
 
   // Try same-name .bnk first (e.g. YOUNG.bnk next to YOUNG.IMS).
@@ -165,7 +160,8 @@ void rewind(const uint8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when playback has ended.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
  * ========================================================= */
 bool update(void)
 {
@@ -185,34 +181,30 @@ bool update(void)
  * ========================================================= */
 
 /*
- * Switches the active data segment if needed.
- */
-static void set_segment(uint8_t seg_index) {
-    if (g_current_segment == seg_index) return;
-    g_current_segment = seg_index;
-    g_player_interface->memory_activate_segment(g_segment_list[seg_index]);
-}
-
-/*
- * Read one byte from the segment pointer.
+ * Reads one byte from a tracked stream position.
  */
 static uint8_t ptr_read_u8(IMS_PTR *p)
 {
     uint8_t val;
-    uint8_t *addr;
-    set_segment(p->seg);
-    addr = SONG_BASE + p->ofs;
-    val  = *addr;
-    p->ofs++;
-    if (p->ofs >= SONG_DATA_SIZE) {
-        p->ofs = 0;
-        p->seg++;
+
+    if (p->position != g_stream_cursor) {
+        g_player_interface->stream_seek(p->position);
+        g_stream_cursor = p->position;
     }
+
+    if (g_player_interface->stream_at_end()) {
+        g_stream_read_failed = true;
+        return 0;
+    }
+
+    val = g_player_interface->stream_read_u8();
+    p->position++;
+    g_stream_cursor++;
     return val;
 }
 
 /*
- * Read a little-endian 16-bit unsigned value from the segment pointer.
+ * Reads a little-endian 16-bit unsigned value from the stream.
  */
 static uint16_t ptr_read_u16(IMS_PTR *p)
 {
@@ -223,7 +215,7 @@ static uint16_t ptr_read_u16(IMS_PTR *p)
 }
 
 /*
- * Read a little-endian 16-bit signed value from the segment pointer.
+ * Reads a little-endian 16-bit signed value from the stream.
  */
 static int16_t ptr_read_i16(IMS_PTR *p)
 {
@@ -231,7 +223,7 @@ static int16_t ptr_read_i16(IMS_PTR *p)
 }
 
 /*
- * Read a little-endian 32-bit signed value from the segment pointer.
+ * Reads a little-endian 32-bit signed value from the stream.
  */
 static int32_t ptr_read_i32(IMS_PTR *p)
 {
@@ -244,30 +236,20 @@ static int32_t ptr_read_i32(IMS_PTR *p)
 }
 
 /*
- * Advances the segment pointer by n bytes across segment boundaries.
+ * Advances the stream position by n bytes.
  */
 static void ptr_skip(IMS_PTR *p, uint16_t n)
 {
-    uint16_t space;
-    while (n > 0) {
-        space = SONG_DATA_SIZE - p->ofs;
-        if (n < space) { p->ofs += n; break; }
-        n -= space;
-        p->ofs = 0;
-        p->seg++;
-    }
+    p->position += n;
 }
 
 /*
- * Advances the segment pointer by n bytes using safe chunks.
+ * Advances the stream position by a signed length.
  */
 static void ptr_skip_32(IMS_PTR *p, int32_t n)
 {
-    while (n > 0) {
-        uint16_t chunk = (n > 0x7FFF) ? 0x7FFF : (uint16_t)n;
-        ptr_skip(p, chunk);
-        n -= chunk;
-    }
+    if (n > 0)
+        p->position += (uint32_t)n;
 }
 
 /* =========================================================
@@ -526,7 +508,7 @@ static uint8_t get_ksltl(uint8_t ch) {
     ksl_tl = ksl_tl + ksl_tl + IMS_MAX_VOLUME;
     ksl_tl = OPL_TOTAL_LEVEL_MASK - (ksl_tl / (2u * IMS_MAX_VOLUME));
     ksl_tl |= (ksltl & OPL_KSL_MASK);
-    return (uint8_t)ksltl;
+    return (uint8_t)ksl_tl;
 }
 
 /* =========================================================
@@ -748,47 +730,20 @@ static void set_rhythm_mode(uint8_t mode)
  * ========================================================= */
 
 /*
- * Loads the IMS file into the memory segments used by the parser.
+ * Loads the IMS file into the player-interface stream.
  */
-static bool load_file_data(void)
+static bool load_ims_stream(const char *file_name)
 {
-    uint16_t bytes_read = 0;
-    uint16_t offset = 0;
-
-    g_num_segments = 0;
-    g_current_segment = 0;
-
-    g_segment_list[g_num_segments] = g_player_interface->memory_allocate_segment();
-    g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
-    g_num_segments++;
-
-    while (true)
-    {
-        uint16_t segment_space = SONG_DATA_SIZE - offset;
-        bytes_read = g_player_interface->file_read_to_segment(offset, segment_space);
-
-        if (bytes_read == 0)
-            break;
-
-        offset += bytes_read;
-
-        if (offset >= SONG_DATA_SIZE)
-        {
-            if (g_num_segments >= MAX_SEGMENTS)
-                return false;
-
-            offset = 0;
-            g_segment_list[g_num_segments] = g_player_interface->memory_allocate_segment();
-            g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
-            g_num_segments++;
-        }
-
-        if (bytes_read < segment_space)
-            break;
+    g_player_interface->file_open(file_name);
+    if (!g_player_interface->stream_read_from_file(0)) {
+        g_player_interface->file_close();
+        return false;
     }
+    g_player_interface->file_close();
 
-    g_current_segment = 0;
-    g_player_interface->memory_activate_segment(g_segment_list[0]);
+    g_player_interface->stream_seek(0);
+    g_stream_cursor = 0;
+    g_stream_read_failed = false;
     return true;
 }
 
@@ -833,18 +788,18 @@ static void build_bnk_filename(const char *ims_filename)
  * Parse IMS
  *
  * Parse IMS file header, MIDI data boundaries and instrument
- * table from in-memory segment data.
+ * table from the player-interface stream.
  * ========================================================= */
 static bool parse_ims(void)
 {
     IMS_PTR  p;
     uint8_t  ver_major, ver_minor;
-    uint8_t  i, k;
+    uint16_t i, num_ins;
+    uint8_t  k;
     uint8_t  sig1, sig2;
-    uint16_t num_ins;
 
-    p.seg = 0;
-    p.ofs = 0;
+    p.position = 0;
+    g_stream_read_failed = false;
 
     ver_major = ptr_read_u8(&p); (void)ver_major;
     ver_minor = ptr_read_u8(&p); (void)ver_minor;
@@ -866,6 +821,9 @@ static bool parse_ims(void)
     g_basic_tempo = ptr_read_u16(&p);
     ptr_skip(&p, 8);    /* filler2 */
 
+    if (g_stream_read_failed || g_data_size < 0)
+        return false;
+
     g_num_channels = g_sound_mode ? IMS_MAX_CHANNELS : IMS_MELODIC_CHANNELS;
 
     /* Save MIDI data start position */
@@ -879,17 +837,27 @@ static bool parse_ims(void)
     /* Parse IMS instrument table */
     sig1 = ptr_read_u8(&p);
     sig2 = ptr_read_u8(&p);
-    if (sig1 != 0x77 || sig2 != 0x77) return false;
+    if (g_stream_read_failed || sig1 != 0x77 || sig2 != 0x77)
+        return false;
 
     num_ins = ptr_read_u16(&p);
+    if (g_stream_read_failed)
+        return false;
     if (num_ins > IMS_MAX_SONG_INSTRUMENTS)
-        num_ins = IMS_MAX_SONG_INSTRUMENTS;
-    g_ims_num_instruments = (uint8_t)num_ins;
+        g_ims_num_instruments = IMS_MAX_SONG_INSTRUMENTS;
+    else
+        g_ims_num_instruments = (uint8_t)num_ins;
 
-    for (i = 0; i < g_ims_num_instruments; i++) {
-        for (k = 0; k < IMS_BNK_NAME_SIZE; k++)
-            g_ims_names[i][k] = (char)ptr_read_u8(&p);
-        g_ims_names[i][IMS_BNK_NAME_SIZE-1] = '\0';
+    for (i = 0; i < num_ins; i++) {
+        for (k = 0; k < IMS_BNK_NAME_SIZE; k++) {
+            uint8_t value = ptr_read_u8(&p);
+            if (i < IMS_MAX_SONG_INSTRUMENTS)
+                g_ims_names[i][k] = (char)value;
+        }
+        if (i < IMS_MAX_SONG_INSTRUMENTS)
+            g_ims_names[i][IMS_BNK_NAME_SIZE-1] = '\0';
+        if (g_stream_read_failed)
+            return false;
     }
 
     return true;
@@ -913,9 +881,7 @@ static bool read_next_delay(void)
     uint8_t b;
 
     for (;;) {
-        if (g_midi_cur.seg > g_midi_end.seg ||
-            (g_midi_cur.seg == g_midi_end.seg &&
-             g_midi_cur.ofs >= g_midi_end.ofs)) {
+        if (g_midi_cur.position >= g_midi_end.position) {
             g_ended = true;
             return false;
         }
@@ -977,7 +943,8 @@ static void dispatch_event(uint8_t cmd, uint8_t ch, uint8_t p1)
         break;
 
     case MIDI_AFTERTOUCH:
-        set_volume(ch, (uint8_t)(p1 & IMS_MAX_VOLUME));
+        p2 = ptr_read_u8(&g_midi_cur);
+        set_volume(ch, (uint8_t)(p2 & IMS_MAX_VOLUME));
         break;
 
     case MIDI_CTRL_CHANGE:
@@ -1012,12 +979,11 @@ static void dispatch_event(uint8_t cmd, uint8_t ch, uint8_t p1)
             mult_q8_8 = (uint16_t)((uint16_t)ii << 8) | (uint16_t)(ff << 1);
             update_refresh(mult_q8_8);
         } else {
-            do {
+            while (g_midi_cur.position < g_midi_end.position) {
                 p2 = ptr_read_u8(&g_midi_cur);
-            } while (p2 != MIDI_EOX &&
-                     !(g_midi_cur.seg > g_midi_end.seg ||
-                       (g_midi_cur.seg == g_midi_end.seg &&
-                        g_midi_cur.ofs >= g_midi_end.ofs)));
+                if (p2 == MIDI_EOX)
+                    break;
+            }
         }
         break;
 
@@ -1045,9 +1011,7 @@ static void process_midi_events(void)
 
     while (!g_ended && cur_tick >= g_next_event_tick) {
         /* Check end of data */
-        if (g_midi_cur.seg > g_midi_end.seg ||
-            (g_midi_cur.seg == g_midi_end.seg &&
-             g_midi_cur.ofs >= g_midi_end.ofs)) {
+        if (g_midi_cur.position >= g_midi_end.position) {
             g_ended = true;
             return;
         }
@@ -1061,6 +1025,10 @@ static void process_midi_events(void)
             ch  = byte & 0x0F;
             p1  = ptr_read_u8(&g_midi_cur);
         } else if (byte < 0x80) {
+            if (!g_running_status) {
+                g_ended = true;
+                return;
+            }
             cmd = g_running_status & 0xF0;
             ch  = g_running_status & 0x0F;
             p1  = byte;
@@ -1076,7 +1044,8 @@ static void process_midi_events(void)
 
         if (cmd < 0xF0 && ch >= IMS_MAX_CHANNELS) {
             if (cmd == MIDI_NOTE_OFF  || cmd == MIDI_NOTE_ON ||
-                cmd == MIDI_CTRL_CHANGE || cmd == MIDI_PITCH_BEND)
+                cmd == MIDI_AFTERTOUCH || cmd == MIDI_CTRL_CHANGE ||
+                cmd == MIDI_PITCH_BEND)
                 ptr_read_u8(&g_midi_cur);
         } else {
             dispatch_event(cmd, ch, p1);

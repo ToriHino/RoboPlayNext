@@ -1,5 +1,5 @@
 /*
- * EdLib packed module player implementation for RoboPlay
+ * D00: EdLib packed module player implementation for RoboPlay
  */
 
 #ifndef _D00_H
@@ -248,27 +248,32 @@ typedef struct
  * Globals
  * ========================================================= */
 
-CHANNEL_DATA      g_channel_info[NR_OF_CHANNELS];
-INSTRUMENT_DATA  *g_inst;
-SPFX_DATA        *g_spfx;
-LEVEL_PULSE_DATA *g_level_pulse;
+static uint8_t g_opl_register_values[256];
+static uint8_t g_opl_register_valid[32];
 
-D00_HEADER    *g_header;
-D00_HEADER_V1 *g_header_v1;
+static CHANNEL_DATA      g_channel_info[NR_OF_CHANNELS];
+static INSTRUMENT_DATA  *g_inst;
+static SPFX_DATA        *g_spfx;
+static LEVEL_PULSE_DATA *g_level_pulse;
 
-uint8_t *g_song_data;
-uint8_t *g_song_description;
+static D00_HEADER    *g_header;
+static D00_HEADER_V1 *g_header_v1;
 
-uint16_t* g_sequence_data;
+static uint8_t *g_song_data;
+static uint8_t *g_song_description;
 
-uint8_t  g_version;
-uint8_t  g_current_subsong;
+static uint16_t* g_sequence_data;
 
-bool g_song_end;
+static uint8_t  g_version;
+static uint8_t  g_current_subsong;
+
+static bool g_song_end;
 
 /* =========================================================
  * Function declarations
  * ========================================================= */
+
+void opl_write(const uint8_t reg, const uint8_t value);
 
 void update_fx(void);
 

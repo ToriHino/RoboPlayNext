@@ -1,5 +1,5 @@
 /*
- * EdLib packed module player implementation for RoboPlay
+ * D00: EdLib packed module player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -7,49 +7,30 @@
 #include "player_interface.h"
 #include "d00.h"
 
-static uint8_t opl_register_values[256];
-static uint8_t opl_register_valid[32];
-
 /*
  * Reads a little-endian word from packed song data.
  */
 #define LE_WORD(p) (*(p))
 
-/*
- * Returns the precomputed OPL frequency for an 8-bit note value.
- */
-static uint16_t note_to_freq(const uint8_t note)
-{
-  return note_table[note];
-}
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
 
-/*
- * Writes an OPL register only when its value differs from the last D00 write.
- */
-static void opl_write(const uint8_t reg, const uint8_t value)
-{
-  uint8_t valid_mask = 1U << (reg & 7);
-  uint8_t *valid_byte = &opl_register_valid[reg >> 3];
-
-  if(!(*valid_byte & valid_mask) || opl_register_values[reg] != value)
-  {
-    g_player_interface->write_opl_fm_register(reg, value);
-    opl_register_values[reg] = value;
-    *valid_byte |= valid_mask;
-  }
-}
-
-/*
- * Returns a short description of this player.
- */
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 char* get_player_info(void)
 {
   return "EdLib packed module player V1.1 by RoboSoft Inc.";
 }
 
-/*
- * Returns the song title when the loaded format version stores one.
- */
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 char* get_song_title(void)
 {
   if(g_version >= D00_VERSION_2)
@@ -58,9 +39,11 @@ char* get_song_title(void)
     return "-";
 }
 
-/*
- * Returns the song author when the loaded format version stores one.
- */
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 char* get_song_author(void)
 {
   if(g_version >= D00_VERSION_2)
@@ -69,9 +52,11 @@ char* get_song_author(void)
     return "-";
 }
 
-/*
- * Returns the optional description stored in the module.
- */
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Get additional description of currently loaded song
+ * ========================================================= */
 char* get_song_description(void)
 {
   if(*g_song_description)
@@ -80,9 +65,13 @@ char* get_song_description(void)
     return "-";
 }
 
-/*
- * Returns the number of arrangements available in the loaded module.
- */
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   if(g_version >= D00_VERSION_2)
@@ -91,9 +80,11 @@ uint8_t get_subsongs(void)
     return g_header_v1->subsongs;
 }
 
-/*
- * Returns the module's playback refresh rate in Hz.
- */
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   if(g_version >= D00_VERSION_2)
@@ -102,11 +93,12 @@ float get_refresh_rate(void)
     return g_header_v1->speed;
 }
 
-/*
- * Loads a D00 module into the song segment, identifies its format version,
- * and initializes pointers to the module's arrangement, instrument, and
- * effect data.
- */
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified D00 file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char *file_name)
 {  
   // Read the module into the currently mapped song-data segment.
@@ -196,16 +188,18 @@ bool load(const char *file_name)
   return true;
 }
 
-/*
- * Selects an arrangement and initializes playback state for each channel.
- */
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(const int8_t subsong)
 {
   g_song_end = false;
   g_current_subsong = subsong;
 
   memset(g_channel_info, 0, sizeof(g_channel_info));
-  memset(opl_register_valid, 0, sizeof(opl_register_valid));
+  memset(g_opl_register_valid, 0, sizeof(g_opl_register_valid));
 
   /* Silence any notes left active by the previous arrangement. */
   for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
@@ -244,10 +238,13 @@ void rewind(const int8_t subsong)
   }   
 }
 
-/*
- * Advances playback by one timer tick, processing due events on each channel.
- * Returns false after every channel's sequence has ended.
- */
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   // First handle FX updates
@@ -412,6 +409,26 @@ bool update(void)
   return !g_song_end;
 }
 
+/* =========================================================
+ * Support functions
+ * ========================================================= */
+
+/*
+ * Writes an OPL register only when its value differs from the last D00 write.
+ */
+void opl_write(const uint8_t reg, const uint8_t value)
+{
+  uint8_t valid_mask = 1U << (reg & 7);
+  uint8_t *valid_byte = &g_opl_register_valid[reg >> 3];
+
+  if(!(*valid_byte & valid_mask) || g_opl_register_values[reg] != value)
+  {
+    g_player_interface->write_opl_fm_register(reg, value);
+    g_opl_register_values[reg] = value;
+    *valid_byte |= valid_mask;
+  }
+}
+
 /*
  * Advances timer-driven effects (slides, vibrato, special effects, and
  * level pulses) independently of row/event processing.
@@ -471,7 +488,7 @@ void update_fx(void)
         // channel's current note.
         uint8_t note_mask = (uint8_t)(0U - ((instnr & D00_EFFECT_LOCKED_NOTE_FLAG) == 0));
         uint8_t note = sp->halfnote + (ch->note & note_mask);
-        ch->freq = note_to_freq(note);
+        ch->freq = note_table[note];
         frequency_dirty = 1;
       }
       SPFX_DATA *sp = &g_spfx[ch->spfx];
@@ -599,7 +616,7 @@ void handle_note_event(const uint8_t channel, CHANNEL_DATA *ch, uint8_t note, ui
             ch->modvol = in->data[D00_INST_MODULATOR_LEVEL] & D00_VOLUME_MAX;
         }
 
-        ch->freq = note_to_freq(note);
+        ch->freq = note_table[note];
         if(count < D00_PACKED_EVENT_DURATION_FLAG)
           play_note(channel, ch);
         else 
@@ -616,7 +633,7 @@ void handle_note_event(const uint8_t channel, CHANNEL_DATA *ch, uint8_t note, ui
           note += ch->transpose;
         ch->note = note;
 
-        ch->freq = note_to_freq(note);
+        ch->freq = note_table[note];
         if(count == D00_PACKED_EVENT_V0_LEGATO)
           set_frequency(channel, ch);
         else

@@ -1,5 +1,5 @@
 /*
- * Sam Coupe E-Tracker compiled player implementation for RoboPlay
+ * ETC: Sam Coupe E-Tracker compiled player implementation for RoboPlay
  */
 
 #ifndef __ETC_H
