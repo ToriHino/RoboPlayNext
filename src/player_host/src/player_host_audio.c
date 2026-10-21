@@ -1,4 +1,3 @@
-
 #include "player_interface.h"
 
 #include "darky/Darky.h"
@@ -31,21 +30,14 @@
  * unresponsive MoonSound cannot hang the player. */
 #define OPL_WAVE_LOAD_MAX_POLLS   0xFFFF
 
-OPL_BACKEND g_opl_backend = OPL_BACKEND_NONE;
-OPLL_BACKEND g_opll_backend = OPLL_BACKEND_NONE;
-ADPCM_BACKEND g_adpcm_backend = ADPCM_BACKEND_NONE;
-MIDI_BACKEND g_midi_backend = MIDI_BACKEND_NONE;
-OPM_BACKEND g_opm_backend = OPM_BACKEND_NONE;
-PSG_BACKEND g_psg_backend = PSG_BACKEND_NONE;
-SAA1099_BACKEND g_saa1099_backend = SAA1099_BACKEND_NONE;
-SCC_BACKEND g_scc_backend = SCC_BACKEND_NONE;
-SID_BACKEND g_sid_backend = SID_BACKEND_NONE;
+/* The one and only selection: filled in as the player declares its devices,
+ * and always the one the drivers are bound to. */
+PLAYER_HOST_AUDIO_SELECTION g_audio_selection;
 
 static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
-static PLAYER_HOST_AUDIO_SELECTION    g_pending_selection;
 
 static void player_host_audio_configure_backend_in_code_page_1(void *context);
-static void player_host_audio_show_used_devices(void *context);
+static void player_host_audio_show_used_devices_in_code_page_1(void *context);
 
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
@@ -383,18 +375,19 @@ static void player_host_bind_psg(const PSG_BACKEND backend)
   }
 }
 
-/* Bind every device class according to the current g_*_backend selection */
+/* Bind every device class according to the current selection. Cheap and
+ * idempotent, so it is simply redone after every declared audio type. */
 static void player_host_bind_backends(void)
 {
-  player_host_bind_opl(g_opl_backend);
-  player_host_bind_opll(g_opll_backend);
-  player_host_bind_adpcm(g_adpcm_backend);
-  player_host_bind_midi(g_midi_backend);
-  player_host_bind_opm(g_opm_backend);
-  player_host_bind_psg(g_psg_backend);
-  player_host_bind_saa1099(g_saa1099_backend);
-  player_host_bind_scc(g_scc_backend);
-  player_host_bind_sid(g_sid_backend);
+  player_host_bind_opl(g_audio_selection.opl_backend);
+  player_host_bind_opll(g_audio_selection.opll_backend);
+  player_host_bind_adpcm(g_audio_selection.adpcm_backend);
+  player_host_bind_midi(g_audio_selection.midi_backend);
+  player_host_bind_opm(g_audio_selection.opm_backend);
+  player_host_bind_psg(g_audio_selection.psg_backend);
+  player_host_bind_saa1099(g_audio_selection.saa1099_backend);
+  player_host_bind_scc(g_audio_selection.scc_backend);
+  player_host_bind_sid(g_audio_selection.sid_backend);
 }
 
 /* -------------------------------------------------------------------------
@@ -419,38 +412,6 @@ static void player_host_fill_device_flags(PLAYER_HOST_AUDIO_DEVICE_FLAGS * const
   flags->playsoniq_available = g_msx_devices_availability.playsoniq_available;
 }
 
-/* No devices selected; OPL mode defaults to OPL4 and is only applied when the
- * overlay sets set_opl_mode. */
-static void player_host_reset_pending_selection(void)
-{
-  g_pending_selection.opl_backend = OPL_BACKEND_NONE;
-  g_pending_selection.opll_backend = OPLL_BACKEND_NONE;
-  g_pending_selection.adpcm_backend = ADPCM_BACKEND_NONE;
-  g_pending_selection.midi_backend = MIDI_BACKEND_NONE;
-  g_pending_selection.opm_backend = OPM_BACKEND_NONE;
-  g_pending_selection.psg_backend = PSG_BACKEND_NONE;
-  g_pending_selection.saa1099_backend = SAA1099_BACKEND_NONE;
-  g_pending_selection.scc_backend = SCC_BACKEND_NONE;
-  g_pending_selection.sid_backend = SID_BACKEND_NONE;
-  g_pending_selection.opl_mode = OPL_MODE_OPL4;
-  g_pending_selection.set_opl_mode = false;
-  g_pending_selection.expected_devices = 0;
-}
-
-/* Make the given selection the active one (the g_*_backend globals) */
-static void player_host_publish_backends(const PLAYER_HOST_AUDIO_SELECTION * const selection)
-{
-  g_opl_backend = selection->opl_backend;
-  g_opll_backend = selection->opll_backend;
-  g_adpcm_backend = selection->adpcm_backend;
-  g_midi_backend = selection->midi_backend;
-  g_opm_backend = selection->opm_backend;
-  g_psg_backend = selection->psg_backend;
-  g_saa1099_backend = selection->saa1099_backend;
-  g_scc_backend = selection->scc_backend;
-  g_sid_backend = selection->sid_backend;
-}
-
 /* Once at startup, after MSX device detection */
 void player_host_audio_init(void)
 {
@@ -459,61 +420,79 @@ void player_host_audio_init(void)
 }
 
 /*
- * Clears the pending and the active selection.
+ * No devices selected; OPL mode defaults to OPL4 and is only applied when the
+ * overlay sets set_opl_mode. Drivers are not rebound here: that happens in
+ * player_host_audio_bind_player_interface() once the next player is loaded.
  */
 void player_host_audio_reset(void)
 {
-  player_host_reset_pending_selection();
-  player_host_publish_backends(&g_pending_selection);
+  g_audio_selection.opl_backend = OPL_BACKEND_NONE;
+  g_audio_selection.opll_backend = OPLL_BACKEND_NONE;
+  g_audio_selection.adpcm_backend = ADPCM_BACKEND_NONE;
+  g_audio_selection.midi_backend = MIDI_BACKEND_NONE;
+  g_audio_selection.opm_backend = OPM_BACKEND_NONE;
+  g_audio_selection.psg_backend = PSG_BACKEND_NONE;
+  g_audio_selection.saa1099_backend = SAA1099_BACKEND_NONE;
+  g_audio_selection.scc_backend = SCC_BACKEND_NONE;
+  g_audio_selection.sid_backend = SID_BACKEND_NONE;
+  g_audio_selection.opl_mode = OPL_MODE_OPL4;
+  g_audio_selection.set_opl_mode = false;
+  g_audio_selection.expected_devices = 0;
 }
 
 /*
  * Called by the player, possibly several times (one per device type it
- * supports). Only accumulates into the pending selection; nothing is shown
- * or bound until player_host_audio_apply_selection().
+ * supports). Selects the backend for that type and binds it immediately.
+ * For a device class declared more than once, the last declaration wins.
  */
 static void player_host_use_audio_type(const AUDIO_TYPE type)
 {
   AUDIO_TYPE type_context = type;
   page_mapping_run_on_p1(player_host_audio_configure_backend_in_code_page_1, &type_context);
-}
 
-static void player_host_audio_configure_backend_in_code_page_1(void *context)
-{
-  const AUDIO_TYPE type = *(const AUDIO_TYPE *)context;
-  player_host_audio_configure_backend(type, &g_device_flags, &g_pending_selection);
-}
-
-/*
- * Called once by the host after the player has declared its devices. Shows
- * the used devices, activates the selection and binds the drivers.
- */
-void player_host_audio_apply_selection(void)
-{
-  page_mapping_run_on_p1(player_host_audio_show_used_devices, &g_pending_selection);
-
-  player_host_publish_backends(&g_pending_selection);
-
-  if (g_pending_selection.set_opl_mode && g_pending_selection.opl_backend == OPL_BACKEND_MOONSOUND)
+  if (g_audio_selection.set_opl_mode)
   {
-    moonsound_set_opl_mode(g_pending_selection.opl_mode);
+    /* One-shot request from the overlay */
+    g_audio_selection.set_opl_mode = false;
+
+    if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND)
+    {
+      moonsound_set_opl_mode(g_audio_selection.opl_mode);
+    }
   }
 
   player_host_bind_backends();
 }
 
-static void player_host_audio_show_used_devices(void *context)
+static void player_host_audio_configure_backend_in_code_page_1(void *context)
+{
+  const AUDIO_TYPE type = *(const AUDIO_TYPE *)context;
+  player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
+}
+
+/*
+ * Called once by the host after the player has declared its devices. Shows
+ * the devices that are in use; everything is already selected and bound.
+ */
+void player_host_audio_show_used_devices(void)
+{
+  page_mapping_run_on_p1(player_host_audio_show_used_devices_in_code_page_1, &g_audio_selection);
+}
+
+static void player_host_audio_show_used_devices_in_code_page_1(void *context)
 {
   dialog_show_used_devices((const PLAYER_HOST_AUDIO_SELECTION *)context);
 }
 
 /*
  * Must be called after the player image has been loaded at PLAYER_BASE_ADDRESS.
- * Binds everything to the current active selection (stubs after a reset).
+ * Binds everything to the current selection (stubs after a reset).
  */
 void player_host_audio_bind_player_interface(void)
 {
+  // Setup the interface so the player can indicated used audio types
   g_player_interface->use_audio_type = player_host_use_audio_type;
 
+  // Bind the initial stubs
   player_host_bind_backends();
 }

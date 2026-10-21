@@ -14,8 +14,9 @@
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
-static __sfr __at 0x04 music_module_midi_readback;
+static __sfr __at 0x00 music_module_midi_cmd;
 static __sfr __at 0x01 music_module_midi_data;
+static __sfr __at 0x04 music_module_midi_readback;
 
 /* ------------------------------------------------------------------ */
 /* Public functions                                                   */

@@ -11,7 +11,7 @@
  *   #include "vdp_text80.h"
  *
  *   Assemble the companion file and link:
- *     sdasz80 -o vdp_text80.rel vdp_text80.s
+ *     sdasz80 -o vdp_text80.rel vdp_text80.z80
  *     sdcc -mz80 main.c vdp_text80.rel -o main.ihx
  *
  * ---------------------------------------------------------------------------
@@ -61,25 +61,35 @@ void vdp_init80(void) __sdcccall(1);
 void vdp_set_colors(uint16_t attr) __sdcccall(1);
 
 /*----------------------------------------------------------------------------
- * vdp_fill_attribute — fill the attribute table with a specific attribute
+ * vdp_fill_attribute — set or clear the blink attribute of a run of cells
  *
- *   len : number of attributes to fill (0 = no-op; max 255)
- *   pos : 16-bit VRAM address of the first attribute to fill (0 – 0x3FFF)
+ *   len : number of cells to change (0 = no-op; max 255)
+ *   pos : index of the first cell = row * 80 + col (0 – 1919)
  *
  * The blink flag is encoded into pos: if bit 15 of pos is set, blink is
- * enabled.  This avoids a third argument spilling to the stack.
+ * enabled for the cells, otherwise it is cleared.  This avoids a third
+ * argument spilling to the stack.  pos + len must not exceed 1920.
  *
- * Register assignment (__sdcccall(1), two uint8_t):
- *   len → A,  pos → HL
+ * Works on whole blink-table bytes (8 cells each): at most two
+ * read-modify-writes (partial first / last byte) plus plain byte writes, so
+ * an 80-cell row costs about 600 cycles.
+ *
+ * Register assignment (__sdcccall(1), uint8_t then uint16_t):
+ *   len → A,  pos → DE
  *--------------------------------------------------------------------------*/
 void vdp_fill_attribute(uint8_t len, uint16_t pos) __sdcccall(1);
 
 /*----------------------------------------------------------------------------
  * vdp_cls — clear the TEXT2 screen
  *
- * Fills all 80 × 24 = 1920 name-table cells with ASCII space (0x20).
- * Uses a tight OUTI reload-loop (~42 cycles between VDP writes, safely
- * above the 20-cycle TEXT2 minimum) with no large RAM buffer required.
+ * Fills all 80 × 24 = 1920 name-table cells with ASCII space (0x20) and
+ * clears the 240-byte blink table.  Uses a tight OUT (C),A / DJNZ loop
+ * (25 cycles between VDP writes, 41 at each group-of-8 boundary, safely above
+ * the 20-cycle TEXT2 minimum) with no RAM buffer required.
+ *
+ * Leaves the cursor at home: the VDP write pointer is armed at the start of
+ * the name table, so a following vdp_putch / vdp_print / vdp_hline without a
+ * vdp_locate writes to the top-left corner.
  *--------------------------------------------------------------------------*/
 void vdp_cls(void) __sdcccall(1);
 
@@ -89,9 +99,10 @@ void vdp_cls(void) __sdcccall(1);
  *   col : 0 – 79   (left = 0)
  *   row : 0 – 23   (top = 0)
  *
- * Computes VRAM address = row × 80 + col, stores it internally, and arms
- * the VDP write pointer.  Subsequent vdp_print / vdp_printstr calls write
- * starting at this position.
+ * Computes VRAM address = row × 80 + col, stores it internally (vdp_vline
+ * starts from it), and arms the VDP write pointer.  Subsequent vdp_putch /
+ * vdp_print / vdp_hline calls write starting at this position and continue
+ * at the VDP auto-incremented pointer.
  *
  * Register assignment (__sdcccall(1), two uint8_t):
  *   row → L,  col → A
@@ -111,14 +122,15 @@ void vdp_locate(uint8_t col, uint8_t row) __sdcccall(1);
 void vdp_putch(uint8_t ch) __sdcccall(1);
 
 /*----------------------------------------------------------------------------
- * vdp_write_byte — write a single byte to VRAM at the current location
+ * vdp_write_byte — write a single byte to a given VRAM address
  *
  *   ch : byte value to write (0 – 255)
  *   vram_addr : VRAM address to write to (0 – 0x3FFF)
  *
- * Writes a single byte to the specified VRAM address
+ * Writes a single byte to the specified VRAM address (it does not use or
+ * change the cursor set by vdp_locate).
  * 
- * Register assignment (__sdcccall(1), single uint8_t):
+ * Register assignment (__sdcccall(1), uint8_t then uint16_t):
  *   ch → A, vram_addr → DE
  *--------------------------------------------------------------------------*/
 void vdp_write_byte(uint8_t ch, uint16_t vram_addr) __sdcccall(1);
@@ -144,7 +156,7 @@ void vdp_ram_to_vram(uint16_t vram_addr, const uint8_t *source, uint16_t len) __
  *   len : number of characters to write (0 = no-op; max 255)
  *   ch  : character to write (0 – 255)
  *
- * Uses a tight OUTI reload-loop (~24 cycles between VDP writes, safely
+ * Uses a tight OUT (n),A / DJNZ loop (24 cycles between VDP writes, safely
  * above the 20-cycle TEXT2 minimum).
  *
  * Register assignment (__sdcccall(1), two uint8_t):
@@ -153,7 +165,13 @@ void vdp_ram_to_vram(uint16_t vram_addr, const uint8_t *source, uint16_t len) __
 void vdp_hline(uint8_t len, uint8_t ch) __sdcccall(1);
 
 /*----------------------------------------------------------------------------
- * vdp_vline — write a vertical line of characters at the current location
+ * vdp_vline — write a vertical line of characters, starting at the location
+ *              of the last vdp_locate
+ *
+ * Unlike vdp_putch / vdp_print / vdp_hline, which continue at the VDP
+ * auto-incremented pointer, vdp_vline always starts at the position given to
+ * the last vdp_locate, whatever was written since.  The cursor is not
+ * changed.  The caller keeps row + len <= 24.
  *
  *   len : number of characters to write (0 = no-op; max 255)
  *   ch  : character to write (0 – 255)

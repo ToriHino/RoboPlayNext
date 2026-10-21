@@ -16,9 +16,7 @@
 /* ------------------------------------------------------------------ */
 static void midi_pac_send_byte(uint8_t data)
 {
-  while (midi_pac_readback & 0x01)
-  {
-  }
+  while (midi_pac_readback & 0x01);
 
   midi_pac_register_address = MIDI_PAC_REG_DATA_OUT;
   uint8_t handshake = midi_pac_readback & 0x02;

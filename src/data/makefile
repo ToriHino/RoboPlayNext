@@ -3,7 +3,7 @@ include ../../config.env
 # Build the data files and copy them to the MSX data folder
 DATA_DISK := $(DISK)/DATA
 
-all: build $(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/X16.DAT $(OUTPUT)/STANDARD.BNK | $(DATA_DISK)
+all: build $(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/STANDARD.BNK | $(DATA_DISK)
 ifeq ($(OS),Windows_NT)
 	@copy $(OUTPUT)\*.DAT $(subst /,\,$(DATA_DISK))
 	@copy $(OUTPUT)\STANDARD.BNK $(subst /,\,$(DATA_DISK))
@@ -38,15 +38,6 @@ else
 	$(HEX2BIN) -e DAT $(OUTPUT)/WAVES.IHX
 endif
 
-# Build the X16 conversion table and convert it to a binary data file
-$(OUTPUT)/X16.DAT: src/x16.c $(OUTPUT)/x16_convtable.rel
-	$(CC) $(CFLAGS) $(LDFLAGS) $< $(OUTPUT)/x16_convtable.rel --code-loc 0x8000 -o $(OUTPUT)/X16.IHX
-ifeq ($(OS),Windows_NT)
-	$(HEX2BIN) -e DAT $(OUTPUT)\X16.IHX
-else
-	$(HEX2BIN) -e DAT $(OUTPUT)/X16.IHX
-endif
-
 # Copy the standard instrument bank to the build output
 $(OUTPUT)/STANDARD.BNK: STANDARD.BNK
 ifeq ($(OS),Windows_NT)
@@ -56,7 +47,7 @@ else
 endif
 
 # Ensure the output directory exists before building any generated files
-$(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/X16.DAT $(OUTPUT)/STANDARD.BNK: | build
+$(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/STANDARD.BNK: | build
 
 # Assemble Z80 source files and compile C source files into relocatable objects
 $(OUTPUT)/%.rel: src/%.z80
@@ -81,9 +72,8 @@ ifeq ($(OS),Windows_NT)
 	@if exist $(OUTPUT) rmdir $(OUTPUT)
 	@if exist $(DATA_DISK)\YRW801.DAT del $(DATA_DISK)\YRW801.DAT
 	@if exist $(DATA_DISK)\WAVES.DAT del $(DATA_DISK)\WAVES.DAT
-	@if exist $(DATA_DISK)\X16.DAT del $(DATA_DISK)\X16.DAT
 	@if exist $(DATA_DISK)\STANDARD.BNK del $(DATA_DISK)\STANDARD.BNK
 else
 	rm -rf $(OUTPUT)
-	rm -f $(DATA_DISK)/YRW801.DAT $(DATA_DISK)/WAVES.DAT $(DATA_DISK)/X16.DAT $(DATA_DISK)/STANDARD.BNK
+	rm -f $(DATA_DISK)/YRW801.DAT $(DATA_DISK)/WAVES.DAT $(DATA_DISK)/STANDARD.BNK
 endif

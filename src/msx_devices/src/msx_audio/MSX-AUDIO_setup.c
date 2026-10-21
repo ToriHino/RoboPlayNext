@@ -28,17 +28,19 @@ static void msx_audio_write_register_local(const uint8_t reg, const uint8_t valu
 /* ------------------------------------------------------------------ */
 bool msx_audio_present(void)
 {
-  if (msx_audio_status_port & 0xF9)
-  {
-    return false;
-  }
+  return (msx_audio_status_port & 0xF9) == 0;
 
-  msx_audio_write_register_local(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT);
-  uint8_t status_1 = msx_audio_status_port & 0xF9;
-  msx_audio_write_register_local(OPL_ADPCM_CONTROL, 0x00);
-  uint8_t status_2 = msx_audio_status_port & 0xF9;
+  // if (msx_audio_status_port & 0xF9)
+  // {
+  //   return false;
+  // }
 
-  return (status_1 & OPL_STATUS_BUSY_BIT) && (status_2 == 0x00);
+  // msx_audio_write_register_local(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT);
+  // uint8_t status_1 = msx_audio_status_port & 0xF9;
+  // msx_audio_write_register_local(OPL_ADPCM_CONTROL, 0x00);
+  // uint8_t status_2 = msx_audio_status_port & 0xF9;
+
+  // return (status_1 & OPL_STATUS_BUSY_BIT) && (status_2 == 0x00);
 }
 
 /* ------------------------------------------------------------------ */

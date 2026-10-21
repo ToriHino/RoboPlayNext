@@ -161,6 +161,6 @@ void player_host_load_song(const char* const song_name)
   // First ask the player to load the song
   g_player_interface->load(song_name);
 
-  // Activate the used audio devices by the loaded song
-  player_host_audio_apply_selection();
+  // Show the used audio devices as requested by the player
+  player_host_audio_show_used_devices();
 }

@@ -115,14 +115,15 @@ static void player_host_select_opm_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS 
 
 static void player_host_select_psg_backend(const AUDIO_TYPE type, const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
-  if(flags->darky_available)
+  if (flags->darky_available)
   {
     selection->psg_backend = PSG_BACKEND_DARKY;
   }
-
-  // Since PSG is always present and second PSG not always detectable, do not use the flags
-  flags;
-  selection->psg_backend = (type == AUDIO_TYPE_PSG_DUAL) ? PSG_BACKEND_DUAL : PSG_BACKEND_SINGLE;
+  else
+  {
+    // Since PSG is always present and second PSG not always detectable, do not use the PSG flags
+    selection->psg_backend = (type == AUDIO_TYPE_PSG_DUAL) ? PSG_BACKEND_DUAL : PSG_BACKEND_SINGLE;
+  }
 }
 
 static void player_host_select_saa1099_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)

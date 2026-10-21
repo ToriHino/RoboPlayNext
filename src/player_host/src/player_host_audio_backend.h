@@ -1,6 +1,7 @@
 #ifndef __PLAYER_HOST_AUDIO_BACKEND_H
 #define __PLAYER_HOST_AUDIO_BACKEND_H
 
+#include "player_interface.h"
 #include "player_host_audio_types.h"
 
 /* ------------------------------------------------------------------ */

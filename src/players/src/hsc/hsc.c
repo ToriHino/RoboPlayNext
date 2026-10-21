@@ -273,6 +273,10 @@ bool update(void)
   return !g_song_end;
 }
 
+/* =========================================================
+ * Support functions
+ * ========================================================= */
+
 /*
  * Applies the effect associated with a channel's current pattern entry.
  */

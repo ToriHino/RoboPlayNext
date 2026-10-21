@@ -9,16 +9,11 @@
 #include "music_module/MusicModule.h"
 
 /* ------------------------------------------------------------------ */
-/* I/O port definitions                                               */
-/* ------------------------------------------------------------------ */
-static __sfr __at 0x00 music_module_midi_cmd;
-
-/* ------------------------------------------------------------------ */
 /* Send a byte to the Music Module MIDI interface.                    */
 /* ------------------------------------------------------------------ */
 static void music_module_send_midi_byte(uint8_t data)
 {
-  while (!(music_module_midi_readback & 0x01));
+  while (!(music_module_midi_readback & 0x02));
 
   music_module_midi_data = data;
 }
@@ -32,7 +27,7 @@ bool music_module_present(void)
 
   if (music_module_midi_readback != 0xFF)
   {
-    found = true;
+    found = true;  
   }
 
   return found;
@@ -51,6 +46,12 @@ char *music_module_description(void)
 /* ------------------------------------------------------------------ */
 void music_module_reset(void)
 {
+  // Reset Music Module MIDI interface
+  music_module_midi_cmd = 3;                          ; 
+  
+  // Configure 31250 baud
+  music_module_midi_cmd = 21;
+  
   for (uint8_t channel = 0; channel < 16; channel++)
   {
     music_module_send_midi_byte(0xB0 + channel);

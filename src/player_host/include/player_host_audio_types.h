@@ -19,7 +19,7 @@ typedef enum
 typedef enum
 {
   ADPCM_BACKEND_NONE,
-  ADPCM_BACKEND_MSX_AUDIO,
+  ADPCM_BACKEND_MSX_AUDIO
 } ADPCM_BACKEND;
 
 typedef enum
@@ -103,3 +103,6 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   bool set_opl_mode;
   uint16_t expected_devices;
 } PLAYER_HOST_AUDIO_SELECTION;
+
+/* The one selection: what the player has declared, and what is bound */
+extern PLAYER_HOST_AUDIO_SELECTION g_audio_selection;
