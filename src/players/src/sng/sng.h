@@ -1,5 +1,5 @@
 /*
- * SCC Musixx implementation for RoboPlay
+ * SNG: SCC Musixx implementation for RoboPlay
  */
 
 #ifndef __SNG_H

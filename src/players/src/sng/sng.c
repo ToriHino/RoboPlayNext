@@ -1,5 +1,5 @@
 /*
- * SCC Musixx implementation for RoboPlay
+ * SNG: SCC Musixx implementation for RoboPlay
  */
 
 #include <string.h>
@@ -32,9 +32,9 @@ char* get_song_title(void)
 }
 
 /* =========================================================
- * Player interface: get_song_title
+ * Player interface: get_song_author
  *
- * Return the title of the currently loaded song.
+ * Return the author of the currently loaded song.
  * ========================================================= */
 char* get_song_author(void)
 {
@@ -42,9 +42,9 @@ char* get_song_author(void)
 }
 
 /* =========================================================
- * Player interface: get_song_title
+ * Player interface: get_song_description
  *
- * Return the title of the currently loaded song.
+ * Return the description of the currently loaded song.
  * ========================================================= */
 char* get_song_description(void)
 {

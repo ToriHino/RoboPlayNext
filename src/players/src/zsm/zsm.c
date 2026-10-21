@@ -1,9 +1,4 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft Inc. in 2026
- *
- * zsm.c
- *
  * ZSM: Commander X16 zsound player
  *
  * VERA PSG (16 voices) is emulated on the OPL4 FM section, the YM2151 stream goes to the OPM.
@@ -20,114 +15,83 @@
 #define READ_BUFFER_SIZE  0x1000
 
 
-#define NOISE_FV_DEFAULT 3333
-#define NOISE_FV_MIN     1000
-#define NOISE_FV_MAX     8000
-
-/* VERA frequency word -> OPL4 FM fnum:
-     f_vera = fv * 48828.125 / 2^17            (VERA PSG rate = 25 MHz / 512, / 2^17)
-     fnum   = f * 2^(20 - block) / R            (R = OPL4 FM sample rate, MULT = 1)
-            = fv * 7.88891 / 2^block
-   The OPL4 FM section runs at 33868800 / 684 = 49515.8 Hz (the figure openMSX
-   models), which is 0.4 % (7 cents) lower than the 49716 Hz of a real OPL3 -
-   not 44100 Hz, which is the rate of the wave table part.
-   FNUM_BASE is 7.88891 * 2^12. The highest note reachable (block 7, fnum 1023)
-   is about 6.2 kHz (fv ~ 16600); higher values are clamped.
-
-   ZSM_TUNE_PPM shifts all VERA voices by a few parts per million (+ = higher)
-   to line them up with the OPM when the real chip clocks are not the nominal
-   ones: ppm = (f_opm / f_vera_voice - 1) * 1e6, about 578 ppm per cent. */
-#ifndef ZSM_TUNE_PPM
-#define ZSM_TUNE_PPM 0
-#endif
-
-#define FNUM_BASE 32313L
-#define FNUM_MUL  (FNUM_BASE + (FNUM_BASE * (ZSM_TUNE_PPM)) / 1000000L)
-
-/* Highest fv for which the fnum still fits in 10 bits, per block 0..6.
-   Choosing the lowest fitting block keeps fnum as large (precise) as possible.
-   (Untuned: 129, 259, 518, 1037, 2075, 4151, 8303) */
-#define BLOCK_LIMIT(b) ((uint16_t)(((2047UL << (11 + (b))) - 1UL) / (unsigned long)FNUM_MUL))
-
-static const uint16_t g_block_limit[7] =
-{
-  BLOCK_LIMIT(0), BLOCK_LIMIT(1), BLOCK_LIMIT(2), BLOCK_LIMIT(3),
-  BLOCK_LIMIT(4), BLOCK_LIMIT(5), BLOCK_LIMIT(6)
-};
-
-/* Operator register offset of the modulator within an FM bank (carrier = +3).
-   VERA voices 0..8 are OPL4 FM channels 0..8 (bank 1), voices 9..15 are
-   channels 0..6 of bank 2. */
-static const uint8_t g_op_offset[NR_OF_PSG_CHANNELS] =
-{
-  0x00, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x10, 0x11, 0x12,
-  0x00, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x10
-};
-
-/* Channel number within the bank (for registers 0xA0 / 0xB0 / 0xC0) */
-static const uint8_t g_chan_index[NR_OF_PSG_CHANNELS] =
-{
-  0, 1, 2, 3, 4, 5, 6, 7, 8,
-  0, 1, 2, 3, 4, 5, 6
-};
-
-/* VERA volume (0..63) -> OPL TL (0.75 dB per step).
-   Derived from the VERA PSG volume curve as implemented in the X16 emulator
-   (vera_psg.c volume_lut, 0..511): TL = round(20 * log10(511 / lut[v]) / 0.75),
-   clamped to 63. Volume 0 is handled by keying the channel off. */
-static const uint8_t g_vol_to_tl[64] =
-{
-  63, 56, 48, 43, 40, 39, 39, 38, 37, 36, 36, 35, 34, 34, 33, 32,
-  32, 31, 30, 30, 29, 28, 28, 27, 26, 26, 25, 24, 24, 23, 22, 21,
-  21, 20, 19, 19, 18, 17, 17, 16, 15, 15, 14, 13, 13, 12, 11, 11,
-  10,  9,  9,  8,  7,  7,  6,  5,  5,  4,  3,  3,  2,  1,  1,  0
-};
-
-/* Extra attenuation (in TL steps) per waveform, indexed by WAVEFORM_x >> 6.
-   All VERA waveforms have the same peak level, but the FM approximations do
-   not have the same loudness. Tune by ear; positive = quieter. */
-static const uint8_t g_wave_bias[4] =
-{
-  0, 0, 0, 0
-};
-
-/* Pulse width (0..63) -> modulator TL.
-   VERA's duty cycle is (width + 1) / 128, so 0..50 %. The pulse is made by a
-   half-sine modulator (waveform 1) that phase-modulates a square carrier
-   (waveform 6); the modulator TL sets how much the falling edge is delayed.
-   Measured on the OPL3 core (Nuked): TL 38..63 give a plain 50 % square, TL 20..37
-   give a clean 10..38 % pulse in 0.75 dB steps, below that the result is distorted.
-   The table maps each width to the TL whose measured duty is closest, so the
-   64 widths share about 20 distinct settings. */
-static const uint8_t g_pulse_width_tl[64] =
-{
-  10, 10, 10, 10, 10, 10, 10, 12, 12, 12, 20, 20, 21, 22, 22, 23,
-  24, 25, 26, 26, 27, 27, 28, 28, 29, 29, 30, 30, 31, 31, 32, 32,
-  32, 33, 33, 33, 34, 34, 34, 34, 35, 35, 35, 35, 35, 36, 36, 36,
-  36, 36, 36, 36, 36, 36, 36, 36, 37, 37, 37, 37, 37, 37, 37, 37
-};
-
-/* Operator settings per waveform. Level (TL) registers are written separately. */
-typedef struct
-{
-  uint8_t mod_20, mod_60, mod_80, mod_e0;
-  uint8_t car_20, car_60, car_80, car_e0;
-  uint8_t fb_conn;
-} WAVE_PATCH;
-
-static const WAVE_PATCH g_patch[4] =
-{
-  /* pulse    */ { 0x21, 0xf0, 0x0e, 0x01,   0x21, 0xf0, 0x0e, 0x06,   0x00 },
-  /* sawtooth */ { 0x21, 0xfe, 0x0e, 0x00,   0x21, 0xfe, 0x0e, 0x07,   0x09 },
-  /* triangle */ { 0x21, 0xf0, 0x0e, 0x04,   0x21, 0xf0, 0x0e, 0x00,   0x07 },
-  /* noise    */ { 0xe5, 0xf0, 0x0e, 0x02,   0x21, 0xf0, 0x0e, 0x02,   0x0e }
-};
-
 static uint32_t u24(const uint8_t *p)
 {
   return ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0];
 }
 
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
+char* get_player_info(void)
+{
+  return "Commander X16 zsound player V1.2 by RoboSoft Inc.";
+}
+
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
+char* get_song_title(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
+char* get_song_author(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Return the description of the currently loaded song.
+ * ========================================================= */
+char* get_song_description(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
+uint8_t get_subsongs(void)
+{
+  return 0;
+}
+
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
+float get_refresh_rate(void)
+{
+  return g_refresh;
+}
+
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified SNG file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name)
 {
   uint32_t data_size;
@@ -154,7 +118,7 @@ bool load(char *const file_name)
 
   g_refresh = g_header.tick_rate ? (float)g_header.tick_rate : 60.0f;
 
-  /* The music stream ends where the PCM block starts (or at the end of the file) */
+  // The music stream ends where the PCM block starts (or at the end of the file)
   data_size = u24(g_header.pcm_offset);
   if(data_size == 0)
     data_size = 0x400000UL;
@@ -166,8 +130,8 @@ bool load(char *const file_name)
     return false;
   }
 
-  /* Segment 0 starts with room for the header, so a file offset maps directly
-     onto (offset / DATA_SEGMENT_SIZE, offset % DATA_SEGMENT_SIZE). */
+  // Segment 0 starts with room for the header, so a file offset maps directly
+  // onto (offset / DATA_SEGMENT_SIZE, offset % DATA_SEGMENT_SIZE).
   g_segment_index = 0;
   g_segment_list[0] = g_player_interface->memory_allocate_segment();
   g_player_interface->memory_activate_segment(g_segment_list[0]);
@@ -179,7 +143,7 @@ bool load(char *const file_name)
   {
     if(page_left == 0)
     {
-      /* Out of list space: keep what we have, the stream just ends early */
+      // Out of list space: keep what we have, the stream just ends early
       if(g_segment_index == ZSM_MAX_SEGMENTS - 1)
         break;
 
@@ -201,8 +165,8 @@ bool load(char *const file_name)
     if(read_size > page_left)
       read_size = page_left;
 
-    /* It's not possible to read directly to non-primary mapper memory segments,
-       so use a buffer inbetween. */
+    // It's not possible to read directly to non-primary mapper memory segments,
+    // so use a buffer inbetween.
     bytes_read = g_player_interface->file_read((void *)READ_BUFFER, read_size);
     if(bytes_read == 0)
       break;
@@ -219,11 +183,11 @@ bool load(char *const file_name)
   g_last_segment = g_segment_index;
   g_data_end = destination;
 
-  /* Nothing but the header: no stream to play */
+  // Nothing but the header: no stream to play
   if(g_last_segment == 0 && destination == (uint8_t *)(DATA_SEGMENT_BASE + sizeof(ZSM_HEADER)))
     return false;
 
-  /* Loop point: file offset of the stream position to continue from at the end */
+  // Loop point: file offset of the stream position to continue from at the end
   loop_offset = u24(g_header.loop_point);
   if(ZSM_LOOP_COUNT > 0 && loop_offset >= sizeof(ZSM_HEADER))
   {
@@ -242,6 +206,61 @@ bool load(char *const file_name)
   return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
+void rewind(int8_t subsong)
+{
+  uint8_t i;
+
+  /* No subsongs in this format */
+  (void)subsong;
+
+  seek_to(0, sizeof(ZSM_HEADER));
+
+  g_delay_counter = 0;
+  g_loops_done = 0;
+  g_freq_dirty = 0;
+  g_key_dirty = 0;
+
+  // Silence both chips: a song that ended (or was restarted) mid-note must not hang
+  for(i = 0; i < NR_OF_PSG_CHANNELS; i++)
+  {
+    g_psg_channels[i].freq_low = 0;
+    g_psg_channels[i].freq_high = 0;
+    g_psg_channels[i].pan_volume = 0;
+    g_psg_channels[i].wave_pulse_width = 0;
+
+    g_opl_channels[i].wave = WAVEFORM_NONE;
+    g_opl_channels[i].pulse_width = 0;
+    g_opl_channels[i].volume = 0;
+    g_opl_channels[i].pan = 0;
+    g_opl_channels[i].fb_conn = 0;
+    g_opl_channels[i].fnum_low = 0;
+    g_opl_channels[i].blk_hi = 0;
+    g_opl_channels[i].reg_a0 = 0;
+    g_opl_channels[i].reg_b0 = 0;
+    g_opl_channels[i].mod_tl = 0xFF;
+    g_opl_channels[i].car_tl = 0xFF;
+
+    opl_out(i, 0xA0 + g_chan_index[i], 0x00);
+    opl_out(i, 0xB0 + g_chan_index[i], 0x00);
+  }
+
+  // OPM key-on register: slot mask 0 = all slots off
+  for(i = 0; i < 8; i++)
+    g_player_interface->write_opm_register(0x08, i);
+}
+
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   uint8_t data;
@@ -279,81 +298,9 @@ bool update(void)
   return true;
 }
 
-void rewind(int8_t subsong)
-{
-  uint8_t i;
-
-  /* No subsongs in this format */
-  (void)subsong;
-
-  seek_to(0, sizeof(ZSM_HEADER));
-
-  g_delay_counter = 0;
-  g_loops_done = 0;
-  g_freq_dirty = 0;
-  g_key_dirty = 0;
-
-  /* Silence both chips: a song that ended (or was restarted) mid-note must not hang */
-  for(i = 0; i < NR_OF_PSG_CHANNELS; i++)
-  {
-    g_psg_channels[i].freq_low = 0;
-    g_psg_channels[i].freq_high = 0;
-    g_psg_channels[i].pan_volume = 0;
-    g_psg_channels[i].wave_pulse_width = 0;
-
-    g_opl_channels[i].wave = WAVEFORM_NONE;
-    g_opl_channels[i].pulse_width = 0;
-    g_opl_channels[i].volume = 0;
-    g_opl_channels[i].pan = 0;
-    g_opl_channels[i].fb_conn = 0;
-    g_opl_channels[i].fnum_low = 0;
-    g_opl_channels[i].blk_hi = 0;
-    g_opl_channels[i].reg_a0 = 0;
-    g_opl_channels[i].reg_b0 = 0;
-    g_opl_channels[i].mod_tl = 0xFF;
-    g_opl_channels[i].car_tl = 0xFF;
-
-    opl_out(i, 0xA0 + g_chan_index[i], 0x00);
-    opl_out(i, 0xB0 + g_chan_index[i], 0x00);
-  }
-
-  /* OPM key-on register: slot mask 0 = all slots off */
-  for(i = 0; i < 8; i++)
-    g_player_interface->write_opm_register(0x08, i);
-}
-
-
-float get_refresh_rate(void)
-{
-  return g_refresh;
-}
-
-uint8_t get_subsongs(void)
-{
-  return 0;
-}
-
-char* get_player_info(void)
-{
-  return "Commander X16 zsound player V1.2 by RoboSoft Inc.";
-}
-
-char* get_song_title(void)
-{
-  return "-";
-}
-
-char* get_song_author(void)
-{
-  return "-";
-}
-
-char* get_song_description(void)
-{
-  return "-";
-}
-
-/* ---- Song data ---- */
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 void seek_to(uint8_t segment_index, uint16_t offset)
 {
@@ -419,18 +366,6 @@ void write_c0(uint8_t channel)
   OPL_REGISTERS *o = &g_opl_channels[channel];
 
   opl_out(channel, 0xC0 + g_chan_index[channel], o->pan | o->fb_conn);
-}
-
-static uint16_t noise_fv(uint16_t fv)
-{
-#if ZSM_NOISE_TRACK
-  if(fv < NOISE_FV_MIN) return NOISE_FV_MIN;
-  if(fv > NOISE_FV_MAX) return NOISE_FV_MAX;
-  return fv;
-#else
-  (void)fv;
-  return NOISE_FV_DEFAULT;
-#endif
 }
 
 void psg_write(uint8_t data)
@@ -585,9 +520,9 @@ uint16_t vera_to_opl_freq(uint16_t fv)
   while(block < 7 && fv > g_block_limit[block])
     block++;
 
-  /* fnum = fv * FNUM_MUL / 2^(12 + block), rounded. The first 8 bits of the
+  /* fnum = fv * FNUM_BASE / 2^(12 + block), rounded. The first 8 bits of the
      shift are a constant shift, which is cheap on a Z80. */
-  product = ((uint32_t)fv * (uint32_t)FNUM_MUL) >> 8;
+  product = ((uint32_t)fv * (uint32_t)FNUM_BASE) >> 8;
   shift = 4 + block;
   fnum = (uint16_t)((product + (1UL << (shift - 1))) >> shift);
 
@@ -615,7 +550,7 @@ void update_frequency(uint8_t channel, bool recompute)
 
   if(recompute)
   {
-    a0b0 = vera_to_opl_freq((o->wave == WAVEFORM_NOISE) ? noise_fv(fv) : fv);
+    a0b0 = vera_to_opl_freq((o->wave == WAVEFORM_NOISE) ? NOISE_FV_DEFAULT : fv);
     o->fnum_low = (uint8_t)a0b0;
     o->blk_hi = (uint8_t)(a0b0 >> 8);
   }
