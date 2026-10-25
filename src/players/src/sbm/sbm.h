@@ -1,5 +1,5 @@
 /*
- * SCC Blaffer NT implementation for RoboPlay
+ * SBM: SCC Blaffer NT implementation for RoboPlay
  */
 
 #ifndef __SBM_H

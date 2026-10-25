@@ -9,11 +9,8 @@
 #include "player_interface.h"
 #include "zsm.h"
 
-#define DATA_SEGMENT_BASE 0x8000
-#define DATA_SEGMENT_SIZE 0x4000
 #define READ_BUFFER       0xC000
 #define READ_BUFFER_SIZE  0x1000
-
 
 static uint32_t u24(const uint8_t *p)
 {
@@ -131,13 +128,13 @@ bool load(char *const file_name)
   }
 
   // Segment 0 starts with room for the header, so a file offset maps directly
-  // onto (offset / DATA_SEGMENT_SIZE, offset % DATA_SEGMENT_SIZE).
+  // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
   g_segment_index = 0;
   g_segment_list[0] = g_player_interface->memory_allocate_segment();
   g_player_interface->memory_activate_segment(g_segment_list[0]);
 
-  page_left = DATA_SEGMENT_SIZE - sizeof(ZSM_HEADER);
-  destination = (uint8_t *)(DATA_SEGMENT_BASE + sizeof(ZSM_HEADER));
+  page_left = SONG_DATA_SIZE - sizeof(ZSM_HEADER);
+  destination = (uint8_t *)(SONG_BASE_ADDRESS + sizeof(ZSM_HEADER));
 
   while(data_size > 0)
   {
@@ -157,8 +154,8 @@ bool load(char *const file_name)
       g_segment_list[++g_segment_index] = segment;
       g_player_interface->memory_activate_segment(segment);
 
-      page_left = DATA_SEGMENT_SIZE;
-      destination = (uint8_t *)DATA_SEGMENT_BASE;
+      page_left = SONG_DATA_SIZE;
+      destination = SONG_BASE;
     }
 
     read_size = (data_size < READ_BUFFER_SIZE) ? (uint16_t)data_size : READ_BUFFER_SIZE;
@@ -184,18 +181,18 @@ bool load(char *const file_name)
   g_data_end = destination;
 
   // Nothing but the header: no stream to play
-  if(g_last_segment == 0 && destination == (uint8_t *)(DATA_SEGMENT_BASE + sizeof(ZSM_HEADER)))
+  if(g_last_segment == 0 && destination == (uint8_t *)(SONG_BASE_ADDRESS + sizeof(ZSM_HEADER)))
     return false;
 
   // Loop point: file offset of the stream position to continue from at the end
   loop_offset = u24(g_header.loop_point);
   if(ZSM_LOOP_COUNT > 0 && loop_offset >= sizeof(ZSM_HEADER))
   {
-    uint32_t loop_segment = loop_offset / DATA_SEGMENT_SIZE;
-    uint16_t loop_in_seg  = (uint16_t)(loop_offset % DATA_SEGMENT_SIZE);
+    uint32_t loop_segment = loop_offset / SONG_DATA_SIZE;
+    uint16_t loop_in_seg  = (uint16_t)(loop_offset % SONG_DATA_SIZE);
 
     if(loop_segment < g_last_segment ||
-       (loop_segment == g_last_segment && (uint8_t *)(DATA_SEGMENT_BASE + loop_in_seg) < g_data_end))
+       (loop_segment == g_last_segment && (uint8_t *)(SONG_BASE_ADDRESS + loop_in_seg) < g_data_end))
     {
       g_has_loop = true;
       g_loop_segment = (uint8_t)loop_segment;
@@ -307,10 +304,10 @@ void seek_to(uint8_t segment_index, uint16_t offset)
   g_segment_index = segment_index;
   g_player_interface->memory_activate_segment(g_segment_list[segment_index]);
 
-  g_song_data = (uint8_t *)(DATA_SEGMENT_BASE + offset);
+  g_song_data = (uint8_t *)(SONG_BASE_ADDRESS + offset);
   g_song_limit = (segment_index == g_last_segment)
     ? g_data_end
-    : (uint8_t *)(DATA_SEGMENT_BASE + DATA_SEGMENT_SIZE);
+    : (uint8_t *)(SONG_BASE_ADDRESS + SONG_DATA_SIZE);
 }
 
 uint8_t get_next_data_byte(void)

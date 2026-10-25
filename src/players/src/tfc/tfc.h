@@ -1,5 +1,5 @@
 /*
- * TurboFM Compiled (TFC) player implementation for RoboPlay
+ * TFC: TurboFM Compiled player implementation for RoboPlay
  */
 
 #ifndef __TFC_H

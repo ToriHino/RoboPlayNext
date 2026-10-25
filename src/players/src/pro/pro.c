@@ -1,5 +1,5 @@
 /*
- * Pro-Tracker player implementation for RoboPlay
+ * PRO: Pro-Tracker player implementation for RoboPlay
  */
 
 #include <string.h>

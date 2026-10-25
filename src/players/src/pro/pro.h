@@ -1,5 +1,5 @@
 /*
- * Pro-Tracker player implementation for RoboPlay
+ * PRO: Pro-Tracker player implementation for RoboPlay
  */
 
 #ifndef __PRO_H
