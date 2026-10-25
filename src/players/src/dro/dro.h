@@ -2,7 +2,8 @@
  * DRO: DOSBox Raw OPL player implementation for RoboPlay
  */
 
- #pragma once
+ #ifndef __DRO_H
+ #define __DRO_H
 
 #include <stdint.h>
 
@@ -79,3 +80,5 @@ static bool g_high_opl_chip;
 
 void handle_dro_1_update(void);
 void handle_dro_2_update(void);
+
+#endif /* __DRO_H */

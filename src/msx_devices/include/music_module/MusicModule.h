@@ -6,7 +6,8 @@
  * as the MSX-AUDIO standard is already implemented in the MSX-AUDIO driver.
  */
 
-#pragma once
+#ifndef __MUSIC_MODULE_H
+#define __MUSIC_MODULE_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -29,3 +30,5 @@ void music_module_reset(void);
 void music_module_send_midi_data_1(uint8_t data);
 void music_module_send_midi_data_2(uint8_t data_1, uint8_t data_2);
 void music_module_send_midi_data_3(uint8_t data_1, uint8_t data_2, uint8_t data_3);
+
+#endif /* __MUSIC_MODULE_H */

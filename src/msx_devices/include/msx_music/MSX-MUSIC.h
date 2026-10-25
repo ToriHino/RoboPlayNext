@@ -4,7 +4,8 @@
  * MSX-MUSIC is a standard for MSX featuring a Yamaha YM2413 (OPLL) FM chip.
  */
 
-#pragma once
+#ifndef __MSX_MUSIC_H
+#define __MSX_MUSIC_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,3 +25,5 @@ char *msx_music_description(void);
 void msx_music_reset(void);
 
 void msx_music_write_register(const uint8_t reg, const uint8_t value);
+
+#endif /* __MSX_MUSIC_H */

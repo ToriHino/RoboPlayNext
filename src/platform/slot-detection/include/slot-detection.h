@@ -2,7 +2,8 @@
  * Generic device finder routine
  */
 
-#pragma once
+#ifndef __SLOT_DETECTION_H
+#define __SLOT_DETECTION_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -12,3 +13,5 @@ typedef bool (*slot_test_func_t)(uint8_t slot_id);
 
 // Execute test_func in all primary and expanded slots
 bool find_device_in_slots(slot_test_func_t test_func);
+
+#endif /* __SLOT_DETECTION_H */

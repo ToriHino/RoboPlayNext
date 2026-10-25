@@ -4,7 +4,8 @@
  * MSX-MIDI is a standard for MSX computers to drive MIDI devices.
  */
 
-#pragma once
+#ifndef __MSX_MIDI_H
+#define __MSX_MIDI_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -31,3 +32,5 @@ void msx_midi_reset(void);
 void msx_midi_send_data_1(uint8_t data);
 void msx_midi_send_data_2(uint8_t data_1, uint8_t data_2);
 void msx_midi_send_data_3(uint8_t data_1, uint8_t data_2, uint8_t data_3);
+
+#endif /* __MSX_MIDI_H */

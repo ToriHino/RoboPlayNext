@@ -1,7 +1,16 @@
-#pragma once
+/*
+ * Definition of supported audio types and backends for the players
+ */
+
+#ifndef __PLAYER_HOST_AUDIO_TYPES_H
+#define __PLAYER_HOST_AUDIO_TYPES_H
 
 #include <stdbool.h>
 #include <stdint.h>
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
 
 typedef enum
 {
@@ -71,6 +80,10 @@ typedef enum
 #define PLAYER_HOST_AUDIO_EXPECT_SCC        0x0040U
 #define PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ  0x0080U
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
 typedef struct PLAYER_HOST_AUDIO_DEVICE_FLAGS
 {
   bool darky_available;
@@ -104,5 +117,11 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   uint16_t expected_devices;
 } PLAYER_HOST_AUDIO_SELECTION;
 
+/* =========================================================
+ * Globals
+ * ========================================================= */
+
 /* The one selection: what the player has declared, and what is bound */
 extern PLAYER_HOST_AUDIO_SELECTION g_audio_selection;
+
+#endif /* __PLAYER_HOST_AUDIO_TYPES_H */

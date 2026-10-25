@@ -5,7 +5,8 @@
  * Next to that it can also drive MIDI devices in direct mode.
  */
 
-#pragma once
+#ifndef __MIDI_PAC_H
+#define __MIDI_PAC_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -28,3 +29,5 @@ void midi_pac_reset(void);
 void midi_pac_send_data_1(uint8_t data);
 void midi_pac_send_data_2(uint8_t data_1, uint8_t data_2);
 void midi_pac_send_data_3(uint8_t data_1, uint8_t data_2, uint8_t data_3);
+
+#endif /* __MIDI_PAC_H */

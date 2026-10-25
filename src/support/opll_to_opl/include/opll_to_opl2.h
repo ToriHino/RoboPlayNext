@@ -24,12 +24,8 @@
  *   }
  */
 
-#ifndef OPLL_TO_OPL2_H
-#define OPLL_TO_OPL2_H
-
-#ifdef __cplusplus
-extern "C" {
-#endif
+#ifndef __OPLL_TO_OPL2_H
+#define __OPLL_TO_OPL2_H
 
 #include <stdint.h>
 
@@ -165,8 +161,4 @@ void opll_to_opl2_init(void (*opl2_write)(const uint8_t reg, const uint8_t val))
  */
 void opll_to_opl2_write(uint8_t reg, uint8_t val);
 
-#ifdef __cplusplus
-}
-#endif
-
-#endif /* OPLL_TO_OPL2_H */
+#endif /* __OPLL_TO_OPL2_H */

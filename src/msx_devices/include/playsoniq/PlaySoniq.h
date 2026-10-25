@@ -5,7 +5,8 @@
  * Next to that it also provides SCC and SN76489 sound chips, but those are not supported by this driver.
  */
 
-#pragma once
+#ifndef __PLAYSONIQ_H
+#define __PLAYSONIQ_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,3 +27,5 @@ void playsoniq_reset(void);
 
 void playsoniq_sid_write_register(const uint8_t reg, const uint8_t value);
 uint8_t playsoniq_sid_read_register(const uint8_t reg);
+
+#endif /* __PLAYSONIQ_H */

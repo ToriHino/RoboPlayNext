@@ -4,8 +4,8 @@
  * Defines the interface that all music players use to connect to the main application
  */
 
-#ifndef PLAYER_INTERFACE_H
-#define PLAYER_INTERFACE_H
+#ifndef __PLAYER_INTERFACE_H
+#define __PLAYER_INTERFACE_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -440,4 +440,4 @@ typedef struct
 // Global entry point for the interface
 static PLAYER_INTERFACE * const g_player_interface = (PLAYER_INTERFACE *)PLAYER_BASE_ADDRESS;
 
-#endif /* PLAYER_INTERFACE_H */
+#endif /* __PLAYER_INTERFACE_H */

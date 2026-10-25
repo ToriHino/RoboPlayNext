@@ -1,5 +1,5 @@
-#ifndef PAGE_MAPPING_H
-#define PAGE_MAPPING_H
+#ifndef __PAGE_MAPPING_H
+#define __PAGE_MAPPING_H
 
 #include "dos2_mapper.h"
 
@@ -11,4 +11,4 @@ void page_mapping_run_on_p1(support_page_mapping_callback_t callback, void *cont
 void page_mapping_restore_default_page_1(void);
 void page_mapping_restore_default_page_2(void);
 
-#endif /* PAGE_MAPPING_H */
+#endif /* __PAGE_MAPPING_H */

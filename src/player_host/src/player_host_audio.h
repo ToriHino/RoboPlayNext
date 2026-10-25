@@ -1,4 +1,5 @@
-#pragma once
+#ifndef __PLAYER_HOST_AUDIO
+#define __PLAYER_HOST_AUDIO
 
 #include <stdint.h>
 
@@ -26,3 +27,5 @@ void player_host_audio_reset(void);
  * binding have already happened during those calls.
  */
 void player_host_audio_show_used_devices(void);
+
+#endif /* __PLAYER_HOST_AUDIO */

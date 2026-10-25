@@ -23,7 +23,7 @@
  * stored in the table.
  */
 
-#ifndef _FLATMEM_H
+#ifndef __FLATMEM_H
 #define __FLATMEM_H
 
 #include <stdint.h>

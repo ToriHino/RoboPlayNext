@@ -4,8 +4,8 @@
  * to drive playback refresh ticks.
  */
 
- #ifndef TIMERS_H
- #define TIMERS_H
+ #ifndef __TIMERS_H
+ #define __TIMERS_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -32,4 +32,4 @@ void timers_reset(void);
 /* Stop hardware timers. */
 void timers_stop(void);
 
-#endif /* TIMERS_H */
+#endif /* __TIMERS_H */

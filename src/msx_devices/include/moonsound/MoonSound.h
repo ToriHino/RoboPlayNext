@@ -8,7 +8,8 @@
  *   - Wave playback: a separate register array
  */
 
-#pragma once
+#ifndef __MOONSOUND_H
+#define __MOONSOUND_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -60,3 +61,5 @@ uint8_t moonsound_read_fm_register_array_1(const uint8_t reg);
 
 void moonsound_write_wave_register(const uint8_t reg, const uint8_t value);
 void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size);
+
+#endif /* __MOONSOUND_H */

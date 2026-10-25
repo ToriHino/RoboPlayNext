@@ -4,7 +4,8 @@
  * The SoundStar is an MSX sound expansion featuring a Philips SAA1099 chip.
  */
 
-#pragma once
+#ifndef __SOUNDSTAR_H
+#define __SOUNDSTAR_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -25,3 +26,5 @@ void soundstar_reset(void);
 
 void soundstar_write_register(const uint8_t reg, const uint8_t value);
 uint8_t soundstar_read_register(const uint8_t reg);
+
+#endif /* __SOUNDSTAR_H */
