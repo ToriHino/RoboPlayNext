@@ -30,12 +30,12 @@ dos2_mapper_handle_t g_player_segment;
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
 
-static void player_host_probe_devices_in_code_page_1(void *context)
+static void player_host_probe_devices_cb(void *context)
 {
   msx_devices_probe_and_reset((MSX_DEVICES_AVAILABILITY *)context);
 }
 
-static void player_host_reset_devices_in_code_page_1(void *context)
+static void player_host_reset_devices_cb(void *context)
 {
   msx_devices_reset((MSX_DEVICES_AVAILABILITY *)context);
 }
@@ -43,7 +43,7 @@ static void player_host_reset_devices_in_code_page_1(void *context)
 void player_host_init(void)
 {
   // Detect MSX devices present
-  page_mapping_run_on_p1(player_host_probe_devices_in_code_page_1, &g_msx_devices_availability);
+  page_mapping_run_on_p1(player_host_probe_devices_cb, &g_msx_devices_availability);
 
   // Initialize the host audio part
   player_host_audio_init();
@@ -54,9 +54,9 @@ void player_host_init(void)
 
 void player_host_reset(void)
 {
-  page_mapping_restore_default_page_2();
+  page_mapping_restore_application_page_2();
   player_host_stream_reset();
-  page_mapping_run_on_p1(player_host_reset_devices_in_code_page_1, &g_msx_devices_availability);
+  page_mapping_run_on_p1(player_host_reset_devices_cb, &g_msx_devices_availability);
 
   player_host_memory_free_segments();
   player_host_audio_reset();

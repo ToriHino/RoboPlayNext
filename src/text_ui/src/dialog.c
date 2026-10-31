@@ -11,8 +11,9 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "vdp_text80.h"
 #include "dos2_functions.h"
+#include "dos2_mapper.h"
+#include "vdp_text80.h"
 
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
@@ -21,15 +22,14 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
-
-/* Temporary buffers used during dialog operations. */
-static char dialog_tmp_selected_name[64];
-static char dialog_tmp_current_dir[64];
-static char dialog_tmp_tmp[128];
+#define PROGRAM_VERSION		"3.0"
+#define YEAR "2026"
 
 #define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
 #define GETPNT		0xf3fa	// (WORD) Address in the keyboard buffer where the next character is read
+
+volatile __at (PUTPNT) uint16_t varPUTPNT;
+volatile __at (GETPNT) uint16_t varGETPNT;
 
 #define  KEY_UP			30
 #define  KEY_DOWN		31
@@ -38,13 +38,16 @@ static char dialog_tmp_tmp[128];
 #define  KEY_ENTER	13
 #define  KEY_HOME		11
 
-volatile __at (PUTPNT) uint16_t varPUTPNT;
-volatile __at (GETPNT) uint16_t varGETPNT;
+extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
-#define PROGRAM_VERSION		"3.0"
-#define YEAR "2026"
+/* Temporary buffers used during dialog operations. */
+static char dialog_tmp_selected_name[64];
+static char dialog_tmp_current_dir[64];
+static char dialog_tmp_tmp[128];
 
 const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
+
+dos2_mapper_handle_t g_entry_list_working_page;
 
 /* ------------------------------------------------------------------ */
 /* Device status table                                                */
@@ -203,7 +206,11 @@ void dialog_init(void)
 	vdp_ram_to_vram(dest, (const uint8_t *)charPatterns, total_bytes);
 
   // Set the highlighted text attribute to a default value (yellow on blue background)
-	vdp_set_colors(0x4bf4);
+  vdp_set_colors(0x4bf4);
+
+  // Reserve working page for the entry list
+  g_entry_list_working_page = dos2_mapper_alloc();
+
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,6 +287,8 @@ void dialog_draw_current_path(void)
 /* ------------------------------------------------------------------ */
 void dialog_draw_file_list(void)
 {
+  dos2_mapper_put_p2(g_entry_list_working_page);
+
 	entry_list_build();
 	entry_list_set_first_visible_index(0);
 	entry_list_draw();
@@ -572,15 +581,16 @@ void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selectio
 		}
 	}
 
-	for (i = 0; i < DIALOG_EXPECTED_DEVICE_RULE_COUNT; i++)
-	{
-		const DIALOG_EXPECTED_DEVICE_RULE *rule = &dialog_expected_device_rules[i];
+  // TODO: what about 'missing expected'
+	// for (i = 0; i < DIALOG_EXPECTED_DEVICE_RULE_COUNT; i++)
+	// {
+	// 	const DIALOG_EXPECTED_DEVICE_RULE *rule = &dialog_expected_device_rules[i];
 
-		if (selection->expected_devices & rule->expected_device)
-		{
-			dialog_highlight_device(rule->device);
-		}
-	}
+	// 	if (selection->expected_devices & rule->expected_device)
+	// 	{
+	// 		dialog_highlight_device(rule->device);
+	// 	}
+	// }
 }
 
 /* ------------------------------------------------------------------ */

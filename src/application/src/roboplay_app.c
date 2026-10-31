@@ -2,6 +2,8 @@
  * RoboPlay application
  */
 
+#include "dos2_mapper.h"
+
 #include "keyboard.h"
 #include "page_mapping.h"
 
@@ -27,14 +29,14 @@ typedef struct
 static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_initialize_dialog(void *context)
+static void roboplay_app_initialize_dialog_cb(void *context)
 {
   (void)context;
   dialog_init();
 }
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_draw_main_dialog(void *context)
+static void roboplay_app_draw_main_dialog_cb(void *context)
 {
   (void)context;
   uint16_t total_segments = dos2_mapper_get_total_segments();
@@ -48,21 +50,21 @@ static void roboplay_app_draw_main_dialog(void *context)
 }
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_control_dialog(void *context)
+static void roboplay_app_control_dialog_cb(void *context)
 {
   (void)context;
   dialog_control();
 }
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_refresh_dialog(void *context)
+static void roboplay_app_refresh_dialog_cb(void *context)
 {
   (void)context;
   dialog_refresh_file_list();
 }
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_draw_player_dialog(void *context)
+static void roboplay_app_draw_player_dialog_cb(void *context)
 {
   (void)context;
   dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
@@ -70,7 +72,7 @@ static void roboplay_app_draw_player_dialog(void *context)
 }
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_finish_player_dialog(void *context)
+static void roboplay_app_finish_player_dialog_cb(void *context)
 {
   (void)context;
 
@@ -111,7 +113,7 @@ static void roboplay_app_show_player_info(void)
   roboplay_app_copy_dialog_text(g_player_dialog_info.player, player_host_get_player_info());
   roboplay_app_copy_dialog_text(g_player_dialog_info.title, player_host_get_song_title());
   roboplay_app_copy_dialog_text(g_player_dialog_info.author, player_host_get_song_author());
-  page_mapping_run_on_p1(roboplay_app_draw_player_dialog, 0);
+  page_mapping_run_on_p1(roboplay_app_draw_player_dialog_cb, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -125,7 +127,7 @@ void roboplay_app_init(void)
   player_host_init();
 
   // Initialize the text-ui dialog system
-  page_mapping_run_on_p1(roboplay_app_initialize_dialog, 0);
+  page_mapping_run_on_p1(roboplay_app_initialize_dialog_cb, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -189,7 +191,7 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   timers_stop();
 
   // Finish the player dialog and reset the player host to ensure a clean state
-  page_mapping_run_on_p1(roboplay_app_finish_player_dialog, 0);
+  page_mapping_run_on_p1(roboplay_app_finish_player_dialog_cb, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,14 +201,14 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 /* ------------------------------------------------------------------ */
 void roboplay_app_main_loop(void)
 {
-  page_mapping_run_on_p1(roboplay_app_draw_main_dialog, 0);
+  page_mapping_run_on_p1(roboplay_app_draw_main_dialog_cb, 0);
 
   // Enter the main application loop, which will handle user input and playback
   bool exit_requested = false;
   while (!exit_requested)
   {
     // Enter the dialog control loop
-    page_mapping_run_on_p1(roboplay_app_control_dialog, 0);
+    page_mapping_run_on_p1(roboplay_app_control_dialog_cb, 0);
 
     // Use selected path from dialog if available
     if (g_dialog_selected_path && g_dialog_selected_path[0] != '\0')
@@ -218,11 +220,11 @@ void roboplay_app_main_loop(void)
       player_host_reset();
 
       // Restore default page 1 and page 2 segments after playback
-      page_mapping_restore_default_page_1();
-      page_mapping_restore_default_page_2();
+      page_mapping_restore_application_page_1();
+      page_mapping_restore_application_page_2();
 
       // Refresh file list after playback
-      page_mapping_run_on_p1(roboplay_app_refresh_dialog, 0);
+      page_mapping_run_on_p1(roboplay_app_refresh_dialog_cb, 0);
     }
     else
     {
