@@ -29,27 +29,6 @@ typedef struct
 static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_initialize_dialog_cb(void *context)
-{
-  (void)context;
-  dialog_init();
-}
-
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_draw_main_dialog_cb(void *context)
-{
-  (void)context;
-  uint16_t total_segments = dos2_mapper_get_total_segments();
-  uint16_t free_segments = dos2_mapper_get_free_segments();
-  uint16_t used_segments = total_segments - free_segments;
-
-  dialog_draw_main();
-  dialog_draw_memory_info(total_segments * 16, used_segments * 16);
-  dialog_draw_device_status(&g_msx_devices_availability);
-  dialog_draw_file_list();
-}
-
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
 static void roboplay_app_control_dialog_cb(void *context)
 {
   (void)context;
@@ -127,7 +106,16 @@ void roboplay_app_init(void)
   player_host_init();
 
   // Initialize the text-ui dialog system
-  page_mapping_run_on_p1(roboplay_app_initialize_dialog_cb, 0);
+  dialog_init();
+
+  uint16_t total_segments = dos2_mapper_get_total_segments();
+  uint16_t free_segments = dos2_mapper_get_free_segments();
+  uint16_t used_segments = total_segments - free_segments;
+
+  dialog_draw_main();
+  dialog_draw_memory_info(total_segments * 16, used_segments * 16);
+  dialog_draw_device_status(&g_msx_devices_availability);
+  dialog_draw_file_list();
 }
 
 /* ------------------------------------------------------------------ */
@@ -201,8 +189,6 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 /* ------------------------------------------------------------------ */
 void roboplay_app_main_loop(void)
 {
-  page_mapping_run_on_p1(roboplay_app_draw_main_dialog_cb, 0);
-
   // Enter the main application loop, which will handle user input and playback
   bool exit_requested = false;
   while (!exit_requested)

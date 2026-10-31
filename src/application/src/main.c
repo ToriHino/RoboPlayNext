@@ -3,6 +3,7 @@
  */
 
 #include "dos2_functions.h"
+
 #include "page_mapping.h"
 #include "vdp_text80.h"
 
@@ -34,7 +35,7 @@ int main(char **argv, int argc)
   // Initialize page mapping support
   page_mapping_init();
 
-  // Initialize the application and set up the abort exit routine.
+  // Set up the abort and exit routine.
   dos2_define_abort_exit_routine(app_bootstrap_abort_exit);
 
   // Initialize the RoboPlay application
