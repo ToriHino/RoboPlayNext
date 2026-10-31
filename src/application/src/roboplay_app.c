@@ -29,35 +29,11 @@ typedef struct
 static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
 
 // To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_control_dialog_cb(void *context)
-{
-  (void)context;
-  dialog_control();
-}
-
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_refresh_dialog_cb(void *context)
-{
-  (void)context;
-  dialog_refresh_file_list();
-}
-
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
 static void roboplay_app_draw_player_dialog_cb(void *context)
 {
   (void)context;
   dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
   dialog_draw_memory_info(player_host_total_segment_count() * 16, player_host_used_segment_count() * 16);
-}
-
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_finish_player_dialog_cb(void *context)
-{
-  (void)context;
-
-  dialog_clear_player_info();
-  dialog_reset_used_devices();
-  dialog_draw_memory_info(player_host_total_segment_count() * 16, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -177,9 +153,6 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 
   // Stop timers and re-enable interrupts after playback ends
   timers_stop();
-
-  // Finish the player dialog and reset the player host to ensure a clean state
-  page_mapping_run_on_p1(roboplay_app_finish_player_dialog_cb, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -194,7 +167,7 @@ void roboplay_app_main_loop(void)
   while (!exit_requested)
   {
     // Enter the dialog control loop
-    page_mapping_run_on_p1(roboplay_app_control_dialog_cb, 0);
+    dialog_control();
 
     // Use selected path from dialog if available
     if (g_dialog_selected_path && g_dialog_selected_path[0] != '\0')
@@ -202,15 +175,19 @@ void roboplay_app_main_loop(void)
       // Play the selected path
       roboplay_app_play_selected_path(g_dialog_selected_path);
 
-      // Reset the player host after playback to ensure a clean state for the next selection
-      player_host_reset();
-
       // Restore default page 1 and page 2 segments after playback
       page_mapping_restore_application_page_1();
       page_mapping_restore_application_page_2();
 
+      // Reset the player host after playback to ensure a clean state for the next selection
+      player_host_reset();
+
       // Refresh file list after playback
-      page_mapping_run_on_p1(roboplay_app_refresh_dialog_cb, 0);
+      dialog_refresh_file_list();
+      dialog_clear_player_info();
+      dialog_reset_used_devices();
+      //dialog_draw_memory_info(player_host_total_segment_count() * 16, 0); TODO
+      dialog_draw_memory_info(0 * 16, 0);
     }
     else
     {

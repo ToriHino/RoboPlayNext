@@ -27,36 +27,30 @@ const char * g_extension;
 #define PLAYER_PATH_SIZE 64
 
 dos2_mapper_handle_t g_player_segment;
+dos2_mapper_handle_t g_song_segment;
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
-
-static void player_host_probe_devices_cb(void *context)
-{
-  msx_devices_probe_and_reset((MSX_DEVICES_AVAILABILITY *)context);
-}
-
-static void player_host_reset_devices_cb(void *context)
-{
-  msx_devices_reset((MSX_DEVICES_AVAILABILITY *)context);
-}
 
 void player_host_init(void)
 {
   // Detect MSX devices present
-  page_mapping_run_on_p1(player_host_probe_devices_cb, &g_msx_devices_availability);
+  msx_devices_probe(&g_msx_devices_availability);
+
+  // Reset all detected devices
+  msx_devices_reset(&g_msx_devices_availability);
 
   // Initialize the host audio part
   player_host_audio_init();
 
-  // Allocate a segment to use for the player
+  // Allocate segment to use for the player and initial song segment
   g_player_segment = dos2_mapper_alloc();
+  g_song_segment = dos2_mapper_alloc();
 }
 
 void player_host_reset(void)
 {
-  page_mapping_restore_application_page_2();
   player_host_stream_reset();
-  page_mapping_run_on_p1(player_host_reset_devices_cb, &g_msx_devices_availability);
+  msx_devices_reset(&g_msx_devices_availability);
 
   player_host_memory_free_segments();
   player_host_audio_reset();
@@ -131,8 +125,9 @@ void player_host_load_player(const char* const song_name)
 {
   find_player_name(song_name);
 
-  // Activate the player segment
+  // Activate player and initial song segment
   dos2_mapper_put_p1(g_player_segment);
+  dos2_mapper_put_p2(g_song_segment);
 
   // Load the player binary into memory
   uint16_t bytes_read;

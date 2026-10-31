@@ -38,9 +38,9 @@ typedef struct
 } RESET_DEVICE_ENTRY;
 
 /* ------------------------------------------------------------------ */
-/* Scan for available MSX devices and reset them if present.          */
+/* Scan for available MSX devices.                                    */
 /* ------------------------------------------------------------------ */
-void msx_devices_probe_and_reset(MSX_DEVICES_AVAILABILITY * const availability)
+void msx_devices_probe(MSX_DEVICES_AVAILABILITY * const availability)
 {
   if (!availability)
   {
@@ -68,8 +68,6 @@ void msx_devices_probe_and_reset(MSX_DEVICES_AVAILABILITY * const availability)
   {
     *devices[i].available = devices[i].present();
   }
-
-  msx_devices_reset(availability);
 }
 
 /* ------------------------------------------------------------------ */

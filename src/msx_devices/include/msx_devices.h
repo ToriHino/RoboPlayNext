@@ -11,7 +11,7 @@
 /* ------------------------------------------------------------------ */
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
-void msx_devices_probe_and_reset(MSX_DEVICES_AVAILABILITY * const availability);
+void msx_devices_probe(MSX_DEVICES_AVAILABILITY * const availability);
 void msx_devices_reset(MSX_DEVICES_AVAILABILITY * const availability);
 
 #endif /* __MSX_DEVICES_H */
