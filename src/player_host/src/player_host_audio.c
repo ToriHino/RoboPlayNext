@@ -36,9 +36,6 @@ PLAYER_HOST_AUDIO_SELECTION g_audio_selection;
 
 static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
 
-static void player_host_audio_configure_backend_cb(void *context);
-static void player_host_audio_show_used_devices_cb(void *context);
-
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
  * ---------------------------------------------------------------------- */
@@ -447,8 +444,9 @@ void player_host_audio_reset(void)
  */
 static void player_host_use_audio_type(const AUDIO_TYPE type)
 {
-  AUDIO_TYPE type_context = type;
-  page_mapping_run_on_p1(player_host_audio_configure_backend_cb, &type_context);
+  page_mapping_activate_application_page_1();
+  player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
+  page_mapping_activate_player_page_1();
 
   if (g_audio_selection.set_opl_mode)
   {
@@ -464,24 +462,13 @@ static void player_host_use_audio_type(const AUDIO_TYPE type)
   player_host_bind_backends();
 }
 
-static void player_host_audio_configure_backend_cb(void *context)
-{
-  const AUDIO_TYPE type = *(const AUDIO_TYPE *)context;
-  player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
-}
-
 /*
  * Called once by the host after the player has declared its devices. Shows
  * the devices that are in use; everything is already selected and bound.
  */
 void player_host_audio_show_used_devices(void)
 {
-  page_mapping_run_on_p1(player_host_audio_show_used_devices_cb, &g_audio_selection);
-}
-
-static void player_host_audio_show_used_devices_cb(void *context)
-{
-  dialog_show_used_devices((const PLAYER_HOST_AUDIO_SELECTION *)context);
+  dialog_show_used_devices(&g_audio_selection);
 }
 
 /*

@@ -53,40 +53,34 @@ void page_mapping_deinit(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* page_mapping_run_on_p1                                             */
-/*                                                                    */
-/* Execute a callback function on application page 1                  */
-/* ------------------------------------------------------------------ */
-void page_mapping_run_on_p1(support_page_mapping_callback_t callback, void *context)
-{
-  dos2_mapper_handle_t backup_p1 = dos2_mapper_get_p1();
-  dos2_mapper_put_p1(g_application_page_1);
-  callback(context);
-  dos2_mapper_put_p1(backup_p1);
-}
-
-/* ------------------------------------------------------------------ */
-/* page_mapping_run_on_p2                                             */
-/*                                                                    */
-/* Execute a callback function on application page 2                  */
-/* ------------------------------------------------------------------ */
-void page_mapping_run_on_p2(support_page_mapping_callback_t callback, void *context)
-{
-  dos2_mapper_handle_t backup_p2 = dos2_mapper_get_p2();
-  dos2_mapper_put_p2(g_application_page_2);
-  callback(context);
-  dos2_mapper_put_p2(backup_p2);
-}
-
-/* ------------------------------------------------------------------ */
 /* page_mapping_activate_player_pages                                 */
 /*                                                                    */
 /* Activate the player and song segments on pages 1 and 2             */
 /* ------------------------------------------------------------------ */
 void page_mapping_activate_player_pages(void)
 {
-  dos2_mapper_put_p1(g_player_page);
+  page_mapping_activate_player_page_1();
   dos2_mapper_put_p2(g_player_data_page);
+}
+
+/* ------------------------------------------------------------------ */
+/* page_mapping_activate_application_page_1                           */
+/*                                                                    */
+/* Activate application code on page 1                                */
+/* ------------------------------------------------------------------ */
+void page_mapping_activate_application_page_1(void)
+{
+  dos2_mapper_put_p1(g_application_page_1);
+}
+
+/* ------------------------------------------------------------------ */
+/* page_mapping_activate_player_page_1                                */
+/*                                                                    */
+/* Activate player code on page 1                                     */
+/* ------------------------------------------------------------------ */
+void page_mapping_activate_player_page_1(void)
+{
+  dos2_mapper_put_p1(g_player_page);
 }
 
 /* ------------------------------------------------------------------ */
