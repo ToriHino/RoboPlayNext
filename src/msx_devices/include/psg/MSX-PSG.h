@@ -10,6 +10,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define PSG_DESCRIPTION "PSG"
+#define PSG_2_DESCRIPTION "Second PSG"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
@@ -26,7 +29,6 @@ static __sfr __at 0x12 psg2_read_port;
 /* ------------------------------------------------------------------ */
 bool psg_present(void);
 bool psg_2_present(void);
-char *psg_description(void);
 
 void psg_reset(void);
 void psg_2_reset(void);

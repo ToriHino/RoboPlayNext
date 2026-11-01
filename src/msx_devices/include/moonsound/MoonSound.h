@@ -14,6 +14,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MOONSOUND_DESCRIPTION "MoonSound"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */
 /*                                                                    */
@@ -44,7 +46,6 @@ typedef enum
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool moonsound_present(void);
-const char *moonsound_description(void);
 
 void moonsound_reset(void);
 void moonsound_reset_timer_flag(void);

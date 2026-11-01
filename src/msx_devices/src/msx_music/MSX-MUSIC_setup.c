@@ -1,7 +1,6 @@
 /*
  * MSX-MUSIC_setup.c - Setup-only routines for MSX-MUSIC.
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1
@@ -11,6 +10,7 @@
 #include "slot-detection.h"
 
 #include "msx_music/MSX-MUSIC.h"
+#include "MSX-MUSIC_internal.h"
 
 #define MSX_MUSIC_ID_ADDRESS_INTERNAL 0x4018
 #define MSX_MUSIC_ID_ADDRESS_EXTERNAL 0x401C
@@ -77,6 +77,7 @@ static bool test_slot(uint8_t slot)
         ld a, (#_msx_music_call_slot)
         ld hl, (#_msx_music_call_address)
         call RDSLT
+        ld (#_msx_music_call_result), a
         pop de
         pop bc
       __endasm;
@@ -92,25 +93,6 @@ static bool test_slot(uint8_t slot)
   }
 
   return result;
-}
-
-/* ------------------------------------------------------------------ */
-/* Write to a register of the MSX-MUSIC device.                       */
-/* ------------------------------------------------------------------ */
-static void msx_music_write_register_local(const uint8_t reg, const uint8_t value)
-{
-  reg;
-  value;
-
-  __asm
-    out  (_msx_music_address_port), a
-    in   a, (_msx_music_address_port)
-    in   a, (_msx_music_address_port)
-    ld   a, l
-    out  (_msx_music_data_port), a
-    in   a, (0x9a)
-    in   a, (0x9a)
-  __endasm;
 }
 
 /* ------------------------------------------------------------------ */
@@ -149,36 +131,23 @@ bool msx_music_present(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Returns a description of the MSX-MUSIC device.                     */
-/* ------------------------------------------------------------------ */
-char *msx_music_description(void)
-{
-  if (g_msx_music_external)
-  {
-    return "MSX-MUSIC (External)";
-  }
-
-  return "MSX-MUSIC (Internal)";
-}
-
-/* ------------------------------------------------------------------ */
 /* Reset the MSX-MUSIC device.                                        */
 /* ------------------------------------------------------------------ */
 void msx_music_reset(void)
 {
-  msx_music_write_register_local(OPLL_REG_RHYTHM_MODE, 0x00);
-  msx_music_write_register_local(OPLL_REG_CUSTOM_CAR_SLRR, 0x0F);
+  msx_music_write_register_internal(OPLL_REG_RHYTHM_MODE, 0x00);
+  msx_music_write_register_internal(OPLL_REG_PERCUSSION_CONTROL, 0x00);
 
-  for(uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
   {
-    msx_music_write_register_local(OPLL_REG_VOLUME(i), 0x0F);
-    msx_music_write_register_local(OPLL_REG_FNUM_LOW(i), 0x00);
-    msx_music_write_register_local(OPLL_REG_KEYON_BLOCK(i), 0x00);
+    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
+    msx_music_write_register_internal(OPLL_REG_FNUM_LOW(i), 0x00);
+    msx_music_write_register_internal(OPLL_REG_VOLUME(i), 0x0F);
   }
 
   for (uint8_t i = OPLL_REG_CUSTOM_MOD_AMVIB; i < OPLL_REG_VOLUME(OPLL_FM_CHANNELS); i++)
   {
-    msx_music_write_register_local(i, 0x00);
+    msx_music_write_register_internal(i, 0x00);
   }
 
   if(g_msx_music_external)

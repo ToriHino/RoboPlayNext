@@ -7,19 +7,17 @@
  #include "msx_devices_availability.h"
 
 #include "darky/Darky.h"
+ #include "Darky_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Write to an ePSG1 register.                                        */
 /* ------------------------------------------------------------------ */
 void darky_epsg1_write_register(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.darky_available)
+  if (g_msx_devices_availability.darky_available)
   {
-    return;
+    darky_epsg1_write_register_internal(reg, value);
   }
-
-  darky_epsg1_index_port = reg;
-  darky_epsg1_write_port = value;
 }
 
 /* ------------------------------------------------------------------ */
@@ -32,8 +30,7 @@ uint8_t darky_epsg1_read_register(const uint8_t reg)
     return 0;
   }
 
-  darky_epsg1_index_port = reg;
-  return darky_epsg1_read_port;
+  return darky_epsg1_read_register_internal(reg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -41,13 +38,10 @@ uint8_t darky_epsg1_read_register(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void darky_epsg2_write_register(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.darky_available)
+  if (g_msx_devices_availability.darky_available)
   {
-    return;
+    darky_epsg2_write_register_internal(reg, value);
   }
-
-  darky_epsg2_index_port = reg;
-  darky_epsg2_write_port = value;
 }
 
 /* ------------------------------------------------------------------ */
@@ -60,6 +54,29 @@ uint8_t darky_epsg2_read_register(const uint8_t reg)
     return 0;
   }
 
+  return darky_epsg2_read_register_internal(reg);
+}
+
+void darky_epsg1_write_register_internal(const uint8_t reg, const uint8_t value)
+{
+  darky_epsg1_index_port = reg;
+  darky_epsg1_write_port = value;
+}
+
+uint8_t darky_epsg1_read_register_internal(const uint8_t reg)
+{
+  darky_epsg1_index_port = reg;
+  return darky_epsg1_read_port;
+}
+
+void darky_epsg2_write_register_internal(const uint8_t reg, const uint8_t value)
+{
+  darky_epsg2_index_port = reg;
+  darky_epsg2_write_port = value;
+}
+
+uint8_t darky_epsg2_read_register_internal(const uint8_t reg)
+{
   darky_epsg2_index_port = reg;
   return darky_epsg2_read_port;
 }

@@ -5,9 +5,12 @@
  * Next to that they also feature a MIDI interface to drive MIDI devices but this is not supported by this driver.
  */
 
-#include "msx_devices_availability.h"
-
+#include "opm.h"
 #include "sfg/SFG-0x.h"
+
+#define SFG_STATUS_REGISTER  0x3FF1
+#define SFG_ADDRESS_REGISTER 0x3FF0
+#define SFG_DATA_REGISTER    0x3FF1
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
@@ -46,7 +49,7 @@ uint8_t sfg_read_status_register(void) __naked
     call WRSLT
   __endasm;
 
-  while(sfg_read_status_register() & 0x80);
+  while(sfg_read_status_register() & OPM_STATUS_BUSY);
 
     __asm
     ld a, (_g_sfg_value)

@@ -27,10 +27,10 @@
 #define   OPLL_RHYTHM_ENABLE           0x20
 
 /* ------------------------------------------------------------------ */
-/* Percussion key-on/off register (0x0F)                              */
-/* In rhythm mode, channels 6, 7, 8 become percussion sources         */
+/* Percussion key-on/off bits share the rhythm mode register (0x0E).  */
+/* In rhythm mode, channels 6, 7, 8 become percussion sources.        */
 /* ------------------------------------------------------------------ */
-#define OPLL_REG_PERCUSSION_CONTROL    0x0F
+#define OPLL_REG_PERCUSSION_CONTROL    OPLL_REG_RHYTHM_MODE
 #define   OPLL_BASSDRUM_ON             0x10  /* Rhythm channel 6 */
 #define   OPLL_SNAREDRUM_ON            0x08  /* Rhythm channel 7 */
 #define   OPLL_TOMTOM_ON               0x04  /* Rhythm channel 8 */

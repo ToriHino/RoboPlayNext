@@ -7,11 +7,26 @@
 #include "msx_devices_availability.h"
 
 #include "msx_midi/MSX-MIDI.h"
+#include "MSX-MIDI_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-static bool g_msx_midi_external = false;      // TODO: This should be set by the user of this driver to true if an external MSX-MIDI device is used, or false if an internal MSX-MIDI device is used.
+bool g_msx_midi_external = false;
+
+void msx_midi_send_byte_internal(const uint8_t data)
+{
+  if (g_msx_midi_external)
+  {
+    while (!(msx_midi_external_readback & 0x01));
+    msx_midi_external_data = data;
+  }
+  else
+  {
+    while (!(msx_midi_readback & 0x01));
+    msx_midi_data = data;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Send a single byte of MIDI data to the MSX-MIDI device.            */
@@ -23,16 +38,7 @@ void msx_midi_send_data_1(uint8_t data)
     return;
   }
 
-  if (g_msx_midi_external)
-  {
-    while (!(msx_midi_external_readback & 0x01));
-    msx_midi_external_data = data;
-  }
-  else
-  {
-    while (!(msx_midi_readback & 0x01));
-    msx_midi_data = data;
-  }
+  msx_midi_send_byte_internal(data);
 }
 
 /* ------------------------------------------------------------------ */

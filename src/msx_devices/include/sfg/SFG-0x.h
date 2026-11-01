@@ -11,15 +11,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SFG_STATUS_REGISTER  0x3FF1
-#define SFG_ADDRESS_REGISTER 0x3FF0
-#define SFG_DATA_REGISTER    0x3FF1
+/* ------------------------------------------------------------------ */
+/* Device description                                                 */
+/* ------------------------------------------------------------------ */
+#define SFG_DESCRIPTION "SFG-01/05"
 
 /* ------------------------------------------------------------------ */
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool sfg_present(void);
-char *sfg_description(void);
 
 void sfg_reset(void);
 

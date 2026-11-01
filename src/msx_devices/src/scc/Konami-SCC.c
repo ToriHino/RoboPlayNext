@@ -7,9 +7,7 @@
 #include "msx_devices_availability.h"
 
 #include "scc/Konami-SCC.h"
-
-#define SCC_NR_OF_CHANNELS  5
-#define SCC_WAVEFORM_SIZE   32
+#include "Konami-SCC_internal.h"
 
 #define SCC_PAGE            0x80
 
@@ -18,15 +16,7 @@
 
 #define RAMAD2 0xF343
 
-typedef struct
-{
-    uint8_t  *waveform[SCC_NR_OF_CHANNELS - 1];    /* Channel 4 and 5 are shared */
-    uint16_t *frequency[SCC_NR_OF_CHANNELS];
-    uint8_t  *volume[SCC_NR_OF_CHANNELS];
-    uint8_t  *voice_on;
-} SCC_REGISTERS;
-
-static const SCC_REGISTERS g_scc_registers =
+const SCC_REGISTERS g_scc_registers =
 {
     { 0x9800, 0x9820, 0x9840, 0x9860 },
     { 0x9880, 0x9882, 0x9884, 0x9886, 0x9888 },
@@ -37,7 +27,7 @@ static const SCC_REGISTERS g_scc_registers =
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-uint8_t  g_scc_slot;
+uint8_t g_scc_slot;
 static uint8_t  g_original_slot;
 
 static uint8_t  g_waveform_buffer[SCC_WAVEFORM_SIZE];

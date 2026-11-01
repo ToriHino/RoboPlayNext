@@ -9,22 +9,29 @@
 #include "opll.h"
 
 #include "msx_music/MSX-MUSIC.h"
+#include "MSX-MUSIC_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Write to a MSX-MUSIC register.                                     */
 /* ------------------------------------------------------------------ */
-void msx_music_write_register(const uint8_t reg, const uint8_t value)
+void msx_music_write_register_internal(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.msx_music_available)
-  {
-    return;
-  }
-
   msx_music_address_port = reg;
-  __asm__("in  a, (_msx_music_address_port)");
-  __asm__("in  a, (_msx_music_address_port)");
+  __asm
+    ex (sp), hl
+    ex (sp), hl
+  __endasm;
   msx_music_data_port = value;
-  __asm__("in  a, (0x9a)");
-  __asm__("in  a, (0x9a)");
+  __asm
+    ex (sp), hl
+    ex (sp), hl
+  __endasm;
 }
 
+void msx_music_write_register(const uint8_t reg, const uint8_t value)
+{
+  if (g_msx_devices_availability.msx_music_available)
+  {
+    msx_music_write_register_internal(reg, value);
+  }
+}

@@ -1,7 +1,6 @@
 /*
  * SoundStar_setup.c - Setup-only routines for SoundStar.
-  *
- * This code ends up in page 1 and can be swapped out
+ *
  */
 
 #pragma codeseg CODE_PAGE_1
@@ -10,6 +9,7 @@
 
 #include "saa1099.h"
 #include "soundstar/SoundStar.h"
+#include "SoundStar_internal.h"
 
 #define SOUNDSTAR_ID_ADDRESS 0x4010
 
@@ -74,27 +74,16 @@ bool soundstar_present(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Return a description of the SoundStar device.                      */
-/* ------------------------------------------------------------------ */
-char *soundstar_description(void)
-{
-  return "SoundStar";
-}
-
-/* ------------------------------------------------------------------ */
 /* Reset the SoundStar device.                                        */
 /* ------------------------------------------------------------------ */
 void soundstar_reset(void)
 {
-  soundstar_register_port = SAA1099_RESET_SOUND_ENABLE;
-  soundstar_value_port = 0x02;
+  soundstar_write_register_internal(SAA1099_RESET_SOUND_ENABLE, 0x02);
 
   for (uint8_t i = 0; i < 0x20; i++)
   {
-    soundstar_register_port = i;
-    soundstar_value_port = 0x00;
+    soundstar_write_register_internal(i, 0x00);
   }
 
-  soundstar_register_port = SAA1099_RESET_SOUND_ENABLE;
-  soundstar_value_port = 0x01;
+  soundstar_write_register_internal(SAA1099_RESET_SOUND_ENABLE, 0x01);
 }

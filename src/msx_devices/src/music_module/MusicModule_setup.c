@@ -1,22 +1,12 @@
 /*
  * MusicModule_setup.c - Setup-only routines for the Philips Music Module.
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1
 
 #include "music_module/MusicModule.h"
-
-/* ------------------------------------------------------------------ */
-/* Send a byte to the Music Module MIDI interface.                    */
-/* ------------------------------------------------------------------ */
-static void music_module_send_midi_byte(uint8_t data)
-{
-  while (!(music_module_midi_readback & 0x02));
-
-  music_module_midi_data = data;
-}
+#include "MusicModule_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Probe for a Music Module device.                                   */
@@ -34,14 +24,6 @@ bool music_module_present(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Returns a string describing the Music Module device.               */
-/* ------------------------------------------------------------------ */
-char *music_module_description(void)
-{
-  return "Music Module";
-}
-
-/* ------------------------------------------------------------------ */
 /* Reset Music Module to the initial state.                           */
 /* ------------------------------------------------------------------ */
 void music_module_reset(void)
@@ -54,14 +36,14 @@ void music_module_reset(void)
   
   for (uint8_t channel = 0; channel < 16; channel++)
   {
-    music_module_send_midi_byte(0xB0 + channel);
-    music_module_send_midi_byte(123);
-    music_module_send_midi_byte(0);
-    music_module_send_midi_byte(0xB0 + channel);
-    music_module_send_midi_byte(120);
-    music_module_send_midi_byte(0);
-    music_module_send_midi_byte(0xB0 + channel);
-    music_module_send_midi_byte(121);
-    music_module_send_midi_byte(0);
+    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
+    music_module_send_midi_byte_internal(123, 0x02);
+    music_module_send_midi_byte_internal(0, 0x02);
+    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
+    music_module_send_midi_byte_internal(120, 0x02);
+    music_module_send_midi_byte_internal(0, 0x02);
+    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
+    music_module_send_midi_byte_internal(121, 0x02);
+    music_module_send_midi_byte_internal(0, 0x02);
   }
 }

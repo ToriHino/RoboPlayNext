@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MSX_MIDI_DESCRIPTION "MSX-MIDI"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */ 
 /* ------------------------------------------------------------------ */
@@ -25,7 +27,6 @@ static __sfr __at 0xe1 msx_midi_external_cmd;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool msx_midi_present(void);
-char *msx_midi_description(void);
 
 void msx_midi_reset(void);
 

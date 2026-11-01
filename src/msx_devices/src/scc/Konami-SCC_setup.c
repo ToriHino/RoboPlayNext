@@ -1,7 +1,6 @@
 /*
  * Konami-SCC_setup.c - Setup-only routines for Konami SCC.
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1
@@ -9,33 +8,7 @@
 #include "slot-detection.h"
 
 #include "scc/Konami-SCC.h"
-
-#define SCC_NR_OF_CHANNELS 5
-#define SCC_WAVEFORM_SIZE 32
-
-typedef struct
-{
-  uint8_t *waveform[SCC_NR_OF_CHANNELS - 1];
-  uint16_t *frequency[SCC_NR_OF_CHANNELS];
-  uint8_t *volume[SCC_NR_OF_CHANNELS];
-  uint8_t *voice_on;
-} SCC_REGISTERS;
-
-/* ------------------------------------------------------------------ */
-/* Konami SCC register addresses.                                     */
-/* ------------------------------------------------------------------ */
-static const SCC_REGISTERS g_scc_registers =
-{
-  { 0x9800, 0x9820, 0x9840, 0x9860 },
-  { 0x9880, 0x9882, 0x9884, 0x9886, 0x9888 },
-  { 0x988A, 0x988B, 0x988C, 0x988D, 0x988E },
-    0x988F
-};
-
-/* ------------------------------------------------------------------ */
-/* Global state                                                       */
-/* ------------------------------------------------------------------ */
-extern uint8_t g_scc_slot;
+#include "Konami-SCC_internal.h"
 
 static volatile uint8_t g_io_slot;
 static volatile uint16_t g_io_address;
@@ -117,19 +90,11 @@ bool scc_present(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Return a description of the Konami SCC device.                     */
-/* ------------------------------------------------------------------ */
-char *scc_description(void)
-{
-  return "Konami SCC";
-}
-
-/* ------------------------------------------------------------------ */
 /* Reset the Konami SCC device.                                       */
 /* ------------------------------------------------------------------ */
 void scc_reset(void)
 {
-  scc_write(g_scc_slot, SCC_BANK_SELECT, 0x3f);
+  scc_write(g_scc_slot, (uint16_t)SCC_BANK_SELECT, 0x3f);
 
   for (uint8_t i = 0; i < SCC_NR_OF_CHANNELS - 1; i++)
   {

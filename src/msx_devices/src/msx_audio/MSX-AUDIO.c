@@ -9,19 +9,15 @@
 #include "opl.h"
 
 #include "msx_audio/MSX-AUDIO.h"
+#include "MSX-AUDIO_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Internal helper function to write a value to any MSX-AUDIO         */ 
 /* register. This function waits for the device to be ready before    */
 /* writing the value.                                                 */
 /* ------------------------------------------------------------------ */
-static void msx_audio_write_register(const uint8_t reg, const uint8_t value)
+void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.msx_audio_available)
-  {
-    return;
-  }
-
   msx_audio_address_port = reg;
   __asm__("in  a, (_msx_audio_status_port)");
   __asm__("ld  a, (hl)");
@@ -35,7 +31,10 @@ static void msx_audio_write_register(const uint8_t reg, const uint8_t value)
 /* ------------------------------------------------------------------ */
 void msx_audio_reset_timer_flag(void)
 {
-  msx_audio_write_register(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -51,7 +50,10 @@ void msx_audio_set_timer(float refresh_rate)
 /* ------------------------------------------------------------------ */
 void msx_audio_stop_timer(void)
 {
-  msx_audio_write_register(OPL_REG_TIMER_CONTROL, 0);
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, 0);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -74,9 +76,14 @@ uint8_t msx_audio_read_status(void)
 /* ------------------------------------------------------------------ */
 void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value)
 {
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return;
+  }
+
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
 
-  msx_audio_write_register(reg, value);
+  msx_audio_write_register_internal(reg, value);
 }
 
 uint8_t msx_audio_read_fm_register(const uint8_t reg)
@@ -95,7 +102,10 @@ uint8_t msx_audio_read_fm_register(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void msx_audio_write_adpcm(const uint8_t reg, const uint8_t value)
 {
-  msx_audio_write_register(reg, value);
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    msx_audio_write_register_internal(reg, value);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -110,13 +120,13 @@ void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
   }
 
   __asm__("di");
-  msx_audio_write_register(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK);
+  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK);
   for(uint16_t i = 0; i < size; i++)
   {
-    msx_audio_write_register(OPL_ADPCM_DATA, data[i]);
+    msx_audio_write_register_internal(OPL_ADPCM_DATA, data[i]);
     while(!(msx_audio_read_status() & OPL_STATUS_BUF_RDY_BIT));    
-    msx_audio_write_register(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
   }
-  msx_audio_write_register(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK | OPL_MASKBUF_RDY);
+  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK | OPL_MASKBUF_RDY);
   __asm__("ei");
 }

@@ -1,7 +1,6 @@
 /* 
  * MSX devices related functions
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1

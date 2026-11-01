@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MSX_MUSIC_DESCRIPTION "MSX-MUSIC"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */ 
 /* ------------------------------------------------------------------ */
@@ -20,7 +22,6 @@ static __sfr __at 0x7D msx_music_data_port;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool msx_music_present(void);
-char *msx_music_description(void);
 
 void msx_music_reset(void);
 

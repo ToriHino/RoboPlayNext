@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define PLAYSONIQ_DESCRIPTION "PlaySoniq"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */ 
 /* ------------------------------------------------------------------ */
@@ -21,7 +23,6 @@ static __sfr __at 0x2B playsoniq_sid_data_port;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool playsoniq_present(void);
-char *playsoniq_description(void);
 
 void playsoniq_reset(void);
 

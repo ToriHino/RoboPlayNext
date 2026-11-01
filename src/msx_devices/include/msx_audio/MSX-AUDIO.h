@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MSX_AUDIO_DESCRIPTION "MSX-AUDIO"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions.                                              */
 /* ------------------------------------------------------------------ */
@@ -22,7 +24,6 @@ static __sfr __at 0xC1 msx_audio_data_port;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool msx_audio_present(void);
-char *msx_audio_description(void);
 
 void msx_audio_reset(void);
 void msx_audio_reset_timer_flag(void);

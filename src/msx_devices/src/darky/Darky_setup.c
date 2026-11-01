@@ -1,12 +1,12 @@
 /*
  * Darky_setup.c - Setup-only routines for the Darky device.
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1
 
 #include "darky/Darky.h"
+#include "Darky_internal.h"
 
 #define DARKY_DEVICE_ID 0xAA
 
@@ -46,38 +46,12 @@ static void darky_write_register(uint8_t reg, uint8_t data)
 }
 
 /* ------------------------------------------------------------------ */
-/* Write to an ePSG1 register.                                        */
-/* ------------------------------------------------------------------ */
-static void darky_epsg1_write_register_local(const uint8_t reg, const uint8_t value)
-{
-  darky_epsg1_index_port = reg;
-  darky_epsg1_write_port = value;
-}
-
-/* ------------------------------------------------------------------ */
-/* Write to an ePSG2 register.                                        */
-/* ------------------------------------------------------------------ */
-static void darky_epsg2_write_register_local(const uint8_t reg, const uint8_t value)
-{
-  darky_epsg2_index_port = reg;
-  darky_epsg2_write_port = value;
-}
-
-/* ------------------------------------------------------------------ */
 /* Probe for a Darky device.                                          */
 /* ------------------------------------------------------------------ */
 bool darky_present(void)
 {
   darky_switched_io_port = DARKY_DEVICE_ID;
   return darky_switched_io_port == (uint8_t)~DARKY_DEVICE_ID;
-}
-
-/* ------------------------------------------------------------------ */
-/* Returns a string describing the Darky device.                      */
-/* ------------------------------------------------------------------ */
-char *darky_description(void)
-{
-  return "Darky";
 }
 
 /* ------------------------------------------------------------------ */
@@ -108,13 +82,13 @@ void darky_reset(void)
 
   for (uint8_t i = 8; i < 11; i++)
   {
-    darky_epsg1_write_register_local(i, 0x00);
-    darky_epsg2_write_register_local(i, 0x00);
+    darky_epsg1_write_register_internal(i, 0x00);
+    darky_epsg2_write_register_internal(i, 0x00);
   }
 
   for (uint8_t i = 0; i < 14; i++)
   {
-    darky_epsg1_write_register_local(i, 0x00);
-    darky_epsg2_write_register_local(i, 0x00);
+    darky_epsg1_write_register_internal(i, 0x00);
+    darky_epsg2_write_register_internal(i, 0x00);
   }
 }

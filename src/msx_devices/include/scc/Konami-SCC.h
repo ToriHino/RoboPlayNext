@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define SCC_DESCRIPTION "SCC"
+
 #define SCC_BANK_SELECT     ((uint8_t *)0x9000)
 #define SCC_REGISTER_BASE   ((uint8_t *)0x9800)
 
@@ -17,7 +19,6 @@
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool scc_present(void);
-char *scc_description(void);
 
 void scc_reset(void);
 

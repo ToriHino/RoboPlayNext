@@ -12,6 +12,7 @@
 
 #include "opl.h"
 #include "moonsound/MoonSound.h"
+#include "MoonSound_internal.h"
 
 // Spin-wait until the OPL4 is ready for a new command or memory load
 #define OPL4_WAIT    while(moonsound_status_reg & 0x01);
@@ -26,13 +27,8 @@ OPL_MODE g_opl_mode = OPL_MODE_OPL4;
 /* Internal helper function to write directly to an OPL4 register in  */
 /* array 0, include wait before writing data.                         */
 /* ------------------------------------------------------------------ */
-static void moonsound_write_register_array_0(const uint8_t reg, const uint8_t value)
+void moonsound_write_register_array_0_internal(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.moonsound_available)
-  {
-    return;
-  }
-
   moonsound_fm_reg_array_0 = reg;
 
   OPL4_WAIT;
@@ -43,13 +39,8 @@ static void moonsound_write_register_array_0(const uint8_t reg, const uint8_t va
 /* Internal helper function to write directly to an OPL4 register in  */
 /* array 1, include wait before writing data.                         */
 /* ------------------------------------------------------------------ */
-static void moonsound_write_register_array_1(const uint8_t reg, const uint8_t value)
+void moonsound_write_register_array_1_internal(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.moonsound_available)
-  {
-    return;
-  }
-
   moonsound_fm_reg_array_1 = reg;
 
   OPL4_WAIT;
@@ -57,11 +48,25 @@ static void moonsound_write_register_array_1(const uint8_t reg, const uint8_t va
 }
 
 /* ------------------------------------------------------------------ */
+/* Internal helper function to write directly to an OPL4 wave         */
+/* register,include wait before writing data.                         */
+/* ------------------------------------------------------------------ */
+void moonsound_write_wave_register_internal(const uint8_t reg, const uint8_t value)
+{
+  moonsound_wave_reg = reg;
+  OPL4_WAIT;
+  moonsound_wave_data = value;
+}
+
+/* ------------------------------------------------------------------ */
 /* Reset the OPL4 timer flags.                                        */
 /* ------------------------------------------------------------------ */
 void moonsound_reset_timer_flag(void)
 {
-  moonsound_write_register_array_0(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+  if (g_msx_devices_availability.moonsound_available)
+  {
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -70,6 +75,11 @@ void moonsound_reset_timer_flag(void)
 /* ------------------------------------------------------------------ */
 void moonsound_set_timer(const float frequency)
 {
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return;
+  }
+
   if (frequency <= 0.0f)
   {
     moonsound_stop_timer();
@@ -78,13 +88,13 @@ void moonsound_set_timer(const float frequency)
 
   if(frequency > 50.0)
   {
-    moonsound_write_register_array_0(OPL_REG_TIMER1, 255 - (uint8_t)((1000.0 / frequency) / 0.08));
-    moonsound_write_register_array_0(OPL_REG_TIMER_CONTROL, OPL_TIMER2_MASK | OPL_TIMER1_START);
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER1, 255 - (uint8_t)((1000.0 / frequency) / 0.08));
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, OPL_TIMER2_MASK | OPL_TIMER1_START);
   }
   else
   {
-    moonsound_write_register_array_0(OPL_REG_TIMER2, 255 - (uint8_t)((1000.0 / frequency) / 0.320));
-    moonsound_write_register_array_0(OPL_REG_TIMER_CONTROL, OPL_TIMER1_MASK | OPL_TIMER2_START);
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER2, 255 - (uint8_t)((1000.0 / frequency) / 0.320));
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, OPL_TIMER1_MASK | OPL_TIMER2_START);
   }
 
   moonsound_reset_timer_flag();
@@ -95,7 +105,10 @@ void moonsound_set_timer(const float frequency)
 /* ------------------------------------------------------------------ */
 void moonsound_stop_timer(void)
 {
-  moonsound_write_register_array_0(OPL_REG_TIMER_CONTROL, 0);
+  if (g_msx_devices_availability.moonsound_available)
+  {
+    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, 0);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -105,7 +118,10 @@ void moonsound_set_opl_mode(const OPL_MODE mode)
 {
   g_opl_mode = mode;
 
-  moonsound_write_register_array_1(OPL_REG_MODE, mode);
+  if (g_msx_devices_availability.moonsound_available)
+  {
+    moonsound_write_register_array_1_internal(OPL_REG_MODE, mode);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,9 +144,14 @@ uint8_t moonsound_read_status_register(void)
 /* ------------------------------------------------------------------ */
 void moonsound_write_fm_register_array_0(const uint8_t reg, const uint8_t value)
 {
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return;
+  }
+
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
 
-  moonsound_write_register_array_0(reg, value);
+  moonsound_write_register_array_0_internal(reg, value);
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,9 +177,14 @@ uint8_t moonsound_read_fm_register_array_0(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value)
 {
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return;
+  }
+
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_CONNECTION_SELECT) return;
 
-  moonsound_write_register_array_1(reg, value);
+  moonsound_write_register_array_1_internal(reg, value);
 }
 
 /* ------------------------------------------------------------------ */
@@ -182,15 +208,10 @@ uint8_t moonsound_read_fm_register_array_1(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void moonsound_write_wave_register(const uint8_t reg, const uint8_t value)
 {
-  if (!g_msx_devices_availability.moonsound_available)
+  if (g_msx_devices_availability.moonsound_available)
   {
-    return;
+    moonsound_write_wave_register_internal(reg, value);
   }
-
-  moonsound_wave_reg = reg;
-
-  OPL4_WAIT;
-  moonsound_wave_data = value;
 }
 
 /* ------------------------------------------------------------------ */

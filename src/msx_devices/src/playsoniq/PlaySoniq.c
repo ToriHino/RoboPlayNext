@@ -9,19 +9,17 @@
 
 #include "sid.h"
 #include "playsoniq/PlaySoniq.h"
+#include "PlaySoniq_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Write a value to a SID register.                                   */
 /* ------------------------------------------------------------------ */
 void playsoniq_sid_write_register(const uint8_t reg, const uint8_t value)
 {
-        if (!g_msx_devices_availability.playsoniq_available)
-        {
-            return;
-        }
-
-    playsoniq_sid_register_port = reg;
-    playsoniq_sid_data_port = value;
+  if (g_msx_devices_availability.playsoniq_available)
+  {
+    playsoniq_sid_write_register_internal(reg, value);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -29,11 +27,22 @@ void playsoniq_sid_write_register(const uint8_t reg, const uint8_t value)
 /* ------------------------------------------------------------------ */
 uint8_t playsoniq_sid_read_register(const uint8_t reg)
 {
-        if (!g_msx_devices_availability.playsoniq_available)
-        {
-            return 0;
-        }
+  if (!g_msx_devices_availability.playsoniq_available)
+  {
+    return 0;
+  }
 
-    playsoniq_sid_register_port = reg;
-    return playsoniq_sid_data_port;
+  return playsoniq_sid_read_register_internal(reg);
+}
+
+void playsoniq_sid_write_register_internal(const uint8_t reg, const uint8_t value)
+{
+  playsoniq_sid_register_port = reg;
+  playsoniq_sid_data_port = value;
+}
+
+uint8_t playsoniq_sid_read_register_internal(const uint8_t reg)
+{
+  playsoniq_sid_register_port = reg;
+  return playsoniq_sid_data_port;
 }

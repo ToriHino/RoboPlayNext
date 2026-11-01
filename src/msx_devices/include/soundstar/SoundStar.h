@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define SOUNDSTAR_DESCRIPTION "SoundStar"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
@@ -20,7 +22,6 @@ static __sfr __at 0x04 soundstar_value_port;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool soundstar_present(void);
-char *soundstar_description(void);
 
 void soundstar_reset(void);
 

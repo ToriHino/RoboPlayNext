@@ -9,19 +9,23 @@
 #include "msx_devices_availability.h"
 
 #include "music_module/MusicModule.h"
+#include "MusicModule_internal.h"
+
+void music_module_send_midi_byte_internal(const uint8_t data, const uint8_t ready_mask)
+{
+  while (!(music_module_midi_readback & ready_mask));
+  music_module_midi_data = data;
+}
 
 /* ------------------------------------------------------------------ */
 /* Send a single byte of MIDI data to the Music Module device.        */
 /* ------------------------------------------------------------------ */
 void music_module_send_midi_data_1(uint8_t data)
 {
-  if (!g_msx_devices_availability.music_module_available)
+  if (g_msx_devices_availability.music_module_available)
   {
-    return;
+    music_module_send_midi_byte_internal(data, 0x01);
   }
-
-  while (!(music_module_midi_readback & 0x01));
-  music_module_midi_data = data;
 }
 
 /* ------------------------------------------------------------------ */

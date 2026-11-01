@@ -12,6 +12,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MUSIC_MODULE_DESCRIPTION "Music-Module"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
@@ -23,7 +25,6 @@ static __sfr __at 0x04 music_module_midi_readback;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool music_module_present(void);
-char *music_module_description(void);
 
 void music_module_reset(void);
 

@@ -8,24 +8,28 @@
 #include "msx_devices_availability.h"
 
 #include "midi_pac/MIDI-PAC.h"
+#include "MIDI-PAC_internal.h"
 
 #define MIDI_PAC_REG_DATA_OUT 0xEE
-
-#define MIDI_PAC_DATA_OUT_WAIT(reg, data)         \
-  midi_pac_select_register(reg);                  \
-  uint8_t handshake = midi_pac_readback & 0x02;   \
-  midi_pac_register_data = data;                  \
-  while((midi_pac_readback & 0x02) == handshake);
  
-/* ------------------------------------------------------------------ */
-/* Select a MIDI-PAC register.                                        */
-/* ------------------------------------------------------------------ */
-static void midi_pac_select_register(uint8_t address)
+void midi_pac_select_register_internal(const uint8_t address)
 {
   midi_pac_register_address = address;
 
   // A delay is needed for Turbo-R
   for(uint8_t i = 0; i < 16; i++);
+}
+
+void midi_pac_send_byte_internal(const uint8_t data)
+{
+  while (midi_pac_readback & 0x01);
+
+  midi_pac_select_register_internal(MIDI_PAC_REG_DATA_OUT);
+  uint8_t handshake = midi_pac_readback & 0x02;
+  midi_pac_register_data = data;
+  while ((midi_pac_readback & 0x02) == handshake)
+  {
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -38,9 +42,7 @@ void midi_pac_send_data_1(uint8_t data)
     return;
   }
 
-  while (midi_pac_readback & 0x01);
-
-  MIDI_PAC_DATA_OUT_WAIT(MIDI_PAC_REG_DATA_OUT, data)
+  midi_pac_send_byte_internal(data);
 }
 
 /* ------------------------------------------------------------------ */

@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MIDI_PAC_DESCRIPTION "MIDI-PAC"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions                                               */ 
 /* ------------------------------------------------------------------ */
@@ -22,7 +24,6 @@ static __sfr __at 0x7D midi_pac_register_data;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool midi_pac_present(void);
-char *midi_pac_description(void);
 
 void midi_pac_reset(void);
 

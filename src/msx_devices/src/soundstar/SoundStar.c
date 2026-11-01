@@ -8,19 +8,17 @@
 
 #include "saa1099.h"
 #include "soundstar/SoundStar.h"
+#include "SoundStar_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Write a value to a SoundStar register.                             */
 /* ------------------------------------------------------------------ */
 void soundstar_write_register(uint8_t reg, uint8_t value)
 {
-  if (!g_msx_devices_availability.soundstar_available)
+  if (g_msx_devices_availability.soundstar_available)
   {
-    return;
+    soundstar_write_register_internal(reg, value);
   }
-
-  soundstar_register_port = reg;
-  soundstar_value_port = value;
 }
 
 /* ------------------------------------------------------------------ */
@@ -35,4 +33,10 @@ uint8_t soundstar_read_register(uint8_t reg)
 
   soundstar_register_port = reg;
   return soundstar_value_port;
+}
+
+void soundstar_write_register_internal(const uint8_t reg, const uint8_t value)
+{
+  soundstar_register_port = reg;
+  soundstar_value_port = value;
 }

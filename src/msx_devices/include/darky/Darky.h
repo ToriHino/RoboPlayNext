@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define DARKY_DESCRIPTION "Darky"
+
 /* ------------------------------------------------------------------ */
 /* I/O port definitions.                                              */
 /* ------------------------------------------------------------------ */
@@ -25,7 +27,6 @@ static __sfr __at 0x4e darky_epsg2_read_port;
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool darky_present(void);
-char *darky_description(void);
 
 void darky_reset(void);
 
