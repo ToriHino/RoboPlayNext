@@ -1,0 +1,164 @@
+/* vis.c - renderer */
+
+ #pragma codeseg CODE_PAGE_1
+
+ #include "vis_core.h"
+#include "vdp_text80.h"
+
+#define COLS       80
+#define VIS_LEFT   20
+#define VIS_WIDTH  44
+#define NAME_TBL   0x0000
+#define GLYPH_BASE VIS_GLYPH_BASE
+#define STEPS      (VIS_BAR_H * 8)
+#define ALL_ROWS   ((1 << VIS_BAR_H) - 1)
+
+uint8_t vis_level[VIS_MAX_CH];
+uint8_t vis_rate [VIS_MAX_CH];
+uint8_t vis_floor[VIS_MAX_CH];
+
+static uint8_t col_slot [COLS];   /* vis_level[] index */
+static uint8_t col_gbase[COLS];   /* first glyph code of this column's style */
+static uint8_t col_x    [COLS];   /* absolute screen column */
+static uint8_t col_h    [COLS];   /* drawn height, 0..STEPS */
+static uint8_t shadow[VIS_BAR_H * COLS];
+static uint8_t ncols, top, left, width, dirty, active;   /* active: a layout is on screen */
+
+static void clear_shadow(void)
+{
+    uint16_t j;                   /* 16-bit: sizeof shadow (320) does not fit a uint8_t counter */
+    for (j = 0; j < sizeof shadow; j++) shadow[j] = ' ';
+}
+
+static void flush(uint8_t x0, uint8_t w)
+{
+    uint8_t r, m = dirty;
+    for (r = 0; r < VIS_BAR_H; r++, m >>= 1)
+        if (m & 1)
+            vdp_ram_to_vram(NAME_TBL + (top + r) * COLS + x0, shadow + r * COLS + x0, w);
+    dirty = 0;
+}
+
+static void set_col(uint8_t c, uint8_t h_new)
+{
+    uint8_t h_old = col_h[c];
+    uint8_t lo, hi, r, base, ch;
+
+    if (h_new == h_old) return;
+    col_h[c] = h_new;
+
+    lo = (h_new < h_old ? h_new : h_old) >> 3;
+    hi = (h_new > h_old ? h_new : h_old) >> 3;
+    if (hi >= VIS_BAR_H) hi = VIS_BAR_H - 1;
+
+    for (r = lo; r <= hi; r++) {                   /* r counts from the bottom */
+        base = r << 3;
+        if      (h_new >= base + 8) ch = col_gbase[c] + 7;
+        else if (h_new >  base)     ch = col_gbase[c] + (h_new - base) - 1;
+        else                        ch = ' ';
+        shadow[(VIS_BAR_H - 1 - r) * COLS + col_x[c]] = ch;
+        dirty |= 1 << (VIS_BAR_H - 1 - r);         /* screen row, top = bit 0 */
+    }
+}
+
+static void print_voice_number(uint8_t x, uint8_t voice)
+{
+    char text[2];
+    uint8_t len;
+
+    if (voice >= 10) {
+        text[0] = '0' + voice / 10;
+        text[1] = '0' + voice % 10;
+        len = 2;
+        if (x > 0) x--;
+    } else {
+        text[0] = '0' + voice;
+        len = 1;
+    }
+
+    vdp_locate(x, top + VIS_BAR_H);
+    vdp_print(len, text);
+}
+
+static uint8_t decay(uint8_t s)   /* hooks and vis_tick run in the same context (main loop) */
+{
+    uint8_t lv = vis_level[s], f = vis_floor[s], r = vis_rate[s];
+    if (lv > f) {                                 /* above the floor: fall by the rate, but stop at the floor */
+        lv = (lv - f > r) ? lv - r : f;
+        vis_level[s] = lv;
+    }
+    return lv;
+}
+
+void vis_core_tick(void)
+{
+    uint8_t i, s, busy = 0;
+    for (i = 0; i < ncols; i++) {
+        s = col_slot[i];
+        set_col(i, decay(s) >> VIS_LEVEL_SHIFT);
+        if (vis_rate[s] && vis_level[s] > vis_floor[s]) busy = 1;   /* still falling: the next tick will change something */
+    }
+    if (dirty) flush(left, width);
+    vis_idle = !busy;                                 /* held (rate 0) or zero bars: ticks without new writes need no page swap */
+}
+
+void vis_core_reset(void)
+{
+    uint8_t i;
+    for (i = 0; i < VIS_MAX_CH; i++) { vis_level[i] = 0; vis_rate[i] = VIS_RATE_REL; vis_floor[i] = 0; }
+    vis_hook_reset();
+    vis_idle = 0;                                 /* bars may still be on screen: let the next tick clear them */
+}
+
+uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
+{
+    uint8_t i, c, x, len, w = 0;
+
+    for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
+    if (w > VIS_WIDTH) return 0;
+
+    top = top_row; width = w; left = VIS_LEFT + ((VIS_WIDTH - w) >> 1);
+    clear_shadow();
+
+    x = left; ncols = 0;
+    for (i = 0; i < n; i++) {
+        for (c = 0; c < g[i].count; c++, ncols++) {
+            col_slot [ncols] = g[i].first + c;
+            col_gbase[ncols] = GLYPH_BASE + g[i].style * 8;
+            col_x    [ncols] = x + c;
+            col_h    [ncols] = 0;
+        }
+        for (len = 0; g[i].label[len] && len < g[i].count; len++) ;
+        vdp_locate(x, top + VIS_BAR_H + 1);
+        vdp_print(len, g[i].label);
+        if (g[i].count) {
+            print_voice_number(x, 1);
+            if (g[i].count > 1)
+                print_voice_number(x + g[i].count - 1, g[i].count);
+        }
+        x += g[i].count + 1;
+    }
+
+    vis_core_reset();
+    dirty = ALL_ROWS;
+    flush(left, width);
+    active = 1;
+    vis_idle = 1;                                 /* blank bars drawn, nothing to do until a write arrives */
+    return w;
+}
+
+void vis_core_off(void)
+{
+    if (active) {                                 /* never touch the screen if no layout was ever drawn (top would be 0) */
+        clear_shadow();
+        dirty = ALL_ROWS;
+        flush(VIS_LEFT, VIS_WIDTH);
+        vdp_locate(VIS_LEFT, top + VIS_BAR_H);
+        vdp_hline(VIS_WIDTH, ' ');
+        vdp_locate(VIS_LEFT, top + VIS_BAR_H + 1);
+        vdp_hline(VIS_WIDTH, ' ');
+        active = 0;
+    }
+    ncols = 0;
+    vis_idle = 1;
+}

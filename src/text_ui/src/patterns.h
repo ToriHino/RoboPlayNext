@@ -7,7 +7,7 @@
  * This code ends up in page 1 and can be swapped out
  */
 
-#pragma codeseg CODE_PAGE_1
+#pragma codeseg CODE_PAGE_APP
 
 #ifndef __PATTERNS_H
 #define __PATTERNS_H

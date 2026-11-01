@@ -8,6 +8,7 @@
 #include "page_mapping.h"
 
 #include "dialog.h"
+#include "vis_core.h"
 #include "timers.h"
 #include "player_host.h"
 
@@ -125,6 +126,16 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
 
+
+  static const vis_group_t zsm_layout[] = {
+    { VIS_OPM_BASE,  8, VIS_DITHER, "OPM"},
+    { VIS_OPL_BASE, 18, VIS_HOLLOW, "OPL" },
+  };
+
+  vis_init(zsm_layout, 2, 3);      /* bars on rows 5..9, labels on row 10 */
+
+
+
   // Start the timers to control playback timing
   timers_start();
 
@@ -140,6 +151,8 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     if(!player_host_update())
       player_host_rewind(0);
 
+    vis_tick();
+
     // Scan the keyboard
     kbd_scan(keys);
 
@@ -152,6 +165,9 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     // Reset timers for the next tick
     timers_reset();
   }
+
+  // Remove visualizer
+  vis_off();
 
   // Make sure the ESC that stopped playback can't leak into the dialog
   flush_key_buffer();

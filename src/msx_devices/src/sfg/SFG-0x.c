@@ -5,6 +5,8 @@
  * Next to that they also feature a MIDI interface to drive MIDI devices but this is not supported by this driver.
  */
 
+#include "vis_hooks.h"
+
 #include "opm.h"
 #include "sfg/SFG-0x.h"
 
@@ -38,6 +40,8 @@ uint8_t sfg_read_status_register(void) __naked
 /* ------------------------------------------------------------------ */
  void sfg_write_register(uint8_t reg, uint8_t value)
 {
+  VIS_OPM(reg, value);
+
   g_sfg_register = reg;
   g_sfg_value = value;
 

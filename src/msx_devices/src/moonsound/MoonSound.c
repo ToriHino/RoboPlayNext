@@ -10,6 +10,8 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
+
 #include "opl.h"
 #include "moonsound/MoonSound.h"
 #include "MoonSound_internal.h"
@@ -149,6 +151,8 @@ void moonsound_write_fm_register_array_0(const uint8_t reg, const uint8_t value)
     return;
   }
 
+  VIS_OPL0(reg, value);
+
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
 
   moonsound_write_register_array_0_internal(reg, value);
@@ -183,6 +187,8 @@ void moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value)
   }
 
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_CONNECTION_SELECT) return;
+
+  VIS_OPL0(reg, value);
 
   moonsound_write_register_array_1_internal(reg, value);
 }
