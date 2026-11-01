@@ -7,7 +7,6 @@
 #include <string.h>
 
 #include "dos2_functions.h"
-#include "dos2_mapper.h"
 
 #include "player_interface.h"
 
@@ -26,9 +25,6 @@ const char * g_extension;
 
 #define PLAYER_PATH_SIZE 64
 
-dos2_mapper_handle_t g_player_segment;
-dos2_mapper_handle_t g_song_segment;
-
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
 
 void player_host_init(void)
@@ -41,10 +37,6 @@ void player_host_init(void)
 
   // Initialize the host audio part
   player_host_audio_init();
-
-  // Allocate segment to use for the player and initial song segment
-  g_player_segment = dos2_mapper_alloc();
-  g_song_segment = dos2_mapper_alloc();
 }
 
 void player_host_reset(void)
@@ -126,8 +118,7 @@ void player_host_load_player(const char* const song_name)
   find_player_name(song_name);
 
   // Activate player and initial song segment
-  dos2_mapper_put_p1(g_player_segment);
-  dos2_mapper_put_p2(g_song_segment);
+  page_mapping_activate_player_pages();
 
   // Load the player binary into memory
   uint16_t bytes_read;

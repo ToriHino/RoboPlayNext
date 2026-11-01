@@ -12,6 +12,9 @@
 
 static dos2_mapper_handle_t g_application_page_1;
 static dos2_mapper_handle_t g_application_page_2;
+static dos2_mapper_handle_t g_player_page;
+static dos2_mapper_handle_t g_song_page;
+static dos2_mapper_handle_t g_entry_list_page;
 
 /* ------------------------------------------------------------------ */
 /* page_mapping_init                                                  */
@@ -26,6 +29,11 @@ void page_mapping_init(void)
   // Store application application pages
   g_application_page_1 = dos2_mapper_get_p1();
   g_application_page_2 = dos2_mapper_get_p2();
+
+  // Allocate dedicated pages used by the application
+  g_player_page = dos2_mapper_alloc();
+  g_song_page = dos2_mapper_alloc();
+  g_entry_list_page = dos2_mapper_alloc();
 }
 
 /* ------------------------------------------------------------------ */
@@ -36,8 +44,7 @@ void page_mapping_init(void)
 void page_mapping_deinit(void)
 {
   // Restore original P1 and P2 memory segments
-  page_mapping_restore_application_page_1();
-  page_mapping_restore_application_page_2();
+  page_mapping_restore_application_pages();
 
   // Shutdown MSX-DOS2 mapper support
   dos2_mapper_shutdown();
@@ -64,25 +71,48 @@ void page_mapping_run_on_p1(support_page_mapping_callback_t callback, void *cont
 void page_mapping_run_on_p2(support_page_mapping_callback_t callback, void *context)
 {
   dos2_mapper_handle_t backup_p2 = dos2_mapper_get_p2();
-  dos2_mapper_put_p1(g_application_page_2);
+  dos2_mapper_put_p2(g_application_page_2);
   callback(context);
-  dos2_mapper_put_p1(backup_p2);
+  dos2_mapper_put_p2(backup_p2);
 }
 
 /* ------------------------------------------------------------------ */
-/* page_mapping_restore_application_page_1                            */
+/* page_mapping_activate_player_pages                                 */
 /*                                                                    */
-/* Activate application segment on page 1                             */
+/* Activate the player and song segments on pages 1 and 2             */
 /* ------------------------------------------------------------------ */
-void page_mapping_restore_application_page_1(void)
+void page_mapping_activate_player_pages(void)
+{
+  dos2_mapper_put_p1(g_player_page);
+  dos2_mapper_put_p2(g_song_page);
+}
+
+/* ------------------------------------------------------------------ */
+/* page_mapping_activate_entry_list_page                              */
+/*                                                                    */
+/* Activate the entry-list segment on page 2                          */
+/* ------------------------------------------------------------------ */
+void page_mapping_activate_entry_list_page(void)
+{
+  dos2_mapper_put_p2(g_entry_list_page);
+}
+
+/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* page_mapping_restore_application_pages                            */
+/*                                                                    */
+/* Activate application segments on pages 1 and 2                     */
+/* ------------------------------------------------------------------ */
+void page_mapping_restore_application_pages(void)
 {
   dos2_mapper_put_p1(g_application_page_1);
+  dos2_mapper_put_p2(g_application_page_2);
 }
 
 /* ------------------------------------------------------------------ */
-/* page_mapping_restore_application_page_2                            */
+/* page_mapping_restore_application_page_2                           */
 /*                                                                    */
-/* Activate application segment on page 2                             */
+/* Activate the application segment on page 2                        */
 /* ------------------------------------------------------------------ */
 void page_mapping_restore_application_page_2(void)
 {

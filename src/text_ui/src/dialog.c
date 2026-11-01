@@ -12,11 +12,11 @@
 #include <string.h>
 
 #include "dos2_functions.h"
-#include "dos2_mapper.h"
 #include "vdp_text80.h"
 
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
+#include "page_mapping.h"
 
 #include "patterns.h"
 #include "entry_list.h"
@@ -46,8 +46,6 @@ static char dialog_tmp_current_dir[64];
 static char dialog_tmp_tmp[128];
 
 const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
-
-dos2_mapper_handle_t g_entry_list_working_page;
 
 /* ------------------------------------------------------------------ */
 /* Device status table                                                */
@@ -208,9 +206,6 @@ void dialog_init(void)
   // Set the highlighted text attribute to a default value (yellow on blue background)
   vdp_set_colors(0x4bf4);
 
-  // Reserve working page for the entry list
-  g_entry_list_working_page = dos2_mapper_alloc();
-
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,15 +280,20 @@ void dialog_draw_current_path(void)
 /* browser section of the dialog. This function retrieves the current */
 /* directory contents and renders them on the screen.                 */
 /* ------------------------------------------------------------------ */
-void dialog_draw_file_list(void)
+static void dialog_draw_file_list_on_entry_list_page(void)
 {
-  dos2_mapper_put_p2(g_entry_list_working_page);
-
 	entry_list_build();
 	entry_list_set_first_visible_index(0);
 	entry_list_draw();
 	entry_list_highlight_first();
 	dialog_draw_current_path();
+}
+
+void dialog_draw_file_list(void)
+{
+	page_mapping_activate_entry_list_page();
+	dialog_draw_file_list_on_entry_list_page();
+	page_mapping_restore_application_page_2();
 }
 
 /* ------------------------------------------------------------------ */
@@ -305,7 +305,9 @@ void dialog_draw_file_list(void)
 /* ------------------------------------------------------------------ */
 void dialog_refresh_file_list(void)
 {
+	page_mapping_activate_entry_list_page();
 	entry_list_build();
+	page_mapping_restore_application_page_2();
 }
 
 /* ------------------------------------------------------------------ */
@@ -366,63 +368,46 @@ void change_to_selected_dir(const char *name)
 /* the dialog. It returns true if the caller should exit the dialog,  */
 /* and false otherwise.                                               */
 /* ------------------------------------------------------------------ */
-bool dialog_handle_key(int key)
+static bool dialog_handle_entry_list_key(int key)
 {
-	if (key == 'q' || key == 'Q')
-	{
-		/* Clear the selected path buffer */
-		g_dialog_selected_path[0] = '\0';
-		return true;
-	}
-
 	if (key == KEY_UP)
 	{
 		entry_list_highlight_previous();
-		return false;
 	}  
-
-	if (key == KEY_DOWN)
+	else if (key == KEY_DOWN)
 	{
 		entry_list_highlight_next();
-		return false;
 	}
-
-	if (key == KEY_LEFT)
+	else if (key == KEY_LEFT)
 	{
 		entry_list_scroll_page_up();
 		entry_list_draw();
 		entry_list_highlight_first();
-		return false;
 	}
-
-	if (key == KEY_RIGHT)
+	else if (key == KEY_RIGHT)
 	{
 		entry_list_scroll_page_down();
 		entry_list_draw();
 		entry_list_highlight_first();
-		return false;
 	}
-
-	if (key == KEY_HOME)
+	else if (key == KEY_HOME)
 	{
 		entry_list_set_first_visible_index(0);
 		entry_list_draw();
 		entry_list_highlight_first();
-		return false;
 	}
-
-	if (key == KEY_ENTER)
+	else if (key == KEY_ENTER)
 	{
 		if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DRIVE)
 		{
 			uint8_t drive = entry_list_get_selected_name()[0] - 'A';
 			dos2_set_current_drive(drive);
-			dialog_draw_file_list();
+			dialog_draw_file_list_on_entry_list_page();
 		}
 		else if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DIRECTORY)
 		{
 			change_to_selected_dir(entry_list_get_selected_name());
-			dialog_draw_file_list();
+			dialog_draw_file_list_on_entry_list_page();
 		}
 		else if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_FILE)
 		{
@@ -458,11 +443,30 @@ bool dialog_handle_key(int key)
 			 * can use `dialog_get_selected_path()` to retrieve the path. */
 			return true;
 		}
-
-		return false;
 	}
 
 	return false;
+}
+
+bool dialog_handle_key(int key)
+{
+	if (key == 'q' || key == 'Q')
+	{
+		/* Clear the selected path buffer */
+		g_dialog_selected_path[0] = '\0';
+		return true;
+	}
+
+	if (key != KEY_UP && key != KEY_DOWN && key != KEY_LEFT &&
+	    key != KEY_RIGHT && key != KEY_HOME && key != KEY_ENTER)
+	{
+		return false;
+	}
+
+	page_mapping_activate_entry_list_page();
+	bool exit = dialog_handle_entry_list_key(key);
+	page_mapping_restore_application_page_2();
+	return exit;
 }
 
 /* ------------------------------------------------------------------ */

@@ -176,8 +176,7 @@ void roboplay_app_main_loop(void)
       roboplay_app_play_selected_path(g_dialog_selected_path);
 
       // Restore default page 1 and page 2 segments after playback
-      page_mapping_restore_application_page_1();
-      page_mapping_restore_application_page_2();
+      page_mapping_restore_application_pages();
 
       // Reset the player host after playback to ensure a clean state for the next selection
       player_host_reset();
