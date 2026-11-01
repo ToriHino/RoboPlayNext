@@ -243,6 +243,9 @@ void dialog_draw_main(void)
 	vdp_write_byte('\x98', 2*80+64);
 	vdp_write_byte('\x95', 19*80+64);
 
+  /* Horizontal separator below visualizer */
+  VDP_HLINE_AT(20, 9, 44, '\x17');
+
 	/* Author of RoboPlay */
 	VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr);
 

@@ -112,7 +112,7 @@ void vis_core_reset(void)
 
 uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 {
-    uint8_t i, c, x, len, w = 0;
+    uint8_t i, c, x, len, voice, w = 0;
 
     for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
     if (w > VIS_WIDTH) return 0;
@@ -133,7 +133,9 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
         vdp_print(len, g[i].label);
         if (g[i].count) {
             print_voice_number(x, 1);
-            if (g[i].count > 1)
+            for (voice = 10; voice < g[i].count; voice += 10)
+                print_voice_number(x + voice - 1, voice);
+            if (g[i].count > 1 && g[i].count % 10)
                 print_voice_number(x + g[i].count - 1, g[i].count);
         }
         x += g[i].count + 1;

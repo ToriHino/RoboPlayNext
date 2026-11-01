@@ -140,10 +140,23 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))))
   {
+    const char *label = "OPL";
     uint8_t channels = (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
                                           AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
                                           AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))) ? 18 : 9;
-    roboplay_app_add_vis_group(layout, &count, VIS_OPL_BASE, channels, VIS_HOLLOW, "OPL");
+
+    if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL))
+      label = "2xOPL2";
+    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3))
+      label = "OPL3";
+    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))
+      label = "OPL4";
+    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2))
+      label = "OPL2";
+    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1))
+      label = "OPL1";
+
+    roboplay_app_add_vis_group(layout, &count, VIS_OPL_BASE, channels, VIS_HOLLOW, label);
   }
 
   if (g_audio_selection.opll_backend != OPLL_BACKEND_NONE &&
