@@ -24,8 +24,13 @@ char * g_player_name = 0xD000;
 const char * g_extension;
 
 #define PLAYER_PATH_SIZE 64
+#define PLAYER_HOST_INFO_SIZE 128
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
+
+static char g_player_info[PLAYER_HOST_INFO_SIZE];
+static char g_song_title[PLAYER_HOST_INFO_SIZE];
+static char g_song_author[PLAYER_HOST_INFO_SIZE];
 
 void player_host_init(void)
 {
@@ -44,6 +49,7 @@ void player_host_reset(void)
   player_host_stream_reset();
   msx_devices_reset(&g_msx_devices_availability);
 
+  page_mapping_reset_player_data_page();
   player_host_memory_free_segments();
   player_host_audio_reset();
 }
@@ -78,7 +84,7 @@ static void find_player_name(const char* const song_name)
   strcat(g_player_name, ".PLY");
 }
 
-void player_host_update_refresh_rate(void)
+static void player_host_set_refresh_rate(void)
 {
   /* Configure timers to the player's requested refresh */
   float rate = g_player_interface->get_refresh_rate();
@@ -88,36 +94,79 @@ void player_host_update_refresh_rate(void)
   timers_set_refresh(rate);
 }
 
+static void player_host_update_refresh_rate_callback(void)
+{
+  player_host_set_refresh_rate();
+}
+
+void player_host_update_refresh_rate(void)
+{
+  page_mapping_activate_player_pages();
+  player_host_set_refresh_rate();
+  page_mapping_restore_application_pages();
+}
+
+static char *player_host_copy_player_string(char *destination, const char *source)
+{
+  uint8_t copied = 0;
+
+  if (!source)
+    return 0;
+
+  while (copied < PLAYER_HOST_INFO_SIZE - 1 && source[copied])
+  {
+    destination[copied] = source[copied];
+    copied++;
+  }
+  destination[copied] = '\0';
+
+  return destination;
+}
+
 char *player_host_get_player_info(void)
 {
-  return g_player_interface->get_player_info();
+  page_mapping_activate_player_pages();
+  char *result = player_host_copy_player_string(g_player_info, g_player_interface->get_player_info());
+  page_mapping_restore_application_pages();
+  return result;
 }
 
 char *player_host_get_song_title(void)
 {
-  return g_player_interface->get_song_title();
+  page_mapping_activate_player_pages();
+  char *result = player_host_copy_player_string(g_song_title, g_player_interface->get_song_title());
+  page_mapping_restore_application_pages();
+  return result;
 }
 
 char *player_host_get_song_author(void)
 {
-  return g_player_interface->get_song_author();
+  page_mapping_activate_player_pages();
+  char *result = player_host_copy_player_string(g_song_author, g_player_interface->get_song_author());
+  page_mapping_restore_application_pages();
+  return result;
 }
 
 void player_host_rewind(const uint8_t subsong)
 {
+  page_mapping_activate_player_pages();
   g_player_interface->rewind(subsong);
+  page_mapping_restore_application_pages();
 }
 
 bool player_host_update(void)
 {
-  return g_player_interface->update();
+  page_mapping_activate_player_pages();
+  bool updated = g_player_interface->update();
+  page_mapping_restore_application_pages();
+  return updated;
 }
 
 void player_host_load_player(const char* const song_name)
 {
   find_player_name(song_name);
 
-  // Activate player and initial song segment
+  // Map player pages while loading and configuring the player
   page_mapping_activate_player_pages();
 
   // Load the player binary into memory
@@ -139,13 +188,17 @@ void player_host_load_player(const char* const song_name)
   player_host_file_bind_player_interface();
   player_host_stream_bind_player_interface();
 
-  g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
+  g_player_interface->update_refresh_rate = player_host_update_refresh_rate_callback;
+  page_mapping_restore_application_pages();
 }
 
 void player_host_load_song(const char* const song_name)
 {
   // First ask the player to load the song
+  page_mapping_activate_player_pages();
   g_player_interface->load(song_name);
+  page_mapping_restore_application_pages();
+  player_host_memory_set_song_page_in_use(1);
 
   // Show the used audio devices as requested by the player
   player_host_audio_show_used_devices();

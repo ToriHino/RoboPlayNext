@@ -28,12 +28,15 @@ typedef struct
 
 static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
 
-// To be called with page_mapping_run_on_p1 to ensure it runs in code page 1
-static void roboplay_app_draw_player_dialog_cb(void *context)
+/* ------------------------------------------------------------------ */
+/* roboplay_app_draw_memory_info                                      */
+/*                                                                    */
+/* Draw memory information in the dialog                              */
+/* ------------------------------------------------------------------ */
+static void roboplay_app_draw_memory_info(void)
 {
-  (void)context;
-  dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
-  dialog_draw_memory_info(player_host_total_segment_count() * 16, player_host_used_segment_count() * 16);
+  dialog_draw_memory_info(player_host_total_segment_count() * 16,
+                          player_host_used_segment_count() * 16);
 }
 
 /* ------------------------------------------------------------------ */
@@ -65,10 +68,16 @@ static void roboplay_app_copy_dialog_text(char *destination, const char *source)
 /* ------------------------------------------------------------------ */
 static void roboplay_app_show_player_info(void)
 {
+  // Copy player information into the dialog buffers
   roboplay_app_copy_dialog_text(g_player_dialog_info.player, player_host_get_player_info());
   roboplay_app_copy_dialog_text(g_player_dialog_info.title, player_host_get_song_title());
   roboplay_app_copy_dialog_text(g_player_dialog_info.author, player_host_get_song_author());
-  page_mapping_run_on_p1(roboplay_app_draw_player_dialog_cb, 0);
+
+  // Draw the player information in the dialog
+  dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
+
+  // Update memory info after loading a new song
+  roboplay_app_draw_memory_info();
 }
 
 /* ------------------------------------------------------------------ */
@@ -84,12 +93,8 @@ void roboplay_app_init(void)
   // Initialize the text-ui dialog system
   dialog_init();
 
-  uint16_t total_segments = dos2_mapper_get_total_segments();
-  uint16_t free_segments = dos2_mapper_get_free_segments();
-  uint16_t used_segments = total_segments - free_segments;
-
   dialog_draw_main();
-  dialog_draw_memory_info(total_segments * 16, used_segments * 16);
+  roboplay_app_draw_memory_info();
   dialog_draw_device_status(&g_msx_devices_availability);
   dialog_draw_file_list();
 }
@@ -185,8 +190,9 @@ void roboplay_app_main_loop(void)
       dialog_refresh_file_list();
       dialog_clear_player_info();
       dialog_reset_used_devices();
-      //dialog_draw_memory_info(player_host_total_segment_count() * 16, 0); TODO
-      dialog_draw_memory_info(0 * 16, 0);
+
+      // Redraw memory info after playback
+      roboplay_app_draw_memory_info();
     }
     else
     {

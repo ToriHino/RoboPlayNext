@@ -14,6 +14,7 @@ static dos2_mapper_handle_t g_application_page_1;
 static dos2_mapper_handle_t g_application_page_2;
 static dos2_mapper_handle_t g_player_page;
 static dos2_mapper_handle_t g_song_page;
+static dos2_mapper_handle_t g_player_data_page;
 static dos2_mapper_handle_t g_entry_list_page;
 
 /* ------------------------------------------------------------------ */
@@ -33,6 +34,7 @@ void page_mapping_init(void)
   // Allocate dedicated pages used by the application
   g_player_page = dos2_mapper_alloc();
   g_song_page = dos2_mapper_alloc();
+  g_player_data_page = g_song_page;
   g_entry_list_page = dos2_mapper_alloc();
 }
 
@@ -84,7 +86,7 @@ void page_mapping_run_on_p2(support_page_mapping_callback_t callback, void *cont
 void page_mapping_activate_player_pages(void)
 {
   dos2_mapper_put_p1(g_player_page);
-  dos2_mapper_put_p2(g_song_page);
+  dos2_mapper_put_p2(g_player_data_page);
 }
 
 /* ------------------------------------------------------------------ */
@@ -98,21 +100,33 @@ void page_mapping_activate_entry_list_page(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* page_mapping_reset_player_data_page                                */
+/*                                                                    */
+/* Reset the remembered player data segment to the initial song page  */
 /* ------------------------------------------------------------------ */
-/* page_mapping_restore_application_pages                            */
+void page_mapping_reset_player_data_page(void)
+{
+  g_player_data_page = g_song_page;
+}
+
+/* ------------------------------------------------------------------ */
+/* page_mapping_restore_application_pages                             */
 /*                                                                    */
 /* Activate application segments on pages 1 and 2                     */
 /* ------------------------------------------------------------------ */
 void page_mapping_restore_application_pages(void)
 {
+  if(dos2_mapper_get_p1() == g_player_page)
+    g_player_data_page = dos2_mapper_get_p2();
+
   dos2_mapper_put_p1(g_application_page_1);
   dos2_mapper_put_p2(g_application_page_2);
 }
 
 /* ------------------------------------------------------------------ */
-/* page_mapping_restore_application_page_2                           */
+/* page_mapping_restore_application_page_2                            */
 /*                                                                    */
-/* Activate the application segment on page 2                        */
+/* Activate the application segment on page 2                         */
 /* ------------------------------------------------------------------ */
 void page_mapping_restore_application_page_2(void)
 {
