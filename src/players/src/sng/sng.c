@@ -95,7 +95,7 @@ bool load(const char* file_name)
   uint16_t offset = 0;
   uint16_t segment_left  = SONG_DATA_SIZE;
 
-  uint8_t  current_segment = g_player_interface->memory_allocate_segment();
+  uint8_t  current_segment = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(current_segment);
 
   uint16_t bytes_read = 0;

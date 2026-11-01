@@ -130,7 +130,7 @@ bool load(char *const file_name)
   // Segment 0 starts with room for the header, so a file offset maps directly
   // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
   g_segment_index = 0;
-  g_segment_list[0] = g_player_interface->memory_allocate_segment();
+  g_segment_list[0] = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(g_segment_list[0]);
 
   page_left = SONG_DATA_SIZE - sizeof(ZSM_HEADER);

@@ -198,7 +198,6 @@ void player_host_load_song(const char* const song_name)
   page_mapping_activate_player_pages();
   g_player_interface->load(song_name);
   page_mapping_restore_application_pages();
-  player_host_memory_set_song_page_in_use(1);
 
   // Show the used audio devices as requested by the player
   player_host_audio_show_used_devices();

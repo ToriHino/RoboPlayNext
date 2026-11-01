@@ -239,7 +239,13 @@ typedef struct
    * ---------------------------------------------------------------------- */
 
   /*
-   * Allocate a new memory segment of 16KB, returns the segment index.
+   * Return the index of the initially available 16KB song segment.
+   * This page is reserved by the host and is not allocated by this call.
+   */
+  uint8_t (*memory_get_initial_segment)(void);
+
+  /*
+   * Allocate an additional 16KB memory segment and return its index.
    */
   uint8_t (*memory_allocate_segment)(void);
 

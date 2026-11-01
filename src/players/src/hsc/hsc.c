@@ -104,7 +104,7 @@ bool load(char *const file_name)
   uint16_t  destination = 0;
   uint8_t   total_patterns = 0;
 
-  uint8_t segment_nr = g_player_interface->memory_allocate_segment();
+  uint8_t segment_nr = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(segment_nr);
   do
   {

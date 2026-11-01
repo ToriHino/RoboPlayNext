@@ -85,7 +85,7 @@ float get_refresh_rate(void)
 bool load(const char *file_name)
 {
   /* The volume table and the instruments live in their own segment */
-  g_inst_vol_segment = g_player_interface->memory_allocate_segment();
+  g_inst_vol_segment = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(g_inst_vol_segment);
 
   init_volume_table();

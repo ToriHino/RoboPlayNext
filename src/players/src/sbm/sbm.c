@@ -98,7 +98,7 @@ bool load(const char* file_name)
     g_player_interface->use_audio_type(AUDIO_TYPE_PSG);
 
     // Allocate a segment for the song data and read it in
-    g_song_data_segment = g_player_interface->memory_allocate_segment();
+    g_song_data_segment = g_player_interface->memory_get_initial_segment();
     g_player_interface->memory_activate_segment(g_song_data_segment);
 
     // Read the header

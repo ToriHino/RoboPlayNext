@@ -111,7 +111,7 @@ bool load(const char* file_name)
   }
 
   uint8_t segment = 0;
-  g_segments[segment].allocated_segment = g_player_interface->memory_allocate_segment();
+  g_segments[segment].allocated_segment = g_player_interface->memory_get_initial_segment();
   g_segments[segment].isAllocated = true;
 
   g_player_interface->memory_activate_segment(g_segments[segment].allocated_segment);
