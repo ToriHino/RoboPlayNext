@@ -1,4 +1,4 @@
-/* vis_hooks.h - one macro per chip for the RESIDENT register-write wrappers in player_interface.
+/* vis_hooks.h - one macro per chip for resident device register-write wrappers.
  *
  * Each macro costs a mask test (nothing on screen for that chip: done) and a range test (register not
  * used by the bars: done); only registers that matter are appended to the log.  The hooks themselves run
@@ -43,7 +43,7 @@ void vis_opl4w(uint8_t reg, uint8_t val);                  /* OPL4 wave (PCM) re
 void vis_saa  (uint8_t chip, uint8_t reg, uint8_t val);    /* SAA1099, chip 0 or 1 (reg = 0..31) */
 void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) */
 
-/* ---- the macros for the wrappers (resident) ---- */
+/* ---- the macros for the resident driver wrappers ---- */
 #define VIS_OPL0(reg, val)         do { if ((vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPL0, val)); } while (0)
 #define VIS_OPL1(reg, val)         do { if ((vis_log_mask & VIS_M_OPL) && VIS_F_OPL1(reg)) \

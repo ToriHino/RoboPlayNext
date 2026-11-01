@@ -188,7 +188,7 @@ void moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value)
 
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_CONNECTION_SELECT) return;
 
-  VIS_OPL0(reg, value);
+  VIS_OPL1(reg, value);
 
   moonsound_write_register_array_1_internal(reg, value);
 }
@@ -216,6 +216,7 @@ void moonsound_write_wave_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.moonsound_available)
   {
+    VIS_OPL4W(reg, value);
     moonsound_write_wave_register_internal(reg, value);
   }
 }

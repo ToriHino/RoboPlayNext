@@ -149,14 +149,12 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 
 void vis_core_off(void)
 {
-    if (active) {                                 /* never touch the screen if no layout was ever drawn (top would be 0) */
-        clear_shadow();
-        dirty = ALL_ROWS;
-        flush(VIS_LEFT, VIS_WIDTH);
-        vdp_locate(VIS_LEFT, top + VIS_BAR_H);
-        vdp_hline(VIS_WIDTH, ' ');
-        vdp_locate(VIS_LEFT, top + VIS_BAR_H + 1);
-        vdp_hline(VIS_WIDTH, ' ');
+    if (active) {
+        uint8_t row;
+        for (row = 0; row < VIS_BAR_H + 2; row++) {
+            vdp_locate(left, top + row);
+            vdp_hline(width, ' ');
+        }
         active = 0;
     }
     ncols = 0;

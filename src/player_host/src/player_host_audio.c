@@ -435,6 +435,7 @@ void player_host_audio_reset(void)
   g_audio_selection.opl_mode = OPL_MODE_OPL4;
   g_audio_selection.set_opl_mode = false;
   g_audio_selection.expected_devices = 0;
+  g_audio_selection.declared_types = 0;
 }
 
 /*
@@ -445,6 +446,9 @@ void player_host_audio_reset(void)
 static void player_host_use_audio_type(const AUDIO_TYPE type)
 {
   page_mapping_activate_application_page_1();
+  if ((uint8_t)type <= AUDIO_TYPE_SID)
+    g_audio_selection.declared_types |= (uint16_t)1 << type;
+
   player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
   page_mapping_activate_player_page_1();
 

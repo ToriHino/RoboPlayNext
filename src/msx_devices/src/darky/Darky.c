@@ -6,6 +6,7 @@
 
  #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
 #include "darky/Darky.h"
  #include "Darky_internal.h"
 
@@ -16,6 +17,7 @@ void darky_epsg1_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.darky_available)
   {
+    VIS_PSG(0, reg, value);
     darky_epsg1_write_register_internal(reg, value);
   }
 }
@@ -40,6 +42,7 @@ void darky_epsg2_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.darky_available)
   {
+    VIS_PSG(1, reg, value);
     darky_epsg2_write_register_internal(reg, value);
   }
 }

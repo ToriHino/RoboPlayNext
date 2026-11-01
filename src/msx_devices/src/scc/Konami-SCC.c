@@ -6,6 +6,7 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
 #include "scc/Konami-SCC.h"
 #include "Konami-SCC_internal.h"
 
@@ -77,6 +78,8 @@ void deselect_scc_slot(void) __naked
 /* ------------------------------------------------------------------ */
 void scc_write_register(const uint8_t reg, const uint8_t value)
 {
+  VIS_SCC(reg, value);
+
   SELECT_SCC_SLOT
   uint8_t* address = (uint8_t *)(SCC_REGISTER_BASE + reg);
   *address = value;
@@ -141,11 +144,16 @@ void scc_set_frequency(const uint8_t channel, const uint16_t frequency)
 /* ------------------------------------------------------------------ */
 void scc_set_volume(const uint8_t channel, const uint8_t volume)
 {
+  uint8_t reg;
+
   if (channel >= SCC_NR_OF_CHANNELS)
   {
     return;
   }
- 
+
+  reg = 0x8A + channel;
+  VIS_SCC(reg, volume);
+
   SELECT_SCC_SLOT
   *g_scc_registers.volume[channel] = volume;
   DESELECT_SCC_SLOT

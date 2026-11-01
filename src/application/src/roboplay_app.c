@@ -8,11 +8,14 @@
 #include "page_mapping.h"
 
 #include "dialog.h"
+#include "player_interface.h"
+#include "player_host_audio_types.h"
 #include "vis_core.h"
 #include "timers.h"
 #include "player_host.h"
 
 #define PLAYER_DIALOG_TEXT_SIZE 70
+#define AUDIO_TYPE_BIT(type)   ((uint16_t)1 << (type))
 
 static uint8_t keys[KBD_NUM_ROWS];
 
@@ -114,11 +117,78 @@ static void flush_key_buffer(void)
   __endasm;
 }
 
+static void roboplay_app_add_vis_group(vis_group_t *layout, uint8_t *count,
+                                       uint8_t first, uint8_t channels,
+                                       uint8_t style, const char *label)
+{
+  layout[*count].first = first;
+  layout[*count].count = channels;
+  layout[*count].style = style;
+  layout[*count].label = label;
+  (*count)++;
+}
+
+static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
+{
+  const uint16_t declared_types = g_audio_selection.declared_types;
+  uint8_t count = 0;
+
+  if (g_audio_selection.opl_backend != OPL_BACKEND_NONE &&
+      (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1) |
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2) |
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))))
+  {
+    uint8_t channels = (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
+                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
+                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))) ? 18 : 9;
+    roboplay_app_add_vis_group(layout, &count, VIS_OPL_BASE, channels, VIS_HOLLOW, "OPL");
+  }
+
+  if (g_audio_selection.opll_backend != OPLL_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPLL)))
+    roboplay_app_add_vis_group(layout, &count, VIS_OPLL_BASE, 14, VIS_DITHER, "OPLL");
+
+  if (g_audio_selection.opm_backend != OPM_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPM)))
+    roboplay_app_add_vis_group(layout, &count, VIS_OPM_BASE, 8, VIS_DITHER, "OPM");
+
+  if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4)))
+    roboplay_app_add_vis_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4");
+
+  if (g_audio_selection.psg_backend != PSG_BACKEND_NONE &&
+      (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_PSG) |
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_PSG_DUAL))))
+  {
+    uint8_t channels = (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_PSG_DUAL)) ? 6 : 3;
+    roboplay_app_add_vis_group(layout, &count, VIS_PSG_BASE, channels, VIS_SOLID, "PSG");
+  }
+
+  if (g_audio_selection.scc_backend != SCC_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SCC)))
+    roboplay_app_add_vis_group(layout, &count, VIS_SCC_BASE, 5, VIS_SOLID, "SCC");
+
+  if (g_audio_selection.saa1099_backend != SAA1099_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SAA1099)))
+    roboplay_app_add_vis_group(layout, &count, VIS_SAA_BASE, 6, VIS_SOLID, "SAA");
+
+  if (g_audio_selection.sid_backend != SID_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SID)))
+    roboplay_app_add_vis_group(layout, &count, VIS_SID_BASE, 3, VIS_SOLID, "SID");
+
+  return count;
+}
+
 /* ------------------------------------------------------------------ */
 /* roboplay_app_play_selected_path                                    */
 /* ------------------------------------------------------------------ */
 static void roboplay_app_play_selected_path(const char *selected_path)
 {
+  static vis_group_t vis_layout[8];
+  uint8_t vis_group_count;
+
   // Load the selected path into the player host
   player_host_load_player(selected_path);
   player_host_load_song(selected_path);
@@ -127,13 +197,9 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   roboplay_app_show_player_info();
 
 
-  static const vis_group_t zsm_layout[] = {
-    { VIS_OPM_BASE,  8, VIS_DITHER, "OPM"},
-    { VIS_OPL_BASE, 18, VIS_HOLLOW, "OPL" },
-  };
-
-  vis_init(zsm_layout, 2, 3);      /* bars on rows 5..9, labels on row 10 */
-
+  vis_group_count = roboplay_app_build_vis_layout(vis_layout);
+  if (vis_group_count)
+    vis_init(vis_layout, vis_group_count, 3);
 
 
   // Start the timers to control playback timing
@@ -151,7 +217,8 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     if(!player_host_update())
       player_host_rewind(0);
 
-    vis_tick();
+    if (vis_group_count)
+      vis_tick();
 
     // Scan the keyboard
     kbd_scan(keys);
@@ -166,7 +233,8 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     timers_reset();
   }
 
-  // Remove visualizer
+  // Restore application code/data pages before removing the visualizer.
+  page_mapping_restore_application_pages();
   vis_off();
 
   // Make sure the ESC that stopped playback can't leak into the dialog

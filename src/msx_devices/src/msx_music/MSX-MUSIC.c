@@ -7,6 +7,7 @@
 #include "msx_devices_availability.h"
 
 #include "opll.h"
+#include "vis_hooks.h"
 
 #include "msx_music/MSX-MUSIC.h"
 #include "MSX-MUSIC_internal.h"
@@ -32,6 +33,7 @@ void msx_music_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.msx_music_available)
   {
+    VIS_OPLL(reg, value);
     msx_music_write_register_internal(reg, value);
   }
 }

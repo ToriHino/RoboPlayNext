@@ -45,5 +45,5 @@ void vis_scc_reset(void)                                       /* call from vis_
 {
     uint8_t i;
     for (i = 0; i < 5; i++) scc_vol[i] = 0;
-    scc_en = 0;
+    scc_en = 0x1F;
 }

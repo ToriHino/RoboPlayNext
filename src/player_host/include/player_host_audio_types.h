@@ -115,6 +115,7 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   uint8_t opl_mode;
   bool set_opl_mode;
   uint16_t expected_devices;
+  uint16_t declared_types; /* bit n is set when the player declares AUDIO_TYPE n */
 } PLAYER_HOST_AUDIO_SELECTION;
 
 /* =========================================================

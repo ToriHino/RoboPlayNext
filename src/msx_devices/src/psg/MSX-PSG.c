@@ -6,6 +6,7 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
 #include "psg/MSX-PSG.h"
 #include "MSX-PSG_internal.h"
 
@@ -16,6 +17,7 @@ void psg_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.psg_available)
   {
+    VIS_PSG(0, reg, value);
     psg_write_register_internal(reg, value);
   }
 }
@@ -40,6 +42,7 @@ void psg2_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.psg_2_available)
   {
+    VIS_PSG(1, reg, value);
     psg2_write_register_internal(reg, value);
   }
 }

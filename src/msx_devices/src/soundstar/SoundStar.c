@@ -7,6 +7,7 @@
 #include "msx_devices_availability.h"
 
 #include "saa1099.h"
+#include "vis_hooks.h"
 #include "soundstar/SoundStar.h"
 #include "SoundStar_internal.h"
 
@@ -17,6 +18,7 @@ void soundstar_write_register(uint8_t reg, uint8_t value)
 {
   if (g_msx_devices_availability.soundstar_available)
   {
+    VIS_SAA(0, reg, value);
     soundstar_write_register_internal(reg, value);
   }
 }

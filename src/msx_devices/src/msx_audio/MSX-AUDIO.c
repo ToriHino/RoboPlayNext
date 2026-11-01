@@ -7,6 +7,7 @@
 #include "msx_devices_availability.h"
 
 #include "opl.h"
+#include "vis_hooks.h"
 
 #include "msx_audio/MSX-AUDIO.h"
 #include "MSX-AUDIO_internal.h"
@@ -80,6 +81,8 @@ void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value)
   {
     return;
   }
+
+  VIS_OPL0(reg, value);
 
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
 
