@@ -101,7 +101,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified IMS file and its associated BNK file.
+ * Loads the specified MUS file and sample kit files.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(const char *file_name)

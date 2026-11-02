@@ -86,7 +86,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified SNG file.
+ * Loads the specified ZSM file.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(char *const file_name)
