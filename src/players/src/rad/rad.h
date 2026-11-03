@@ -21,6 +21,8 @@
 
 #define KEY_OFF 15
 
+#define NO_PATTERN 0xFF
+
 /* Effects shared by V1 and V2 */
 #define CMD_PORTAMENTO_UP   0x1
 #define CMD_PORTAMENTO_DOWN 0x2
@@ -53,13 +55,15 @@
 #define RAD_VERSION_1 0x10
 #define RAD_VERSION_2 0x21
 
-/* ---- V2 specific constants ---- */
+/* ---- Song data addressing (V1 and V2) ---- */
 
-/* V2 tune data is addressed by 16 bit offsets into the whole file (which spans
- * several 16KB segments), so a V2 tune must be smaller than 64KB */
+/* All tune data is addressed by 16 bit offsets into the whole file (which spans
+ * several 16KB segments), so a tune must be smaller than 64KB */
 #define SEGMENT_SHIFT       14
 #define SEGMENT_OFFSET_MASK 0x3FFF
 #define NO_SEGMENT          0xFF
+
+/* ---- V2 specific constants ---- */
 
 #define V2_MAX_INSTRUMENTS  127
 #define V2_MAX_TRACKS       100
@@ -140,13 +144,13 @@ typedef struct
 
 typedef struct
 {
-    bool     tone_slide;
-    int8_t   tone_slide_speed;
+    uint8_t  tone_slide_speed;      /* Magnitude, kept between tone slides */
+    int8_t   tone_slide_dir;        /* Signed speed for this line, 0 = no tone slide active */
     uint16_t tone_slide_frequency;
     uint8_t  tone_slide_octave;
 
     int8_t port_slide;
-    int8_t volume_slide;
+    int8_t volume_slide;            /* Amount subtracted from the volume every tick */
 
     uint8_t instrument_number;
 
@@ -223,12 +227,10 @@ typedef struct
 RAD_HEADER *g_header;
 
 uint8_t  *g_file_data;
-uint8_t **g_patterns;
-
-uint8_t *g_pattern_data;
 
 uint8_t g_segment_list[MAX_SEGMENT_INDEX];
-uint8_t g_segment_index;
+uint8_t g_segment_index;       /* Only used while loading */
+uint8_t g_mapped_segment;      /* Segment currently mapped by peek_byte(), NO_SEGMENT if unknown */
 
 uint8_t  g_version;     /* 1 or 2 */
 uint16_t g_file_size;
@@ -238,16 +240,19 @@ float g_hertz;
 uint8_t g_speed;
 uint8_t g_speed_count;
 
-uint8_t g_order_list_size;
-uint8_t g_order_position;
+uint8_t  g_order_list_size;
+uint8_t  g_order_position;
+uint16_t g_order_list;          /* File offset of the order list */
 
 /* ---- V1 state ---- */
 
-RAD_INSTRUMENT *g_instruments[MAX_INSTRUMENT_NUMBER];
+/* All V1 "pointers" are 16 bit offsets into the whole file, 0 = not present */
+uint16_t g_v1_instruments[MAX_INSTRUMENT_NUMBER];
+uint16_t g_v1_patterns;         /* File offset of the table of pattern offsets */
+uint16_t g_pattern_pos;         /* File offset of the next line to read, 0 = none */
+uint8_t  g_v1_initial_speed;
 
 RAD_NOTE_DATA g_note_buffer[MAX_CHANNEL_NUMBER];
-
-uint8_t *g_order_list;
 
 uint8_t g_next_line;
 uint8_t g_current_line;
@@ -263,7 +268,6 @@ RAD_CHANNEL_DATA g_channel_data[MAX_CHANNEL_NUMBER];
 uint16_t g_v2_instruments[V2_MAX_INSTRUMENTS];
 uint16_t g_v2_tracks[V2_MAX_TRACKS];
 uint16_t g_v2_riffs[V2_MAX_RIFF_TRACKS][MAX_CHANNEL_NUMBER];
-uint16_t g_v2_order_list;
 
 uint8_t  g_v2_initial_speed;
 
@@ -273,7 +277,6 @@ int8_t   g_v2_line_jump;
 int8_t   g_v2_entrances;
 uint8_t  g_v2_master_volume;
 
-uint8_t  g_v2_mapped_segment;
 uint8_t  g_v2_four_op;              /* Shadow of OPL3 register 0x104 */
 
 RAD2_CHANNEL g_v2_channels[MAX_CHANNEL_NUMBER];
@@ -289,13 +292,42 @@ uint8_t g_v2_param;
  * Function declarations
  * ========================================================= */
 
+/* ---- Shared functions ---- */
+
+/* Song data access */
+uint8_t  peek_byte(uint16_t pos);
+uint8_t  read_byte(uint16_t *pos);
+uint16_t read_word(uint16_t *pos);
+bool     have_bytes(uint16_t pos, uint16_t count);
+bool     skip_string(uint16_t *pos);
+
+/* OPL access */
+void    opl_write(uint16_t reg, uint8_t value);
+void    opl_write_both(uint8_t reg, uint8_t value);
+void    reset_opl(void);
+uint8_t level_reg_value(uint8_t level_reg, uint8_t volume);
+
+/* Sequencing */
+uint8_t get_order_pattern(void);
+bool    advance_line(uint8_t *line, int8_t jump);
+
+/* Pitch and volume effects */
+void   slide_pitch(uint16_t *frequency, uint8_t *octave, int16_t amount);
+void   limit_tone_slide(uint16_t *frequency, uint8_t *octave, bool upwards, uint16_t target_frequency, uint8_t target_octave);
+int8_t get_slide_dir(uint16_t frequency, uint8_t octave, uint16_t target_frequency, uint8_t target_octave, int8_t speed);
+int8_t decode_volume_slide(uint8_t param);
+
 /* ---- V1 functions ---- */
 
 bool load_v1(void);
 bool update_v1(void);
 void rewind_v1(void);
 
-uint8_t next_byte(void);
+uint16_t v1_get_pattern_offset(void);
+void     v1_read_line_header(void);
+uint16_t v1_instrument_offset(uint8_t number);
+void     v1_write_pitch(uint8_t channel);
+void     v1_start_tone_slide(uint8_t channel, uint8_t speed);
 
 void fill_note_buffer(void);
 
@@ -319,12 +351,6 @@ bool load_v2(void);
 bool update_v2(void);
 void rewind_v2(void);
 
-uint8_t  peek_byte(uint16_t pos);
-uint8_t  read_byte(uint16_t *pos);
-uint16_t read_word(uint16_t *pos);
-bool     have_bytes(uint16_t pos, uint16_t count);
-
-void v2_set_opl3(uint16_t reg, uint8_t value);
 void v2_set_b0(uint8_t channel, uint8_t which, uint8_t value);
 void v2_set_c0(uint8_t channel, uint8_t which, uint8_t value);
 
