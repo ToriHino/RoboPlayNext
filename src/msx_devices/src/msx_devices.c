@@ -79,6 +79,8 @@ void msx_devices_reset(MSX_DEVICES_AVAILABILITY * const availability)
     return;
   }
 
+  psg_2_reset();
+
   RESET_DEVICE_ENTRY devices[] =
   {
     { darky_reset, &availability->darky_available },

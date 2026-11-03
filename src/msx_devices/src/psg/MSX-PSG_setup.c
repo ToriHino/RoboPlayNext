@@ -18,7 +18,8 @@ bool psg_present(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Probe for a second PSG device.                                     */
+/* Probe for a second PSG device. A failed read-back is inconclusive: */
+/* some implementations do not respond to reads on the output port.  */
 /* ------------------------------------------------------------------ */
 bool psg_2_present(void)
 {

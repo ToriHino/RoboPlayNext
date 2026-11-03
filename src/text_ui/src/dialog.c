@@ -88,6 +88,7 @@ typedef struct
 /* The availability mark is drawn this many columns left of the label */
 #define DIALOG_DEVICE_MARK_OFFSET	2
 #define DIALOG_DEVICE_MARK			"\x97"
+#define DIALOG_DEVICE_UNKNOWN		"?"
 
 /* The length is derived from the string literal, so it cannot get out of sync */
 #define DIALOG_DEVICE_ENTRY_INIT(row, column, text, member) \
@@ -530,6 +531,10 @@ void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY * const availabili
 		if (dialog_device_is_available(availability, entry))
 		{
 			vdp_print(1, DIALOG_DEVICE_MARK);
+		}
+		else if (i == DIALOG_DEVICE_PSG_2)
+		{
+			vdp_print(1, DIALOG_DEVICE_UNKNOWN);
 		}
 	}
 }
