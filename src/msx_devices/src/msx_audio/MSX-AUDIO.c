@@ -21,10 +21,10 @@ void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
 {
   msx_audio_address_port = reg;
   __asm__("in  a, (_msx_audio_status_port)");
-  __asm__("ld  a, (hl)");
+  __asm__("ld  a, l");
   msx_audio_data_port = value;
-  __asm__("in  a, (0x9a)");
-  __asm__("in  a, (0x9a)");
+  __asm__("ex (sp), hl");
+  __asm__("ex (sp), hl");
 } 
 
 /* ------------------------------------------------------------------ */
@@ -107,6 +107,7 @@ void msx_audio_write_adpcm(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.msx_audio_available)
   {
+    VIS_ADPCM(reg, value);
     msx_audio_write_register_internal(reg, value);
   }
 }
@@ -126,9 +127,8 @@ void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK);
   for(uint16_t i = 0; i < size; i++)
   {
+    while(!(msx_audio_read_status() & OPL_STATUS_BUF_RDY_BIT));
     msx_audio_write_register_internal(OPL_ADPCM_DATA, data[i]);
-    while(!(msx_audio_read_status() & OPL_STATUS_BUF_RDY_BIT));    
-    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
   }
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK | OPL_MASKBUF_RDY);
   __asm__("ei");

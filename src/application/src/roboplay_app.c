@@ -191,6 +191,10 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SID)))
     roboplay_app_add_vis_group(layout, &count, VIS_SID_BASE, 3, VIS_SOLID, "SID");
 
+  if (g_audio_selection.adpcm_backend == ADPCM_BACKEND_MSX_AUDIO &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_ADPCM)))
+    roboplay_app_add_vis_group(layout, &count, VIS_ADPCM_BASE, 1, VIS_SOLID, "ADPCM");
+
   return count;
 }
 
@@ -199,7 +203,7 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
 /* ------------------------------------------------------------------ */
 static void roboplay_app_play_selected_path(const char *selected_path)
 {
-  static vis_group_t vis_layout[8];
+  static vis_group_t vis_layout[9];
   uint8_t vis_group_count;
 
   // Load the selected path into the player host

@@ -29,6 +29,7 @@
 #define VIS_F_PSG(r)         ((r) >= 7 && (r) <= 13)
 #define VIS_F_OPL4W(r)       ((r) >= 0x20 && (r) < 0x80)
 #define VIS_F_SAA(r)         ((r) < 6 || (r) == 0x14 || (r) == 0x15 || (r) == 0x18 || (r) == 0x19 || (r) == 0x1C)
+#define VIS_F_ADPCM(r)       ((r) == 0x07)
 /* SID players write all 25 registers every frame, so this one is a table lookup (constant, cheap) instead of a
    chain of compares: relevant = control, AD, SR of the 3 voices (4..6, 11..13, 18..20), filter routing, mode/volume. */
 #define VIS_F_SID(r)         ((r) <= 0x18 && vis_f_sid_tab[(r)])
@@ -42,6 +43,7 @@ void vis_psg  (uint8_t chip, uint8_t reg, uint8_t val);    /* AY-3-8910 / YM2149
 void vis_opl4w(uint8_t reg, uint8_t val);                  /* OPL4 wave (PCM) registers */
 void vis_saa  (uint8_t chip, uint8_t reg, uint8_t val);    /* SAA1099, chip 0 or 1 (reg = 0..31) */
 void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) */
+void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
 
 /* ---- the macros for the resident driver wrappers ---- */
 #define VIS_OPL0(reg, val)         do { if ((vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
@@ -65,6 +67,8 @@ void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) 
                                         vis_log_push((reg), VIS_TV(VIS_T_SAA0 + (chip), val)); } while (0)
 #define VIS_SID(reg, val)          do { if ((vis_log_mask & VIS_M_SID) && VIS_F_SID(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_SID, val)); } while (0)
+#define VIS_ADPCM(reg, val)        do { if ((vis_log_mask & VIS_M_ADPCM) && VIS_F_ADPCM(reg)) \
+                                        vis_log_push((reg), VIS_TV(VIS_T_ADPCM, val)); } while (0)
 
 /* per-chip state resets, called from vis_hook_reset() (page 1) */
 void vis_opl_reset  (void);

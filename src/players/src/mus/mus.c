@@ -9,6 +9,7 @@
 
 #include "player_interface.h"
 #include "opl.h"
+#include "opll.h"
 #include "mus.h"
 
 /* =========================================================
@@ -148,7 +149,7 @@ bool load(const char *file_name)
 
 \
   // Reset ADPCM
-  g_player_interface->write_adpcm_register(0x07, 0x01);
+  g_player_interface->write_adpcm_register(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
   // Set correct RAM size
   g_player_interface->write_adpcm_register(0x08, 0x02);
@@ -160,7 +161,7 @@ bool load(const char *file_name)
   g_player_interface->write_adpcm_register(0x0c, 0x1f);
 
   // Enable sample RAM write after setting the address; this latches the start address
-  g_player_interface->write_adpcm_register(0x07, 0x60);
+  g_player_interface->write_adpcm_register(OPL_ADPCM_CONTROL, 0x60);
 
   g_play_samples = false;
   g_play_samples = load_sample_kit(file_name, ".SM1");
@@ -191,7 +192,7 @@ void rewind(int8_t subsong)
     }
     else if(i < FIRST_DRUM_CHANNEL)           
     {
-      g_player_interface->write_opll_fm_register(0x30 + i, g_mus_header->instrument_volume_music[i]);
+      g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(i), g_mus_header->instrument_volume_music[i]);
     }
 
     g_mus_status_table[i].note_active = false;
@@ -206,39 +207,39 @@ void rewind(int8_t subsong)
   if(g_mus_header->device_id == DEVICE_MUSIC)
   {
     // Set MSX-MUSIC to percussion mode
-    g_player_interface->write_opll_fm_register(0x0E, 0x20);
+    g_player_interface->write_opll_fm_register(OPLL_REG_RHYTHM_MODE, OPLL_RHYTHM_ENABLE);
 
     /* Set initial percussion data*/
-    g_percussion_data[0].reg  = 0x16;
+    g_percussion_data[0].reg  = OPLL_REG_FNUM_LOW(OPLL_RHYTHM_BASSDRUM);
     g_percussion_data[0].data = 0x20;
-    g_percussion_data[1].reg  = 0x17;
+    g_percussion_data[1].reg  = OPLL_REG_FNUM_LOW(OPLL_RHYTHM_SNARE_TOMTOM);
     g_percussion_data[1].data = 0x57;
-    g_percussion_data[2].reg  = 0x18;
+    g_percussion_data[2].reg  = OPLL_REG_FNUM_LOW(OPLL_RHYTHM_CYMBAL_HIHAT);
     g_percussion_data[2].data = 0xaa;
-    g_percussion_data[3].reg  = 0x36;
+    g_percussion_data[3].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_BASSDRUM);
     g_percussion_data[3].data = 0xf0;
-    g_percussion_data[4].reg  = 0x37;
+    g_percussion_data[4].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM);
     g_percussion_data[4].data = 0x70;
-    g_percussion_data[5].reg  = 0x38;
+    g_percussion_data[5].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT);
     g_percussion_data[5].data = 0x0f;
-    g_percussion_data[6].reg  = 0x26;
+    g_percussion_data[6].reg  = OPLL_REG_KEYON_BLOCK(OPLL_RHYTHM_BASSDRUM);
     g_percussion_data[6].data = 0x05;
-    g_percussion_data[7].reg  = 0x27;
+    g_percussion_data[7].reg  = OPLL_REG_KEYON_BLOCK(OPLL_RHYTHM_SNARE_TOMTOM);
     g_percussion_data[7].data = 0x01;
-    g_percussion_data[8].reg  = 0x28;
+    g_percussion_data[8].reg  = OPLL_REG_KEYON_BLOCK(OPLL_RHYTHM_CYMBAL_HIHAT);
     g_percussion_data[8].data = 0x00;
-    g_percussion_data[9].reg  = 0x0e;
-    g_percussion_data[9].data = 0x20;
+    g_percussion_data[9].reg  = OPLL_REG_PERCUSSION_CONTROL;
+    g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
 
     // Set user tone settings
     for(uint8_t i = 0; i < 8; i++)
     {
-      g_player_interface->write_opll_fm_register(i, g_mus_header->original_data_music[i]);
+      g_player_interface->write_opll_fm_register(OPLL_REG_INSTRUMENT(i), g_mus_header->original_data_music[i]);
     }
   }
   else
   {
-    g_player_interface->write_opl_fm_register(0xBD, g_mus_header->sustain_audio);
+    g_player_interface->write_opl_fm_register(OPL_REG_PERCUSSION, g_mus_header->sustain_audio);
   }
 
   g_speed = g_mus_header->speed;
@@ -307,8 +308,8 @@ bool update(void)
 
       if(drum_data)
       {
-        g_percussion_data[9].data = g_drum_presets[drum_data - 1] | 0x20;
-        if(g_percussion_data[9].data & 0x08) g_percussion_data[7].data = 0x05;
+        g_percussion_data[9].data = g_drum_presets[drum_data - 1] | OPLL_RHYTHM_ENABLE;
+        if(g_percussion_data[9].data & OPLL_SNAREDRUM_ON) g_percussion_data[7].data = 0x05;
 
         volume >>= 4;
         g_percussion_data[3].data = ((g_percussion_data[3].data & 0xf0) | volume) ^ 0x0f;
@@ -346,7 +347,7 @@ bool update(void)
   }
 
   if(g_percussion_data[7].data != 0x01) g_percussion_data[7].data -= 0x02;
-  g_percussion_data[9].data = 0x20;
+  g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
 
   if(g_pattern_data >= g_song_end) return false;
 
@@ -422,8 +423,8 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
   g_player_interface->write_adpcm_register(0x0b, g_sample_blocks[sample_number].end_address_low);
   g_player_interface->write_adpcm_register(0x0c, g_sample_blocks[sample_number].end_address_high);
 
-  g_player_interface->write_adpcm_register(0x07, 0x01);
-  g_player_interface->write_adpcm_register(0x07, 0xa0);
+  g_player_interface->write_adpcm_register(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+  g_player_interface->write_adpcm_register(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
 }
 
 void frequency_up(uint8_t channel, uint8_t value)
@@ -448,15 +449,15 @@ void frequency_up(uint8_t channel, uint8_t value)
 
   if(g_mus_header->device_id == DEVICE_AUDIO)
   {
-    g_player_interface->write_opl_fm_register(0xA0 + channel, g_mus_status_table[channel].note_frequency.low);
-    g_player_interface->write_opl_fm_register(0xB0 + channel, g_mus_status_table[channel].note_frequency.high | 0x20);
+    g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
+    g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
     uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
 
-    g_player_interface->write_opll_fm_register(0x10 + channel, freq & 0xff);
-    g_player_interface->write_opll_fm_register(0x20 + channel, (freq >> 8) | 0x10);
+    g_player_interface->write_opll_fm_register(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
+    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8) | OPLL_KEYON_BIT);
   }
 }
 
@@ -482,15 +483,15 @@ void frequency_down(uint8_t channel, uint8_t value)
 
   if(g_mus_header->device_id == DEVICE_AUDIO)
   {
-    g_player_interface->write_opl_fm_register(0xA0 + channel, g_mus_status_table[channel].note_frequency.low);
-    g_player_interface->write_opl_fm_register(0xB0 + channel, g_mus_status_table[channel].note_frequency.high | 0x20);
+    g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
+    g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
     uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
 
-    g_player_interface->write_opll_fm_register(0x10 + channel, freq & 0xff);
-    g_player_interface->write_opll_fm_register(0x20 + channel, (freq >> 8) | 0x10);
+    g_player_interface->write_opll_fm_register(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
+    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8) | OPLL_KEYON_BIT);
   }
 }
 
@@ -517,19 +518,19 @@ void note_on(uint8_t channel, uint8_t data)
 
   if(g_mus_header->device_id == DEVICE_AUDIO)
   {
-    g_player_interface->write_opl_fm_register(0xA0 + channel, g_mus_status_table[channel].note_frequency.low);
+    g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
 
-    g_player_interface->write_opl_fm_register(0xB0 + channel, g_mus_status_table[channel].note_frequency.high);
-    g_player_interface->write_opl_fm_register(0xB0 + channel, g_mus_status_table[channel].note_frequency.high | 0x20);
+    g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high);
+    g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
     uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
 
-    g_player_interface->write_opll_fm_register(0x10 + channel, freq & 0xff);
+    g_player_interface->write_opll_fm_register(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
 
-    g_player_interface->write_opll_fm_register(0x20 + channel, (freq >> 8));
-    g_player_interface->write_opll_fm_register(0x20 + channel, (freq >> 8) | 0x10);
+    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8));
+    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8) | OPLL_KEYON_BIT);
   }
 }
 
@@ -539,11 +540,11 @@ void note_off(uint8_t channel)
 
   if(g_mus_header->device_id == DEVICE_AUDIO)
   {
-    g_player_interface->write_opl_fm_register(0xB0 + channel, 0x00);
+    g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, 0x00);
   }
   else
   {
-    g_player_interface->write_opll_fm_register(0x20 + channel, 0x00);
+    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), 0x00);
   }
 }
 
@@ -605,13 +606,13 @@ void change_volume(uint8_t channel, uint8_t data)
   uint8_t  value;
   if(g_mus_header->device_id == DEVICE_AUDIO)
   {
-    value = (g_mus_header->voice_data_audio[channel][VOLUME_REGISTER_INDEX] & 0xC0) | data;
+    value = (g_mus_header->voice_data_audio[channel][VOLUME_REGISTER_INDEX] & OPL_KSL_MASK) | data;
     g_player_interface->write_opl_fm_register(g_instrument_registers[channel][VOLUME_REGISTER_INDEX], value);
   }
   else
   {
     value = (g_mus_header->instrument_volume_music[channel] & 0xf0) | (data >> 2);
-    g_player_interface->write_opll_fm_register(0x30 + channel, value);
+    g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(channel), value);
   }
 }
 
@@ -622,7 +623,7 @@ void change_brightness(uint8_t channel, uint8_t data)
     data &= 0x3F;
     data ^= 0x3F;
 
-    uint8_t  value = (g_mus_header->voice_data_audio[channel][BRIGHTNESS_REGISTER_INDEX] & 0xC0) | data;
+    uint8_t  value = (g_mus_header->voice_data_audio[channel][BRIGHTNESS_REGISTER_INDEX] & OPL_KSL_MASK) | data;
     g_player_interface->write_opl_fm_register(g_instrument_registers[channel][BRIGHTNESS_REGISTER_INDEX], value);
   }
 }

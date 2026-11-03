@@ -22,7 +22,7 @@ static uint8_t col_gbase[COLS];   /* first glyph code of this column's style */
 static uint8_t col_x    [COLS];   /* absolute screen column */
 static uint8_t col_h    [COLS];   /* drawn height, 0..STEPS */
 static uint8_t shadow[VIS_BAR_H * COLS];
-static uint8_t ncols, top, left, width, dirty, active;   /* active: a layout is on screen */
+static uint8_t ncols, top, left, width, clear_width, dirty, active;   /* active: a layout is on screen */
 
 static void clear_shadow(void)
 {
@@ -117,7 +117,7 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
     for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
     if (w > VIS_WIDTH) return 0;
 
-    top = top_row; width = w; left = VIS_LEFT + ((VIS_WIDTH - w) >> 1);
+    top = top_row; width = w; clear_width = w; left = VIS_LEFT + ((VIS_WIDTH - w) >> 1);
     clear_shadow();
 
     x = left; ncols = 0;
@@ -128,7 +128,8 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
             col_x    [ncols] = x + c;
             col_h    [ncols] = 0;
         }
-        for (len = 0; g[i].label[len] && len < g[i].count; len++) ;
+        for (len = 0; g[i].label[len] && len < COLS - x; len++) ;
+        if (x - left + len > clear_width) clear_width = x - left + len;
         vdp_locate(x, top + VIS_BAR_H + 1);
         vdp_print(len, g[i].label);
         if (g[i].count) {
@@ -155,7 +156,7 @@ void vis_core_off(void)
         uint8_t row;
         for (row = 0; row < VIS_BAR_H + 2; row++) {
             vdp_locate(left, top + row);
-            vdp_hline(width, ' ');
+            vdp_hline(clear_width, ' ');
         }
         active = 0;
     }

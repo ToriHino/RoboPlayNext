@@ -25,7 +25,9 @@ void vis_replay(void)
         case VIS_T_SCC:   vis_scc  (reg, val);    break;   /* reg already in SCC offsets (SCC+ is converted when logged) */
         case VIS_T_SAA0:  vis_saa  (0, reg, val); break;
         case VIS_T_SAA1:  vis_saa  (1, reg, val); break;
-        default:          vis_sid  (reg, val);    break;      /* VIS_T_SID */
+        case VIS_T_SID:   vis_sid  (reg, val);       break;
+        case VIS_T_ADPCM: vis_adpcm(reg, val);       break;
+        default: break;
         }
     }
     vis_log_wp = vis_log_buf;

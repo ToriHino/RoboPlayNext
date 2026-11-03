@@ -23,15 +23,16 @@
 #define VIS_M_SCC    0x20
 #define VIS_M_SAA    0x40
 #define VIS_M_SID    0x80
+#define VIS_M_ADPCM  0x100
 
 /* log entry tags = dispatch index in the replay */
 enum {
     VIS_T_OPL0, VIS_T_OPL1, VIS_T_OPLL, VIS_T_OPM, VIS_T_OPL4W,
-    VIS_T_PSG0, VIS_T_PSG1, VIS_T_SCC, VIS_T_SAA0, VIS_T_SAA1, VIS_T_SID
+    VIS_T_PSG0, VIS_T_PSG1, VIS_T_SCC, VIS_T_SAA0, VIS_T_SAA1, VIS_T_SID, VIS_T_ADPCM
 };
 
 extern const uint8_t vis_f_sid_tab[25];            /* register filter of the SID hook, see VIS_F_SID */
-extern uint8_t  vis_log_mask;                      /* chips currently on screen; 0 = log disabled */
+extern uint16_t vis_log_mask;                      /* chips currently on screen; 0 = log disabled */
 extern uint8_t  vis_log_buf[VIS_LOG_SIZE * 3];     /* tag, reg, value */
 extern uint8_t *vis_log_wp;                        /* write pointer */
 

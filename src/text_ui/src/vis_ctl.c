@@ -5,7 +5,7 @@
 #include "vis_log.h"
 #include "page_mapping.h"
 
-uint8_t  vis_log_mask = 0;                 /* explicit initialisers: valid even before the first vis_init() */
+uint16_t vis_log_mask = 0;                 /* explicit initialisers: valid even before the first vis_init() */
 uint8_t  vis_log_buf[VIS_LOG_SIZE * 3];
 uint8_t *vis_log_wp   = vis_log_buf;
 uint8_t  vis_idle     = 1;
@@ -57,19 +57,20 @@ void vis_log_push(uint8_t reg, uint16_t tagval) __naked
 }
 
 /* chip kinds touched by a layout -> bits of vis_log_mask (bit k <-> slots bounds[k]..bounds[k+1]-1) */
-static uint8_t layout_mask(const vis_group_t *g, uint8_t n)
+static uint16_t layout_mask(const vis_group_t *g, uint8_t n)
 {
-    static const uint8_t bounds[9] = {
+    static const uint8_t bounds[10] = {
         VIS_OPL_BASE, VIS_OPLL_BASE, VIS_OPM_BASE, VIS_OPL4W_BASE,
-        VIS_PSG_BASE, VIS_SCC_BASE,  VIS_SAA_BASE, VIS_SID_BASE, VIS_MAX_CH
+        VIS_PSG_BASE, VIS_SCC_BASE,  VIS_SAA_BASE, VIS_SID_BASE, VIS_ADPCM_BASE, VIS_MAX_CH
     };
-    uint8_t m = 0, i, k, lo, hi;
+    uint16_t m = 0;
+    uint8_t i, k, lo, hi;
 
     for (i = 0; i < n; i++) {
         lo = g[i].first;
         hi = g[i].first + g[i].count;
-        for (k = 0; k < 8; k++)
-            if (lo < bounds[k + 1] && hi > bounds[k]) m |= (uint8_t)(1 << k);
+        for (k = 0; k < 9; k++)
+            if (lo < bounds[k + 1] && hi > bounds[k]) m |= (uint16_t)(1U << k);
     }
     return m;
 }
