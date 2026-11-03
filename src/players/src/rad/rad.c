@@ -191,44 +191,44 @@ bool update(void)
 
 uint8_t peek_byte(uint16_t pos)
 {
-    uint8_t segment = (uint8_t)(pos >> SEGMENT_SHIFT);
+  uint8_t segment = (uint8_t)(pos >> SEGMENT_SHIFT);
 
-    if(segment != g_mapped_segment)
-    {
-        g_player_interface->memory_activate_segment(g_segment_list[segment]);
-        g_mapped_segment = segment;
-    }
+  if(segment != g_mapped_segment)
+  {
+    g_player_interface->memory_activate_segment(g_segment_list[segment]);
+    g_mapped_segment = segment;
+  }
 
-    return *(uint8_t *)(SONG_BASE_ADDRESS + (pos & SEGMENT_OFFSET_MASK));
+  return *(uint8_t *)(SONG_BASE_ADDRESS + (pos & SEGMENT_OFFSET_MASK));
 }
 
 uint8_t read_byte(uint16_t *pos)
 {
-    return peek_byte((*pos)++);
+  return peek_byte((*pos)++);
 }
 
 uint16_t read_word(uint16_t *pos)
 {
-    uint8_t low  = read_byte(pos);
-    uint8_t high = read_byte(pos);
+  uint8_t low  = read_byte(pos);
+  uint8_t high = read_byte(pos);
 
-    return low | ((uint16_t)high << 8);
+  return low | ((uint16_t)high << 8);
 }
 
 bool have_bytes(uint16_t pos, uint16_t count)
 {
-    return pos <= g_file_size && count <= (uint16_t)(g_file_size - pos);
+  return pos <= g_file_size && count <= (uint16_t)(g_file_size - pos);
 }
 
 /* Skips a zero terminated string. Returns false if the end of the file is hit first. */
 bool skip_string(uint16_t *pos)
 {
-    do
-    {
-        if(!have_bytes(*pos, 1)) return false;
-    } while(read_byte(pos));
+  do
+  {
+    if(!have_bytes(*pos, 1)) return false;
+  } while(read_byte(pos));
 
-    return true;
+  return true;
 }
 
 /* ---- OPL access ---- */
@@ -236,79 +236,79 @@ bool skip_string(uint16_t *pos)
 /* Write an OPL3 register, bit 8 of reg selects the second register set */
 void opl_write(uint16_t reg, uint8_t value)
 {
-    if(reg & 0x100)
-        g_player_interface->write_opl_fm_register_1((uint8_t)reg, value);
-    else
-        g_player_interface->write_opl_fm_register((uint8_t)reg, value);
+  if(reg & 0x100)
+    g_player_interface->write_opl_fm_register_1((uint8_t)reg, value);
+  else
+    g_player_interface->write_opl_fm_register((uint8_t)reg, value);
 }
 
 /* Write the same value to both register sets */
 void opl_write_both(uint8_t reg, uint8_t value)
 {
-    g_player_interface->write_opl_fm_register(reg, value);
-    g_player_interface->write_opl_fm_register_1(reg, value);
+  g_player_interface->write_opl_fm_register(reg, value);
+  g_player_interface->write_opl_fm_register_1(reg, value);
 }
 
 /* Silence the chip and put it in the state both RAD versions expect */
 void reset_opl(void)
 {
-    /* Clear all registers, making sure envelopes decay all the way */
-    for(uint16_t reg = OPL_REG_AM_VIB; reg < 0xF6; reg++)
-    {
-        uint8_t value = (reg >= OPL_REG_ATTACK_DECAY && reg < OPL_REG_FNUM_LOW) ? 0xFF : 0;
+  /* Clear all registers, making sure envelopes decay all the way */
+  for(uint16_t reg = OPL_REG_AM_VIB; reg < 0xF6; reg++)
+  {
+    uint8_t value = (reg >= OPL_REG_ATTACK_DECAY && reg < OPL_REG_FNUM_LOW) ? 0xFF : 0;
 
-        opl_write(reg, value);
-        opl_write(reg + 0x100, value);
-    }
+    opl_write(reg, value);
+    opl_write(reg + 0x100, value);
+  }
 
-    opl_write(OPL_REG_TEST, OPL_ENABLE_WAVE_SELECT);   /* Allow waveforms */
-    opl_write(OPL_REG_KBD_SPLIT, 0x00);                /* No split point */
-    opl_write(OPL_REG_PERCUSSION, 0x00);               /* No drums, etc. */
-    g_v2_four_op = 0;
-    opl_write(OPL_REG_CONNECTION_SELECT + 0x100, 0x00);   /* Everything 2-op by default */
+  opl_write(OPL_REG_TEST, OPL_ENABLE_WAVE_SELECT);   /* Allow waveforms */
+  opl_write(OPL_REG_KBD_SPLIT, 0x00);                /* No split point */
+  opl_write(OPL_REG_PERCUSSION, 0x00);               /* No drums, etc. */
+  g_v2_four_op = 0;
+  opl_write(OPL_REG_CONNECTION_SELECT + 0x100, 0x00);   /* Everything 2-op by default */
 }
 
 /* Combine the key scale bits of a level register with a 0..63 volume (63 = loudest) */
 uint8_t level_reg_value(uint8_t level_reg, uint8_t volume)
 {
-    return (level_reg & OPL_KSL_MASK) | ((volume & OPL_TOTAL_LEVEL_MASK) ^ OPL_TOTAL_LEVEL_MASK);
+  return (level_reg & OPL_KSL_MASK) | ((volume & OPL_TOTAL_LEVEL_MASK) ^ OPL_TOTAL_LEVEL_MASK);
 }
 
 /* ---- Order list and line sequencing ---- */
 
 uint8_t get_order_pattern(void)
 {
-    if(!g_order_list_size) return NO_PATTERN;
+  if(!g_order_list_size) return NO_PATTERN;
 
-    /* If at end of tune start again from the beginning */
+  /* If at end of tune start again from the beginning */
+  if(g_order_position >= g_order_list_size) g_order_position = 0;
+
+  uint8_t pattern_number = peek_byte(g_order_list + g_order_position);
+
+  if(pattern_number & 0x80)
+  {
+    g_order_position = pattern_number & 0x7F;
     if(g_order_position >= g_order_list_size) g_order_position = 0;
 
-    uint8_t pattern_number = peek_byte(g_order_list + g_order_position);
+    pattern_number = peek_byte(g_order_list + g_order_position) & 0x7F;
+  }
 
-    if(pattern_number & 0x80)
-    {
-        g_order_position = pattern_number & 0x7F;
-        if(g_order_position >= g_order_list_size) g_order_position = 0;
-
-        pattern_number = peek_byte(g_order_list + g_order_position) & 0x7F;
-    }
-
-    return pattern_number;
+  return pattern_number;
 }
 
 /* Moves to the next line. jump is the line to jump to, or negative for no jump.
  * Returns true if the pattern is finished and the next one in the order list must be started. */
 bool advance_line(uint8_t *line, int8_t jump)
 {
-    (*line)++;
+  (*line)++;
 
-    if(*line >= MAX_PATTERN_LINE || jump >= 0)
-    {
-        *line = (jump >= 0) ? (uint8_t)jump : 0;
-        return true;
-    }
+  if(*line >= MAX_PATTERN_LINE || jump >= 0)
+  {
+    *line = (jump >= 0) ? (uint8_t)jump : 0;
+    return true;
+  }
 
-    return false;
+  return false;
 }
 
 /* ---- Pitch and volume effects ---- */
@@ -316,76 +316,76 @@ bool advance_line(uint8_t *line, int8_t jump)
 /* Adjust a frequency/octave pair by amount, keeping the frequency inside the octave range */
 void slide_pitch(uint16_t *frequency, uint8_t *octave, int16_t amount)
 {
-    int16_t freq = (int16_t)*frequency + amount;
-    uint8_t oct  = *octave;
+  int16_t freq = (int16_t)*frequency + amount;
+  uint8_t oct  = *octave;
 
-    if(freq < FREQ_START)
+  if(freq < FREQ_START)
+  {
+    if(oct > OCTAVE_START)
     {
-        if(oct > OCTAVE_START)
-        {
-            oct--;
-            freq += FREQ_RANGE;
-        }
-        else freq = FREQ_START;
+      oct--;
+      freq += FREQ_RANGE;
     }
-    else if(freq > FREQ_END)
+    else freq = FREQ_START;
+  }
+  else if(freq > FREQ_END)
+  {
+    if(oct < OCTAVE_END)
     {
-        if(oct < OCTAVE_END)
-        {
-            oct++;
-            freq -= FREQ_RANGE;
-        }
-        else freq = FREQ_END;
+      oct++;
+      freq -= FREQ_RANGE;
     }
+    else freq = FREQ_END;
+  }
 
-    *frequency = (uint16_t)freq;
-    *octave    = oct;
+  *frequency = (uint16_t)freq;
+  *octave    = oct;
 }
 
 /* Stop a tone slide once it reaches (or passes) its target note */
 void limit_tone_slide(uint16_t *frequency, uint8_t *octave, bool upwards, uint16_t target_frequency, uint8_t target_octave)
 {
-    bool reached;
+  bool reached;
 
-    if(upwards)
-        reached = (*octave > target_octave) || (*octave == target_octave && *frequency >= target_frequency);
-    else
-        reached = (*octave < target_octave) || (*octave == target_octave && *frequency <= target_frequency);
+  if(upwards)
+    reached = (*octave > target_octave) || (*octave == target_octave && *frequency >= target_frequency);
+  else
+    reached = (*octave < target_octave) || (*octave == target_octave && *frequency <= target_frequency);
 
-    if(reached)
-    {
-        *frequency = target_frequency;
-        *octave    = target_octave;
-    }
+  if(reached)
+  {
+    *frequency = target_frequency;
+    *octave    = target_octave;
+  }
 }
 
 /* Gives the speed of a tone slide the right sign for sliding from the current note to the target */
 int8_t get_slide_dir(uint16_t frequency, uint8_t octave, uint16_t target_frequency, uint8_t target_octave, int8_t speed)
 {
-    if(speed > 0)
+  if(speed > 0)
+  {
+    if(octave > target_octave)
+      speed = -speed;
+    else if(octave == target_octave)
     {
-        if(octave > target_octave)
-            speed = -speed;
-        else if(octave == target_octave)
-        {
-            if(frequency > target_frequency)
-                speed = -speed;
-            else if(frequency == target_frequency)
-                speed = 0;
-        }
+      if(frequency > target_frequency)
+        speed = -speed;
+      else if(frequency == target_frequency)
+        speed = 0;
     }
+  }
 
-    return speed;
+  return speed;
 }
 
 /* Converts a volume slide parameter to an amount that is subtracted from the volume every tick:
  * 0..49 slide down, 50 and above slide up (param - 50) */
 int8_t decode_volume_slide(uint8_t param)
 {
-    int8_t value = (int8_t)param;
-    if(value >= 50) value = -(value - 50);
+  int8_t value = (int8_t)param;
+  if(value >= 50) value = -(value - 50);
 
-    return value;
+  return value;
 }
 
 /* =========================================================
@@ -530,30 +530,30 @@ uint16_t v1_get_pattern_offset(void)
  * With no pattern position there is no line, which never matches a line counter. */
 void v1_read_line_header(void)
 {
-    if(g_pattern_pos)
-    {
-        uint8_t line_id = peek_byte(g_pattern_pos);
+  if(g_pattern_pos)
+  {
+    uint8_t line_id = peek_byte(g_pattern_pos);
 
-        g_current_line = line_id & 0x7F;
-        g_is_last_line = line_id & 0x80;
-    }
-    else
-    {
-        g_current_line = 0xFF;
-        g_is_last_line = 0;
-    }
+    g_current_line = line_id & 0x7F;
+    g_is_last_line = line_id & 0x80;
+  }
+  else
+  {
+    g_current_line = 0xFF;
+    g_is_last_line = 0;
+  }
 }
 
 /* Write the frequency and key on/octave registers of a channel to both register sets.
  * The second set is detuned by one for a chorus effect. */
 void v1_write_pitch(uint8_t channel)
 {
-    RAD_CHANNEL_DATA *chan = &g_channel_data[channel];
+  RAD_CHANNEL_DATA *chan = &g_channel_data[channel];
 
-    g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, chan->old_A0);
-    g_player_interface->write_opl_fm_register_1(OPL_REG_FNUM_LOW + channel, chan->old_A0 + 1);
+  g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, chan->old_A0);
+  g_player_interface->write_opl_fm_register_1(OPL_REG_FNUM_LOW + channel, chan->old_A0 + 1);
 
-    opl_write_both(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
+  opl_write_both(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
 }
 
 /* File offset of the given V1 instrument (1..31), 0 if the tune does not have it */
@@ -566,52 +566,52 @@ uint16_t v1_instrument_offset(uint8_t number)
 
 void fill_note_buffer(void)
 {
-    uint16_t pos = g_pattern_pos;
+  uint16_t pos = g_pattern_pos;
 
-    for(uint8_t i = 0; i < MAX_CHANNEL_NUMBER; i++)
-        g_note_buffer[i].new_data = false;
+  for(uint8_t i = 0; i < MAX_CHANNEL_NUMBER; i++)
+      g_note_buffer[i].new_data = false;
 
-    /* Move to first channel */
-    pos++;
+  /* Move to first channel */
+  pos++;
 
-    bool last_channel = false;
-    while(!last_channel)
+  bool last_channel = false;
+  while(!last_channel)
+  {
+    /* Pattern runs off the end of the file: stop playing this pattern */
+    if(!have_bytes(pos, 3))
     {
-        /* Pattern runs off the end of the file: stop playing this pattern */
-        if(!have_bytes(pos, 3))
-        {
-            g_pattern_pos = 0;
-            return;
-        }
-
-        uint8_t data_0 = read_byte(&pos);
-        uint8_t data_1 = read_byte(&pos);
-        uint8_t data_2 = read_byte(&pos);
-        uint8_t data   = 0;
-
-        last_channel = (data_0 & 0x80) ? true : false;
-
-        uint8_t channel = data_0 & 0x7F;
-        uint8_t command = data_2 & 0x0F;
-
-        if(command)
-            data = read_byte(&pos);
-
-        /* Corrupt channel number, just skip the note */
-        if(channel >= MAX_CHANNEL_NUMBER) continue;
-
-        g_note_buffer[channel].new_data = true;
-
-        g_note_buffer[channel].octave  = (data_1 & 0x70) >> 4;
-        g_note_buffer[channel].note    = data_1 & 0x0F;
-
-        g_note_buffer[channel].instrument_number = ((data_2 & 0xF0) >> 4) + ((data_1 & 0x80) >> 4);
-
-        g_note_buffer[channel].command = command;
-        g_note_buffer[channel].data    = data;
+      g_pattern_pos = 0;
+      return;
     }
 
-    g_pattern_pos = pos;
+    uint8_t data_0 = read_byte(&pos);
+    uint8_t data_1 = read_byte(&pos);
+    uint8_t data_2 = read_byte(&pos);
+    uint8_t data   = 0;
+
+    last_channel = (data_0 & 0x80) ? true : false;
+
+    uint8_t channel = data_0 & 0x7F;
+    uint8_t command = data_2 & 0x0F;
+
+    if(command)
+      data = read_byte(&pos);
+
+    /* Corrupt channel number, just skip the note */
+    if(channel >= MAX_CHANNEL_NUMBER) continue;
+
+    g_note_buffer[channel].new_data = true;
+
+    g_note_buffer[channel].octave  = (data_1 & 0x70) >> 4;
+    g_note_buffer[channel].note    = data_1 & 0x0F;
+
+    g_note_buffer[channel].instrument_number = ((data_2 & 0xF0) >> 4) + ((data_1 & 0x80) >> 4);
+
+    g_note_buffer[channel].command = command;
+    g_note_buffer[channel].data    = data;
+  }
+
+  g_pattern_pos = pos;
 }
 
 void next_pattern(void)
@@ -624,38 +624,38 @@ void update_notes(void)
 {
   for(uint8_t i = 0; i < MAX_CHANNEL_NUMBER; i++)
   {
-      RAD_CHANNEL_DATA *chan = &g_channel_data[i];
+    RAD_CHANNEL_DATA *chan = &g_channel_data[i];
 
-      /* Process portamentos and tone slides */
-      if(chan->port_slide || chan->tone_slide_dir)
-      {
-        uint16_t frequency = chan->frequency;
-        uint8_t  octave = chan->octave;
+    /* Process portamentos and tone slides */
+    if(chan->port_slide || chan->tone_slide_dir)
+    {
+      uint16_t frequency = chan->frequency;
+      uint8_t  octave = chan->octave;
 
-        slide_pitch(&frequency, &octave, (int16_t)chan->port_slide + chan->tone_slide_dir);
+      slide_pitch(&frequency, &octave, (int16_t)chan->port_slide + chan->tone_slide_dir);
 
-        if(chan->tone_slide_dir)
-          limit_tone_slide(&frequency, &octave, chan->tone_slide_dir >= 0, chan->tone_slide_frequency, chan->tone_slide_octave);
+      if(chan->tone_slide_dir)
+        limit_tone_slide(&frequency, &octave, chan->tone_slide_dir >= 0, chan->tone_slide_frequency, chan->tone_slide_octave);
 
-        chan->frequency = frequency;
-        chan->octave = octave;
+      chan->frequency = frequency;
+      chan->octave = octave;
 
-        chan->old_A0 = (frequency & 0xFF);
-        chan->old_B0 = (chan->old_B0 & 0xE0) | (octave << 2) | (frequency >> 8);
+      chan->old_A0 = (frequency & 0xFF);
+      chan->old_B0 = (chan->old_B0 & 0xE0) | (octave << 2) | (frequency >> 8);
 
-        v1_write_pitch(i);
-      }
+      v1_write_pitch(i);
+    }
 
-      /* Process volume slides */
-      if(chan->volume_slide)
-      {
-        int8_t volume = (chan->old_43 & OPL_TOTAL_LEVEL_MASK) ^ OPL_TOTAL_LEVEL_MASK;
-          
-        volume -= chan->volume_slide;
-        if(volume < 0) volume = 0;
+    /* Process volume slides */
+    if(chan->volume_slide)
+    {
+      int8_t volume = (chan->old_43 & OPL_TOTAL_LEVEL_MASK) ^ OPL_TOTAL_LEVEL_MASK;
+        
+      volume -= chan->volume_slide;
+      if(volume < 0) volume = 0;
 
-        set_volume(i, volume);
-      }
+      set_volume(i, volume);
+    }
   }
 }
 

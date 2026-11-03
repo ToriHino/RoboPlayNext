@@ -82,13 +82,13 @@
 
 const uint16_t g_note_frequencies[] = 
 {
-    0x16B, 0x181, 0x198, 0x1B0, 0x1CA, 0x1E5,
-    0x202, 0x220, 0x241, 0x263, 0x287, 0x2AE
+  0x16B, 0x181, 0x198, 0x1B0, 0x1CA, 0x1E5,
+  0x202, 0x220, 0x241, 0x263, 0x287, 0x2AE
 };
 
 const uint8_t g_channel_offsets[] =
 {
-    0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x30, 0x31, 0x32
+  0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x30, 0x31, 0x32
 };
 
 /* V2: size in bytes of the note data that follows a channel byte, indexed by (chanid >> 4) & 7 */
@@ -103,27 +103,27 @@ const uint8_t g_v2_op_regs[5] = { 0x20, 0x40, 0x60, 0x80, 0xE0 };
 
 const uint16_t g_v2_op_offsets[9][4] =
 {
-    { 0x00B, 0x008, 0x003, 0x000 },
-    { 0x00C, 0x009, 0x004, 0x001 },
-    { 0x00D, 0x00A, 0x005, 0x002 },
-    { 0x10B, 0x108, 0x103, 0x100 },
-    { 0x10C, 0x109, 0x104, 0x101 },
-    { 0x10D, 0x10A, 0x105, 0x102 },
-    { 0x113, 0x110, 0x013, 0x010 },
-    { 0x114, 0x111, 0x014, 0x011 },
-    { 0x115, 0x112, 0x015, 0x012 }
+  { 0x00B, 0x008, 0x003, 0x000 },
+  { 0x00C, 0x009, 0x004, 0x001 },
+  { 0x00D, 0x00A, 0x005, 0x002 },
+  { 0x10B, 0x108, 0x103, 0x100 },
+  { 0x10C, 0x109, 0x104, 0x101 },
+  { 0x10D, 0x10A, 0x105, 0x102 },
+  { 0x113, 0x110, 0x013, 0x010 },
+  { 0x114, 0x111, 0x014, 0x011 },
+  { 0x115, 0x112, 0x015, 0x012 }
 };
 
 /* V2: which operators are carriers for each algorithm */
 const bool g_v2_alg_carriers[7][4] =
 {
-    { true, false, false, false },
-    { true, true,  false, false },
-    { true, false, false, false },
-    { true, false, false, true  },
-    { true, false, true,  false },
-    { true, false, true,  true  },
-    { true, true,  true,  true  }
+  { true, false, false, false },
+  { true, true,  false, false },
+  { true, false, false, false },
+  { true, false, false, true  },
+  { true, false, true,  false },
+  { true, false, true,  true  },
+  { true, true,  true,  true  }
 };
 
 /* =========================================================
@@ -132,92 +132,92 @@ const bool g_v2_alg_carriers[7][4] =
 
 typedef struct
 {
-    char    id[16];
-    uint8_t version;
-    uint8_t flags;
+  char    id[16];
+  uint8_t version;
+  uint8_t flags;
 } RAD_HEADER;
 
 typedef struct 
 {
-    uint8_t data[11];
+  uint8_t data[11];
 } RAD_INSTRUMENT;
 
 typedef struct
 {
-    uint8_t  tone_slide_speed;      /* Magnitude, kept between tone slides */
-    int8_t   tone_slide_dir;        /* Signed speed for this line, 0 = no tone slide active */
-    uint16_t tone_slide_frequency;
-    uint8_t  tone_slide_octave;
+  uint8_t  tone_slide_speed;      /* Magnitude, kept between tone slides */
+  int8_t   tone_slide_dir;        /* Signed speed for this line, 0 = no tone slide active */
+  uint16_t tone_slide_frequency;
+  uint8_t  tone_slide_octave;
 
-    int8_t port_slide;
-    int8_t volume_slide;            /* Amount subtracted from the volume every tick */
+  int8_t port_slide;
+  int8_t volume_slide;            /* Amount subtracted from the volume every tick */
 
-    uint8_t instrument_number;
+  uint8_t instrument_number;
 
-    uint16_t frequency;
-    uint8_t  octave;
+  uint16_t frequency;
+  uint8_t  octave;
 
-    uint8_t old_43;
-    uint8_t old_A0;
-    uint8_t old_B0;
+  uint8_t old_43;
+  uint8_t old_A0;
+  uint8_t old_B0;
 } RAD_CHANNEL_DATA;
 
 typedef struct
 {
-    bool    new_data;
+  bool    new_data;
 
-    uint8_t note;
-    uint8_t octave;
+  uint8_t note;
+  uint8_t octave;
 
-    uint8_t instrument_number;
+  uint8_t instrument_number;
 
-    uint8_t command;
-    uint8_t data;
+  uint8_t command;
+  uint8_t data;
 } RAD_NOTE_DATA;
 
 /* ---- V2 data structures ---- */
 
 typedef struct
 {
-    int8_t   port_slide;
-    int8_t   vol_slide;
-    uint16_t tone_slide_freq;
-    uint8_t  tone_slide_oct;
-    uint8_t  tone_slide_speed;
-    int8_t   tone_slide_dir;
+  int8_t   port_slide;
+  int8_t   vol_slide;
+  uint16_t tone_slide_freq;
+  uint8_t  tone_slide_oct;
+  uint8_t  tone_slide_speed;
+  int8_t   tone_slide_dir;
 } RAD2_EFFECTS;
 
 typedef struct
 {
-    RAD2_EFFECTS fx;
-    uint16_t     track;             /* File offset of next line to play, 0 = none */
-    uint16_t     track_start;
-    uint8_t      line;
-    uint8_t      speed;
-    uint8_t      speed_count;
-    int8_t       transpose_octave;
-    int8_t       transpose_note;
-    uint8_t      last_instrument;
+  RAD2_EFFECTS fx;
+  uint16_t     track;             /* File offset of next line to play, 0 = none */
+  uint16_t     track_start;
+  uint8_t      line;
+  uint8_t      speed;
+  uint8_t      speed_count;
+  int8_t       transpose_octave;
+  int8_t       transpose_note;
+  uint8_t      last_instrument;
 } RAD2_RIFF;
 
 typedef struct
 {
-    uint8_t      last_instrument;
-    uint8_t      instrument;        /* 1..127, 0 = none yet */
-    uint8_t      algorithm;         /* Cached from instrument, 7 = MIDI (silent) */
-    uint8_t      op_volume[4];      /* Cached operator volume register values */
-    uint8_t      volume;
-    uint8_t      detune_a;
-    uint8_t      detune_b;
-    uint8_t      key_flags;
-    uint8_t      reg_b0[2];         /* Last value written to 0xB0 (index 0 = 2nd OPL channel, 1 = 1st) */
-    uint8_t      reg_c0[2];         /* Last value written to 0xC0 (same indexing) */
-    uint8_t      reg_20[4];         /* Last value written to the operator multiplier registers */
-    uint16_t     curr_freq;
-    int8_t       curr_octave;
-    RAD2_EFFECTS fx;
-    RAD2_RIFF    riff;
-    RAD2_RIFF    iriff;
+  uint8_t      last_instrument;
+  uint8_t      instrument;        /* 1..127, 0 = none yet */
+  uint8_t      algorithm;         /* Cached from instrument, 7 = MIDI (silent) */
+  uint8_t      op_volume[4];      /* Cached operator volume register values */
+  uint8_t      volume;
+  uint8_t      detune_a;
+  uint8_t      detune_b;
+  uint8_t      key_flags;
+  uint8_t      reg_b0[2];         /* Last value written to 0xB0 (index 0 = 2nd OPL channel, 1 = 1st) */
+  uint8_t      reg_c0[2];         /* Last value written to 0xC0 (same indexing) */
+  uint8_t      reg_20[4];         /* Last value written to the operator multiplier registers */
+  uint16_t     curr_freq;
+  int8_t       curr_octave;
+  RAD2_EFFECTS fx;
+  RAD2_RIFF    riff;
+  RAD2_RIFF    iriff;
 } RAD2_CHANNEL;
 
 /* =========================================================
