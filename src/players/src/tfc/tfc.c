@@ -2,8 +2,6 @@
  * TFC: TurboFM Compiled player implementation for RoboPlay
  */
 
-#include <string.h>
-
 #include "opm.h"
 #include "opm_frequency_to_key.h"
 
@@ -92,7 +90,7 @@ bool load(char *const file_name)
   g_data       = SONG_BASE;
 
   /* Check song signature */
-  const uint8_t signature[] = { {'T', 'F', 'M', 'c', 'o', 'm'} };
+  const uint8_t signature[] = { 'T', 'F', 'M', 'c', 'o', 'm' };
   for(uint8_t i = 0; i < sizeof(signature); i++)
   {
     if(g_tfc_header->signature[i] != signature[i]) return false;
@@ -109,9 +107,6 @@ bool load(char *const file_name)
   g_comment = g_author;
   while(*g_comment) g_comment++;
   g_comment++;
-
-  /* The frequency converter reads its logarithm table from page 3. */
-  memcpy((uint8_t *)LOG2_TABLE, g_log2_table, sizeof(g_log2_table));
 
   return true;
 }

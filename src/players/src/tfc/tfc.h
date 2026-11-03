@@ -29,8 +29,6 @@
 #define GET_UINT8_T     g_data[cursor++]
 #define GET_UINT16_T    read_uint16_be(&cursor)
 
-#define LOG2_TABLE 0xC000
-
 enum
 {
   /* TFC register numbers interpreted by set_register(). */

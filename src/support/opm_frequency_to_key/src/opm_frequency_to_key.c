@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+extern const uint16_t g_log2_table[];
+
 uint8_t g_key_code;
 uint8_t g_key_fraction;
 
@@ -56,13 +58,15 @@ look_up:
     rra
     sla     h
     ld      l,h
-    ld      h,#0xC0                 /* Start of Log2 table */
+    ld      h,#0
+    ld      de,#_g_log2_table
+    add     hl,de
     ld      e,(hl)
-    inc     l
+    inc     hl
     ld      d,(hl)
-    inc     l
+    inc     hl
     ld      c,(hl)
-    inc     l
+    inc     hl
     ld      h,(hl)
     ld      l,c
     sbc     hl,de
