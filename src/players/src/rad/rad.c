@@ -22,7 +22,7 @@ typedef char segment_size_check[(SONG_DATA_SIZE == (1 << SEGMENT_SHIFT)) ? 1 : -
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "Reality ADlib Tracker player V2.0 by RoboSoft Inc.";
+  return "Reality ADlib Tracker player V2.0 by RoboSoft";
 }
 
 /* =========================================================

@@ -23,7 +23,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "FAC SoundTracker player on MSX-AUDIO/MSX-MUSIC V1.0 by RoboSoft Inc.";
+  return "FAC SoundTracker player on MSX-AUDIO/MSX-MUSIC V1.1 by RoboSoft";
 }
 
 /* =========================================================
@@ -340,14 +340,17 @@ bool update(void)
     handle_pitch_bend();
   }
 
-  // Handle FM percussion
-  for(uint8_t i = 0; i < 10; i++)
+  if(g_mus_header->device_id == DEVICE_MUSIC)
   {
-    g_player_interface->write_opll_fm_register(g_percussion_data[i].reg, g_percussion_data[i].data);
-  }
+    // Handle FM percussion
+    for(uint8_t i = 0; i < 10; i++)
+    {
+      g_player_interface->write_opll_fm_register(g_percussion_data[i].reg, g_percussion_data[i].data);
+    }
 
-  if(g_percussion_data[7].data != 0x01) g_percussion_data[7].data -= 0x02;
-  g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
+    if(g_percussion_data[7].data != 0x01) g_percussion_data[7].data -= 0x02;
+    g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
+  }
 
   if(g_pattern_data >= g_song_end) return false;
 

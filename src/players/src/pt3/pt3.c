@@ -20,7 +20,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "ProTracker 3.x / Vortex Tracker II player V1.2 by RoboSoft Inc.";
+  return "ProTracker 3.x / Vortex Tracker II player V1.2 by RoboSoft";
 }
 
 /* =========================================================

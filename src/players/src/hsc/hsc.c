@@ -18,7 +18,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "HSC AdLib Composer player V1.0 by RoboSoft Inc.";
+  return "HSC AdLib Composer player V1.0 by RoboSoft";
 }
 
 /* =========================================================

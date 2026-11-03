@@ -21,7 +21,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "Note OPL3 Music Sequencer player V1.2 by RoboSoft Inc.";
+  return "Note OPL3 Music Sequencer player V1.2 by RoboSoft";
 }
 
 /* =========================================================

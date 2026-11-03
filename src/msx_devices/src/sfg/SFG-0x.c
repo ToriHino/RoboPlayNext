@@ -8,11 +8,13 @@
 #include "vis_hooks.h"
 
 #include "opm.h"
+#include "msx_devices_availability.h"
 #include "sfg/SFG-0x.h"
 
 #define SFG_STATUS_REGISTER  0x3FF1
 #define SFG_ADDRESS_REGISTER 0x3FF0
 #define SFG_DATA_REGISTER    0x3FF1
+#define SFG_BUSY_MAX_POLLS   0xFFFF
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
@@ -25,7 +27,7 @@ static uint8_t g_sfg_value;
 /* ------------------------------------------------------------------ */
 /* Read the status register of the SFG-0x device.                     */
 /* ------------------------------------------------------------------ */
-uint8_t sfg_read_status_register(void) __naked
+static uint8_t sfg_read_status_register_slot(void) __naked
 {
   __asm
     ld   hl, #SFG_STATUS_REGISTER
@@ -35,12 +37,25 @@ uint8_t sfg_read_status_register(void) __naked
   __endasm;
 }
 
+uint8_t sfg_read_status_register(void)
+{
+  if (!g_msx_devices_availability.sfg_available)
+  {
+    return 0;
+  }
+
+  return sfg_read_status_register_slot();
+}
+
 /* ------------------------------------------------------------------ */
 /* Write to a register of the SFG-0x device.                          */
 /* ------------------------------------------------------------------ */
  void sfg_write_register(uint8_t reg, uint8_t value)
 {
-  VIS_OPM(reg, value);
+  if (!g_msx_devices_availability.sfg_available)
+  {
+    return;
+  }
 
   g_sfg_register = reg;
   g_sfg_value = value;
@@ -53,9 +68,20 @@ uint8_t sfg_read_status_register(void) __naked
     call WRSLT
   __endasm;
 
-  while(sfg_read_status_register() & OPM_STATUS_BUSY);
+  uint16_t polls = SFG_BUSY_MAX_POLLS;
+  while (polls && (sfg_read_status_register() & OPM_STATUS_BUSY))
+  {
+    polls--;
+  }
 
-    __asm
+  if (!polls)
+  {
+    return;
+  }
+
+  VIS_OPM(g_sfg_register, g_sfg_value);
+
+  __asm
     ld a, (_g_sfg_value)
     ld e, a
     ld a, (_g_sfg_slot)

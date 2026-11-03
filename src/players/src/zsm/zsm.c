@@ -28,7 +28,7 @@ static uint32_t u24(const uint8_t *p)
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "Commander X16 zsound player V1.2 by RoboSoft Inc.";
+  return "Commander X16 zsound player V1.2 by RoboSoft";
 }
 
 /* =========================================================

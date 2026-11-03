@@ -18,7 +18,7 @@
  * ========================================================= */
 char *get_player_info(void) 
 {
-  return "Sam Coupe E-Tracker Compiled player V1.2 by RoboSoft Inc.";
+  return "Sam Coupe E-Tracker Compiled player V1.2 by RoboSoft";
 }
 
 /* =========================================================

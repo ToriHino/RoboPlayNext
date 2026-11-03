@@ -1,6 +1,6 @@
 /*
  * RoboPlay for MSX
- * Created by RoboSoft Inc. in 2026
+ * Created by RoboSoft in 2026
  */
 
 #ifndef __WAVES_H

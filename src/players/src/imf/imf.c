@@ -18,7 +18,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "id Software Music Format player V1.0 by RoboSoft Inc.";
+  return "id Software Music Format player V1.0 by RoboSoft";
 }
 
 /* =========================================================

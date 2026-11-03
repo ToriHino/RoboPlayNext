@@ -23,7 +23,7 @@
  * ========================================================= */
 char* get_player_info(void)
 {
-  return "EdLib packed module player V1.1 by RoboSoft Inc.";
+  return "EdLib packed module player V1.1 by RoboSoft";
 }
 
 /* =========================================================
