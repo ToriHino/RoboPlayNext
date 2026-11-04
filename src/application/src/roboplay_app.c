@@ -150,7 +150,7 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3))
       label = "OPL3";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))
-      label = "OPL4";
+      label = "OPL4 FM";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2))
       label = "OPL2";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1))
@@ -168,8 +168,8 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
     roboplay_app_add_vis_group(layout, &count, VIS_OPM_BASE, 8, VIS_DITHER, "OPM");
 
   if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4)))
-    roboplay_app_add_vis_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4");
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4)) )
+    roboplay_app_add_vis_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4 WAVE");
 
   if (g_audio_selection.psg_backend != PSG_BACKEND_NONE &&
       (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_PSG) |

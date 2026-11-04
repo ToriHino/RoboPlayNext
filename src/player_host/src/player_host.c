@@ -23,7 +23,6 @@
 char * g_player_name = 0xD000;
 const char * g_extension;
 
-#define PLAYER_PATH_SIZE 64
 #define PLAYER_HOST_INFO_SIZE 128
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
@@ -66,7 +65,7 @@ static void find_player_name(const char* const song_name)
 
   // Now get the full path of the application
   g_player_name[0] = '\0';
-  if(!dos2_get_env("PROGRAM", g_player_name, PLAYER_PATH_SIZE))
+  if(!dos2_get_env("PROGRAM", g_player_name, DOS2_MAX_PATH_SIZE))
   {
     found = strlen(g_player_name) - 1;
     while(g_player_name[found] != '\\' && g_player_name[found] != ':' && found > 0) found--;
@@ -76,7 +75,7 @@ static void find_player_name(const char* const song_name)
   // Place player binaries in the PLAYERS folder beside the application
   path_length = strlen(g_player_name);
   player_path_length = sizeof("PLAYERS\\") - 1 + strlen(g_extension) + sizeof(".PLY") - 1;
-  if(path_length + player_path_length >= PLAYER_PATH_SIZE)
+  if(path_length + player_path_length >= DOS2_MAX_PATH_SIZE)
     dos2_terminate(_INTER);
 
   strcat(g_player_name, "PLAYERS\\");

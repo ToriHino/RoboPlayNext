@@ -37,6 +37,9 @@
 
 #include <stdint.h>
 
+/* MSX-DOS 2 limits a complete pathname to 63 characters, plus the NUL. */
+#define DOS2_MAX_PATH_SIZE 64
+
 /* ------------------------------------------------------------------ */
 /* File infoblock type                                                */
 /* ------------------------------------------------------------------ */

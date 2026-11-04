@@ -41,8 +41,8 @@ volatile __at (GETPNT) uint16_t varGETPNT;
 extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
 /* Temporary buffers used during dialog operations. */
-static char dialog_tmp_selected_name[64];
-static char dialog_tmp_current_dir[64];
+static char dialog_tmp_selected_name[DOS2_MAX_PATH_SIZE];
+static char dialog_tmp_current_dir[DOS2_MAX_PATH_SIZE];
 static char dialog_tmp_tmp[128];
 
 const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
@@ -271,7 +271,7 @@ void dialog_draw_current_path(void)
 	vdp_putch(dos2_get_current_drive() + 'A');
 	vdp_print(2, ":\\");
 
-	char current_dir[64];
+	char current_dir[DOS2_MAX_PATH_SIZE];
 	dos2_get_current_directory(0, current_dir);
 	vdp_print(strlen(current_dir), current_dir);
 	vdp_print(2, " \x87");
@@ -331,9 +331,9 @@ void change_to_selected_dir(const char *name)
 		return;
 	}
 
-	char new_dir[64];
+	char new_dir[DOS2_MAX_PATH_SIZE];
 	memset(new_dir, 0, sizeof(new_dir));
-	char current_dir[64];
+	char current_dir[DOS2_MAX_PATH_SIZE];
 	dos2_get_current_directory(0, current_dir);
 	if (current_dir[0] == '\0')
 	{

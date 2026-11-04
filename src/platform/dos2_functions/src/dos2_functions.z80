@@ -326,14 +326,16 @@ _dos2_define_abort_exit_routine::
 ; Returns:
 ;   A  = 0 on success, DOS error code on failure
 ;
-; Clobbers: AF, HL, DE, BC, IX
+; Clobbers: AF, HL, DE, BC
 ;==============================================================================
 _dos2_get_env::
+        push   ix
         ld     ix, #0
         add    ix, sp
-        ld     b, 2(ix)                 ; B = buf_size high byte (low byte = C = _GENV)
+        ld     b, 4(ix)                 ; B = buf_size low byte
         ld     c, #_GENV
         call   BDOS
+        pop    ix
         pop    hl
         pop    de
         jp     (hl)

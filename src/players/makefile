@@ -3,6 +3,7 @@ include ../../config.env
 CFLAGS += \
 	-I ./include \
 	-I ../include \
+	-I ../data/include \
 	-I ../support/include \
 	-I ../support/opm_frequency_to_key/include
 

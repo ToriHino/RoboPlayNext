@@ -25,11 +25,6 @@ bool player_host_file_exists(const char * const file_name)
 // Open a file for reading and initialize the stream state
 void player_host_file_open(const char * const file_name)
 {
-  if (!file_name)
-  {
-    return;
-  }
-
   if (g_file_open)
   {
     dos2_close();
@@ -47,13 +42,8 @@ void player_host_file_open(const char * const file_name)
 // Open a file from the RoboPlay framework directory for reading
 void player_host_file_open_from_framework(const char * const filename)
 {
-  if (!filename)
-  {
-    return;
-  }
-
   // Construct the full path to the framework file in the DATA folder
-  char full_path[64];
+  char full_path[DOS2_MAX_PATH_SIZE];
   uint16_t path_length;
   uint16_t framework_path_length;
 

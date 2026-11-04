@@ -187,6 +187,39 @@
 #define     OPL_MEMORY_TYPE _BIT          0x02
 #define     OPL_MEMORY_ACCESS_MODE_BIT    0x01
 
+#define OPL_WAVE_MISC                     0x68   /* OPL 4 only */
+#define     OPL_KEY_ON                    0x80
+#define     OPL_DAMP                      0x40
+#define     OPL_LFO_RESET                 0x20
+#define     OPL_OUTPUT_CHANNEL            0x10
+#define     OPL_PAN_POT_MASK              0x0F
+
+/* OPL4 wave voice registers; add the voice number (0-23) to each base. */
+#define OPL_WAVE_TONE_NUMBER              0x08
+#define     OPL4_TONE_NUMBER_BIT8          0x01
+
+#define OPL_WAVE_F_NUMBER                 0x20
+#define     OPL4_F_NUMBER_LOW_MASK         0xFE
+#define     OPL4_F_NUMBER_HIGH_MASK        0x07
+
+#define OPL_WAVE_OCTAVE                   0x38
+#define     OPL4_OCTAVE_MASK               0xF0
+
+#define OPL_WAVE_LEVEL                    0x50
+#define     OPL4_LEVEL_DIRECT_BIT          0x01
+#define     OPL4_LEVEL_MASK                0xFE
+
+#define OPL_WAVE_ATTACK_DECAY1            0x98
+
+#define OPL_WAVE_LEVEL_DECAY2             0xB0
+
+#define OPL_WAVE_RELEASE_CORRECTION       0xC8
+
+#define OPL_WAVE_TREMOLO                  0xE0
+
+#define OPL_WAVE_LFO_VIBRATO              0x80
+#define     OPL4_VIBRATO_DEPTH_MASK        0x07
+
 /* ------------------------------------------------------------------- */
 /* OPL 4 wave memory control registers                                 */              
 /* ------------------------------------------------------------------- */
