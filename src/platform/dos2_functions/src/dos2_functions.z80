@@ -232,10 +232,10 @@ _dos2_seek::
         push   af
         ld     ix, #0
         add    ix, sp
-        ld     e, 6(ix)                 ; DE = offset low word
-        ld     d, 7(ix)
-        ld     l, 8(ix)                 ; HL = offset high word
-        ld     h, 9(ix)
+        ld     l, 6(ix)                 ; HL = offset low word
+        ld     h, 7(ix)
+        ld     e, 8(ix)                 ; DE = offset high word
+        ld     d, 9(ix)
         ld     a, (_file_handle)
         ld     b, a                     ; B = handle tracked by dos2_open
         ld     a, 1(ix)                 ; A = seek mode

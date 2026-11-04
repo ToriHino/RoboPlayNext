@@ -113,8 +113,9 @@ bool load(const char *file_name)
 
   g_player_interface->file_open(file_name);
 
-  //g_player_interface->file_seek(7, FILE_SEEK_START); TODO
-  g_player_interface->file_read(SONG_BASE, 7);
+  // Skip the first 7 bytes of the MUS file, which contain the 'BLOAD' header
+  g_player_interface->file_seek(7, FILE_SEEK_START); 
+  
   g_player_interface->file_read(SONG_BASE, SONG_DATA_SIZE);
 
   g_player_interface->file_close();
@@ -397,7 +398,9 @@ bool load_sample_kit(const char* file_name, const char* extension)
     result = true;
 
     g_player_interface->file_open(sample_kit_name);
-    g_player_interface->file_read((void *)READ_BUFFER, 7);
+
+    // Skip the first 7 bytes of the sample kit file, which contain the 'BLOAD' header
+    g_player_interface->file_seek(7, FILE_SEEK_START); 
 
     for(int i = 0; i < 4; i++)
     {

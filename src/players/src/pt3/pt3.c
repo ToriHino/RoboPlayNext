@@ -7,8 +7,6 @@
 #include "player_interface.h"
 #include "pt3.h"
 
-#define READ_BUFFER       0xC000
-
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
@@ -51,9 +49,9 @@ char* get_song_author(void)
 char* get_song_description(void)
 {
   if(g_pt3[1].valid)
-    return "6 Channels";
+    return "6 PSG Channels used";
   else
-    return "3 Channels";
+    return "3 PSG Channels used";
 }
 
 /* =========================================================
@@ -87,7 +85,6 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(char *const file_name)
 {
-  g_pt3 = (PT3*)READ_BUFFER;
   g_pt3[MAIN_PT3].valid = false;
   g_pt3[SUB_PT3].valid = false;
  

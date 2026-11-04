@@ -15,6 +15,7 @@
 #include "player_host.h"
 
 #define PLAYER_DIALOG_TEXT_SIZE 70
+#define PLAYER_DIALOG_DESCRIPTION_SIZE 128
 #define AUDIO_TYPE_BIT(type)   ((uint16_t)1 << (type))
 
 static uint8_t keys[KBD_NUM_ROWS];
@@ -28,6 +29,7 @@ typedef struct
   char player[PLAYER_DIALOG_TEXT_SIZE];
   char title[PLAYER_DIALOG_TEXT_SIZE];
   char author[PLAYER_DIALOG_TEXT_SIZE];
+  char description[PLAYER_DIALOG_DESCRIPTION_SIZE];
 } ROBOPLAY_APP_PLAYER_INFO;
 
 static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
@@ -49,13 +51,13 @@ static void roboplay_app_draw_memory_info(void)
 /* Copy a string into a dialog text buffer, ensuring it is            */
 /* null-terminated.                                                   */
 /* ------------------------------------------------------------------ */
-static void roboplay_app_copy_dialog_text(char *destination, const char *source)
+static void roboplay_app_copy_dialog_text(char *destination, uint8_t destination_size, const char *source)
 {
   uint8_t copied = 0;
 
-  if (source)
+  if (source && destination_size)
   {
-    while (copied < PLAYER_DIALOG_TEXT_SIZE - 1 && source[copied])
+    while (copied < destination_size - 1 && source[copied])
     {
       destination[copied] = source[copied];
       copied++;
@@ -73,12 +75,14 @@ static void roboplay_app_copy_dialog_text(char *destination, const char *source)
 static void roboplay_app_show_player_info(void)
 {
   // Copy player information into the dialog buffers
-  roboplay_app_copy_dialog_text(g_player_dialog_info.player, player_host_get_player_info());
-  roboplay_app_copy_dialog_text(g_player_dialog_info.title, player_host_get_song_title());
-  roboplay_app_copy_dialog_text(g_player_dialog_info.author, player_host_get_song_author());
+  roboplay_app_copy_dialog_text(g_player_dialog_info.player, sizeof(g_player_dialog_info.player), player_host_get_player_info());
+  roboplay_app_copy_dialog_text(g_player_dialog_info.title, sizeof(g_player_dialog_info.title), player_host_get_song_title());
+  roboplay_app_copy_dialog_text(g_player_dialog_info.author, sizeof(g_player_dialog_info.author), player_host_get_song_author());
+  roboplay_app_copy_dialog_text(g_player_dialog_info.description, sizeof(g_player_dialog_info.description), player_host_get_song_description());
 
   // Draw the player information in the dialog
   dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
+  dialog_draw_song_description(g_player_dialog_info.description);
 
   // Update memory info after loading a new song
   roboplay_app_draw_memory_info();
@@ -259,6 +263,8 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 
   // Stop timers and re-enable interrupts after playback ends
   timers_stop();
+  dialog_clear_loading_status();
+  dialog_clear_song_description();
 }
 
 /* ------------------------------------------------------------------ */

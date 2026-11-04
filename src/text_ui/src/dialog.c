@@ -116,6 +116,22 @@ static const DIALOG_DEVICE_ENTRY dialog_device_table[] =
 typedef char dialog_device_table_size_check[
 	(sizeof(dialog_device_table) / sizeof(dialog_device_table[0]) == DIALOG_DEVICE_COUNT) ? 1 : -1];
 
+#define DIALOG_LOADING_STATUS_COLUMN 20
+#define DIALOG_LOADING_STATUS_FIRST_ROW 10
+#define DIALOG_LOADING_STATUS_WIDTH 44
+#define DIALOG_LOADING_STATUS_MAX_LINES 4
+#define DIALOG_LOADING_STATUS_LAST_ROW \
+	(DIALOG_LOADING_STATUS_FIRST_ROW + DIALOG_LOADING_STATUS_MAX_LINES - 1)
+#define DIALOG_LOADING_STATUS_NO_ACTIVE_ROW 0xFF
+
+#define DIALOG_SONG_DESCRIPTION_FIRST_ROW (DIALOG_LOADING_STATUS_LAST_ROW + 2)
+#define DIALOG_SONG_DESCRIPTION_LAST_ROW 18
+
+static uint8_t dialog_loading_status_next_row = DIALOG_LOADING_STATUS_FIRST_ROW;
+static uint8_t dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
+static uint8_t dialog_loading_status_length;
+static char dialog_loading_status_text[DIALOG_LOADING_STATUS_WIDTH];
+
 /* ------------------------------------------------------------------ */
 /* Used-device rules                                                  */
 /*                                                                    */
@@ -245,7 +261,12 @@ void dialog_draw_main(void)
 	vdp_write_byte('\x95', 19*80+64);
 
   /* Horizontal separator below visualizer */
-  VDP_HLINE_AT(20, 9, 44, '\x17');
+  VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, DIALOG_LOADING_STATUS_FIRST_ROW - 1,
+               DIALOG_LOADING_STATUS_WIDTH, '\x17');
+
+  /* Horizontal separator below status field */
+  VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, DIALOG_LOADING_STATUS_LAST_ROW + 1,
+               DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
 	/* Author of RoboPlay */
 	VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr);
@@ -669,6 +690,148 @@ void dialog_draw_player_info(const char *player, const char *title, const char *
 	VDP_PRINT_AT(10, 20, strlen(player), player);
 	VDP_PRINT_AT(10, 21, strlen(title), title);
 	VDP_PRINT_AT(10, 22, strlen(author), author);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_draw_song_description                                       */
+/*                                                                    */
+/* Draws a wrapped song description below the loading-status area.    */
+/* ------------------------------------------------------------------ */
+void dialog_draw_song_description(const char *description)
+{
+	uint8_t row;
+	uint8_t length;
+	char line[DIALOG_LOADING_STATUS_WIDTH];
+
+	if (!description)
+		description = "";
+
+	for (row = DIALOG_SONG_DESCRIPTION_FIRST_ROW; row <= DIALOG_SONG_DESCRIPTION_LAST_ROW; row++)
+	{
+		length = 0;
+		while (*description && *description != '\n' && length < sizeof(line))
+			line[length++] = *description++;
+		if (*description == '\n')
+			description++;
+
+		VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
+		if (length)
+		{
+			vdp_locate(DIALOG_LOADING_STATUS_COLUMN, row);
+			vdp_print(length, line);
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_show_loading_status                                         */
+/*                                                                    */
+/* Displays a loading message below the visualizer.                  */
+/* ------------------------------------------------------------------ */
+void dialog_show_loading_status(const char *prefix, const char *filename)
+{
+	uint8_t column = DIALOG_LOADING_STATUS_COLUMN;
+	uint8_t row;
+	const char *name = filename;
+	const char *p;
+	uint8_t length = 0;
+
+	if (!prefix)
+		prefix = "";
+	if (!filename)
+		filename = "";
+
+	for (p = filename; *p; p++)
+	{
+		if (*p == '\\' || *p == '/')
+			name = p + 1;
+	}
+
+	if (dialog_loading_status_next_row > DIALOG_LOADING_STATUS_LAST_ROW)
+	{
+		dialog_clear_loading_status();
+	}
+
+	row = dialog_loading_status_next_row++;
+	dialog_loading_status_active_row = row;
+
+	while (*prefix && length < sizeof(dialog_loading_status_text))
+		dialog_loading_status_text[length++] = *prefix++;
+	while (*name && length < sizeof(dialog_loading_status_text))
+		dialog_loading_status_text[length++] = *name++;
+	dialog_loading_status_length = length;
+
+	VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
+	while (length)
+	{
+		vdp_locate(column++, row);
+		vdp_putch(dialog_loading_status_text[dialog_loading_status_length - length]);
+		length--;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_mark_loading_status_done                                    */
+/*                                                                    */
+/* Appends a completion marker to the most recently displayed file.  */
+/* ------------------------------------------------------------------ */
+void dialog_mark_loading_status_done(void)
+{
+	static const char done_text[] = " ...Done";
+	uint8_t i;
+	uint8_t length = dialog_loading_status_length;
+	uint8_t column = DIALOG_LOADING_STATUS_COLUMN;
+
+	if (dialog_loading_status_active_row == DIALOG_LOADING_STATUS_NO_ACTIVE_ROW)
+		return;
+
+	if (length > DIALOG_LOADING_STATUS_WIDTH - (sizeof(done_text) - 1))
+		length = DIALOG_LOADING_STATUS_WIDTH - (sizeof(done_text) - 1);
+
+	VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, dialog_loading_status_active_row,
+	             DIALOG_LOADING_STATUS_WIDTH, ' ');
+	for (i = 0; i < length; i++)
+	{
+		vdp_locate(column++, dialog_loading_status_active_row);
+		vdp_putch(dialog_loading_status_text[i]);
+	}
+	for (i = 0; i < sizeof(done_text) - 1; i++)
+	{
+		vdp_locate(column++, dialog_loading_status_active_row);
+		vdp_putch(done_text[i]);
+	}
+
+	dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_clear_loading_status                                        */
+/*                                                                    */
+/* Clears the loading message below the visualizer.                   */
+/* ------------------------------------------------------------------ */
+void dialog_clear_loading_status(void)
+{
+	uint8_t row;
+
+	for (row = DIALOG_LOADING_STATUS_FIRST_ROW; row <= DIALOG_LOADING_STATUS_LAST_ROW; row++)
+		VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
+
+	dialog_loading_status_next_row = DIALOG_LOADING_STATUS_FIRST_ROW;
+	dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
+	dialog_loading_status_length = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_clear_song_description                                      */
+/*                                                                    */
+/* Clears the song description without touching its separator.        */
+/* ------------------------------------------------------------------ */
+void dialog_clear_song_description(void)
+{
+	uint8_t row;
+
+	for (row = DIALOG_SONG_DESCRIPTION_FIRST_ROW; row <= DIALOG_SONG_DESCRIPTION_LAST_ROW; row++)
+		VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
 }
 
 /* ------------------------------------------------------------------ */

@@ -6,10 +6,13 @@
 
 #include "player_host_memory.h"
 #include "player_host_file.h"
+#include "page_mapping.h"
+#include "dialog.h"
 
 static bool g_file_open = false;
 static uint32_t g_file_position = 0;
 static uint32_t g_file_size = 0;
+static char g_loading_filename[DOS2_MAX_PATH_SIZE];
 
 // Check if a file exists by attempting to find it using the DOS2 API
 bool player_host_file_exists(const char * const file_name)
@@ -25,11 +28,30 @@ bool player_host_file_exists(const char * const file_name)
 // Open a file for reading and initialize the stream state
 void player_host_file_open(const char * const file_name)
 {
+  uint8_t filename_length = 0;
+
   if (g_file_open)
   {
     dos2_close();
     g_file_open = false;
+    page_mapping_restore_application_pages();
+    dialog_mark_loading_status_done();
+    page_mapping_activate_player_pages();
   }
+
+  if (file_name)
+  {
+    while (filename_length < sizeof(g_loading_filename) - 1 && file_name[filename_length])
+    {
+      g_loading_filename[filename_length] = file_name[filename_length];
+      filename_length++;
+    }
+  }
+  g_loading_filename[filename_length] = '\0';
+
+  page_mapping_restore_application_pages();
+  dialog_show_loading_status("Loading: ", g_loading_filename);
+  page_mapping_activate_player_pages();
 
   if (dos2_open(O_RDONLY, file_name) == _OK)
   {
@@ -92,6 +114,9 @@ void player_host_file_close(void)
   {
     dos2_close();
     g_file_open = false;
+    page_mapping_restore_application_pages();
+    dialog_mark_loading_status_done();
+    page_mapping_activate_player_pages();
   }
 }
 

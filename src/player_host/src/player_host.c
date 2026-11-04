@@ -19,6 +19,7 @@
 #include "player_host_stream.h"
 
 #include "page_mapping.h"
+#include "dialog.h"
 
 char * g_player_name = 0xD000;
 const char * g_extension;
@@ -30,6 +31,7 @@ MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
 static char g_player_info[PLAYER_HOST_INFO_SIZE];
 static char g_song_title[PLAYER_HOST_INFO_SIZE];
 static char g_song_author[PLAYER_HOST_INFO_SIZE];
+static char g_song_description[PLAYER_HOST_INFO_SIZE];
 
 void player_host_init(void)
 {
@@ -146,6 +148,14 @@ char *player_host_get_song_author(void)
   return result;
 }
 
+char *player_host_get_song_description(void)
+{
+  page_mapping_activate_player_pages();
+  char *result = player_host_copy_player_string(g_song_description, g_player_interface->get_song_description());
+  page_mapping_restore_application_pages();
+  return result;
+}
+
 void player_host_rewind(const uint8_t subsong)
 {
   page_mapping_activate_player_pages();
@@ -164,6 +174,7 @@ bool player_host_update(void)
 void player_host_load_player(const char* const song_name)
 {
   find_player_name(song_name);
+  dialog_show_loading_status("Loading player: ", g_player_name);
 
   // Map player pages while loading and configuring the player
   page_mapping_activate_player_pages();
@@ -180,6 +191,10 @@ void player_host_load_player(const char* const song_name)
   {
     dos2_terminate(_INTER);
   }
+
+  page_mapping_restore_application_pages();
+  dialog_mark_loading_status_done();
+  page_mapping_activate_player_pages();
 
   // Bind the player interface to the RoboPlay framework
   player_host_memory_bind_player_interface();
