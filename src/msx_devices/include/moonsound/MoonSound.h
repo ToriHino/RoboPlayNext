@@ -61,6 +61,7 @@ void    moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t val
 uint8_t moonsound_read_fm_register_array_1(const uint8_t reg);
 
 void moonsound_write_wave_register(const uint8_t reg, const uint8_t value);
+uint8_t moonsound_read_wave_register(const uint8_t reg);
 void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size);
 
 #endif /* __MOONSOUND_H */

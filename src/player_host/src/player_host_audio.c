@@ -109,6 +109,7 @@ typedef struct
   uint8_t (*read_fm_1)(const uint8_t reg);
   uint8_t (*read_status)(void);
   void    (*write_wave)(const uint8_t reg, const uint8_t value);
+  uint8_t (*read_wave)(const uint8_t reg);
   void    (*write_wave_data)(const uint8_t * const data, const uint16_t size);
   void    (*wait_wave_load)(void);
 } HOST_OPL_OPS;
@@ -130,6 +131,7 @@ static const HOST_OPL_OPS g_opl_ops_none =
   stub_read_register,
   stub_read_status,
   stub_write_register,
+  stub_read_register,
   stub_write_data,
   stub_wait
 };
@@ -143,6 +145,7 @@ static const HOST_OPL_OPS g_opl_ops_msx_audio =
   stub_read_register,
   msx_audio_read_status,
   stub_write_register,
+  stub_read_register,
   stub_write_data,
   stub_wait
 };
@@ -155,6 +158,7 @@ static const HOST_OPL_OPS g_opl_ops_moonsound =
   moonsound_read_fm_register_array_1,
   moonsound_read_status_register,
   moonsound_write_wave_register,
+  moonsound_read_wave_register,
   moonsound_write_wave_data,
   moonsound_wait_for_wave_load
 };
@@ -182,6 +186,7 @@ static void player_host_bind_opl(const OPL_BACKEND backend)
   g_player_interface->read_opl_fm_register_1 = ops->read_fm_1;
   g_player_interface->read_opl_status = ops->read_status;
   g_player_interface->write_opl_wave_register = ops->write_wave;
+  g_player_interface->read_opl_wave_register = ops->read_wave;
   g_player_interface->write_opl_wave_data = ops->write_wave_data;
   g_player_interface->wait_for_opl_wave_load = ops->wait_wave_load;
 }

@@ -298,6 +298,11 @@ typedef struct
   void (*write_opl_wave_register)(const uint8_t reg, const uint8_t value);
 
   /*
+   * Reads a value from an OPL Wave register.
+   */
+  void (*read_opl_wave_register)(const uint8_t reg, uint8_t* const value);
+
+  /*
    * Write sample data to the OPL4 sample memory.
    */
   void (*write_opl_wave_data)(const uint8_t* const data, const uint16_t size);

@@ -222,6 +222,22 @@ void moonsound_write_wave_register(const uint8_t reg, const uint8_t value)
 }
 
 /* ------------------------------------------------------------------ */
+/* Read from a Wave register.                                         */
+/* ------------------------------------------------------------------ */
+uint8_t moonsound_read_wave_register(const uint8_t reg)
+{
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return 0;
+  }
+
+  moonsound_wave_reg = reg;
+
+  OPL4_WAIT
+  return moonsound_wave_data;
+}
+
+/* ------------------------------------------------------------------ */
 /* Stream 'size' bytes of sample data into OPL4 wave memory starting  */ 
 /* at the current address pointer.                                    */
 /* ------------------------------------------------------------------ */
