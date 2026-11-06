@@ -84,6 +84,8 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+
   /* The volume table and the instruments live in their own segment */
   g_inst_vol_segment = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(g_inst_vol_segment);
@@ -97,8 +99,6 @@ bool load(const char *file_name)
     g_player_interface->file_close();
     return false;
   }
-
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
 
   if((g_sop_header.major_version != '\0') || (g_sop_header.minor_version != '\1'))
   {

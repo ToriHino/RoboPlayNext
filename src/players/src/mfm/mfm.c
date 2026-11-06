@@ -91,10 +91,10 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+
   if(!load_song_data(file_name)) return false;
   if(!load_wave_kit(file_name)) return false;
-
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
 
   g_waves_segment = g_player_interface->memory_allocate_segment();
   g_player_interface->memory_activate_segment(g_waves_segment);

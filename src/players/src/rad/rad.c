@@ -85,6 +85,8 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char* file_name)
 {    
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+
   g_player_interface->file_open(file_name);
   g_file_data = SONG_BASE;
   
@@ -112,8 +114,6 @@ bool load(const char* file_name)
   }
 
   g_player_interface->file_close();
-
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
 
   g_file_size = (uint16_t)(g_segment_index - 1) * SONG_DATA_SIZE + bytes_read;
 
