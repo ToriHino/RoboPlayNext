@@ -6,8 +6,8 @@
 #ifndef __WAVES_H
 #define __WAVES_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* =========================================================
  * Constants

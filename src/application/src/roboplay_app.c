@@ -217,11 +217,9 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
 
-
   vis_group_count = roboplay_app_build_vis_layout(vis_layout);
   if (vis_group_count)
     vis_init(vis_layout, vis_group_count, 3);
-
 
   // Start the timers to control playback timing
   timers_start();

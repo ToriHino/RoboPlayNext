@@ -11,7 +11,6 @@
  * Constants
  * ========================================================= */
 
-
 #define VOLUME_TABLE_BASE SONG_BASE_ADDRESS
 #define VOLUME_TABLE_SIZE 0x2000
 
