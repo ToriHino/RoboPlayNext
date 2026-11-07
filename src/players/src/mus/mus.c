@@ -2,7 +2,7 @@
  * MUS: FAC SoundTracker player implementation for RoboPlay
  */
 
-#define READ_BUFFER 0xC000
+#define READ_BUFFER      0xC000
 #define READ_BUFFER_SIZE 0x1000
 
 #include <string.h>
@@ -193,7 +193,7 @@ void rewind(int8_t subsong)
     }
     else if(i < FIRST_DRUM_CHANNEL)           
     {
-      g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(i), g_mus_header->instrument_volume_music[i]);
+      g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(i), g_mus_header->instrument_volume_music[i]);
     }
 
     g_mus_status_table[i].note_active = false;
@@ -217,11 +217,11 @@ void rewind(int8_t subsong)
     g_percussion_data[1].data = 0x57;
     g_percussion_data[2].reg  = OPLL_REG_FNUM_LOW(OPLL_RHYTHM_CYMBAL_HIHAT);
     g_percussion_data[2].data = 0xaa;
-    g_percussion_data[3].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_BASSDRUM);
+    g_percussion_data[3].reg  = OPLL_REG_INST_VOLUME(OPLL_RHYTHM_BASSDRUM);
     g_percussion_data[3].data = 0xf0;
-    g_percussion_data[4].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM);
+    g_percussion_data[4].reg  = OPLL_REG_INST_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM);
     g_percussion_data[4].data = 0x70;
-    g_percussion_data[5].reg  = OPLL_REG_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT);
+    g_percussion_data[5].reg  = OPLL_REG_INST_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT);
     g_percussion_data[5].data = 0x0f;
     g_percussion_data[6].reg  = OPLL_REG_KEYON_BLOCK(OPLL_RHYTHM_BASSDRUM);
     g_percussion_data[6].data = 0x05;
@@ -618,7 +618,7 @@ void change_volume(uint8_t channel, uint8_t data)
   else
   {
     value = (g_mus_header->instrument_volume_music[channel] & 0xf0) | (data >> 2);
-    g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(channel), value);
+    g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(channel), value);
   }
 }
 

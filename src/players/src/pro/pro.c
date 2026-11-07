@@ -449,11 +449,11 @@ void activate_instrument(uint8_t channel)
     for(uint8_t i = 0; i < INSTRUMENT_LENGTH; i++)
       g_player_interface->write_opll_fm_register(i, g_original_instrument[i]);
 
-    g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(channel), volume);
+    g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(channel), volume);
   }
   else
   {
-    g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(channel), (instrument << 4) + volume);
+    g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(channel), (instrument << 4) + volume);
   }
 }
 
@@ -491,9 +491,9 @@ void set_drum_volumes(uint8_t volume)
   g_player_interface->write_opll_fm_register(OPLL_REG_RHYTHM_MODE, 0x00);
 
   uint8_t value = ~(((volume << 4) & 0xF0) | volume);
-  g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(OPLL_RHYTHM_BASSDRUM), value);
-  g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM), value);
-  g_player_interface->write_opll_fm_register(OPLL_REG_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT), value);
+  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_BASSDRUM), value);
+  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM), value);
+  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT), value);
 }
 
 /*

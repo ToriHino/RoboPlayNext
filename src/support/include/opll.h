@@ -133,6 +133,6 @@
 #define OPLL_REG_INSTRUMENT(ch)        (OPLL_REG_INSTRUMENT_BASE + (ch))
 #define OPLL_REG_FNUM_LOW(ch)          (OPLL_REG_FNUM_LOW_BASE + (ch))
 #define OPLL_REG_KEYON_BLOCK(ch)       (OPLL_REG_KEYON_BLOCK_BASE + (ch))
-#define OPLL_REG_VOLUME(ch)            (OPLL_REG_VOLUME_BASE + (ch))
+#define OPLL_REG_INST_VOLUME(ch)       (OPLL_REG_VOLUME_BASE + (ch))
 
 #endif /* __OPLL_H */

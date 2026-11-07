@@ -80,7 +80,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified MUS file and sample kit files.
+ * Loads the specified PT3 file and sample kit files.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(char *const file_name)

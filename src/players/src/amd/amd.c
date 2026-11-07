@@ -338,7 +338,7 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
-static uint8_t read_byte(void)
+ static uint8_t read_byte(void)
 {
   if(s_read_pos == s_read_len)
   {

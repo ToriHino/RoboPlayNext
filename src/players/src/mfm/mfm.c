@@ -86,7 +86,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified SOP file.
+ * Loads the specified MFM file.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(const char *file_name)
