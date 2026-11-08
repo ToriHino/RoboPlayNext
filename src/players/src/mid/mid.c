@@ -24,7 +24,7 @@
  * ========================================================= */
 const char* get_player_info(void)
 {
-  return "Standard MIDI file player (OPL4 Wave) V1.3 by RoboSoft Inc.";
+  return "Standard MIDI file player (OPL4 Wave) V1.3 by RoboSoft";
 }
 
 /* =========================================================

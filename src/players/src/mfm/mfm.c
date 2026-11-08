@@ -23,7 +23,7 @@
  * ========================================================= */
 const char* get_player_info(void)
 {
-  return "MoonBlaster FM player V1.1 by RoboSoft Inc.";
+  return "MoonBlaster FM player V1.1 by RoboSoft";
 }
 
 /* =========================================================
