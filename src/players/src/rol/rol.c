@@ -58,8 +58,7 @@ uint8_t get_subsongs(void)
 
 float get_refresh_rate(void)
 {
-  return 20.0;
-  //return (float)(g_refresh_q8_8 >> 8);
+  return (float)(g_refresh_q8_8 >> 8);
 }
 
 
@@ -541,7 +540,7 @@ static void set_rhythm_mode(uint8_t mode)
  * Computed in Q8.8 fixed-point throughout.
  * ========================================================= */
 
-static void update_refresh(uint16_t multiplier_q8_8)
+ static void update_refresh(uint16_t multiplier_q8_8)
 {
   uint16_t tick_beat;
   uint32_t result;
@@ -549,19 +548,15 @@ static void update_refresh(uint16_t multiplier_q8_8)
   tick_beat = g_ticks_per_beat;
   if (tick_beat > ROL_MAX_TICK_BEAT) tick_beat = ROL_MAX_TICK_BEAT;
 
-  /* result = (tick_beat * basic_tempo_q8_8 * multiplier_q8_8) / (60 * 65536)
-    *   i.e. frequency in Hz = (BPM / 60) * tickBeat * mult
-    * Fixed-point: BPM_q88 * tickBeat * mult_q88 / (60 << 16) */
+  /* (tick * basic_q8_8 * mult_q8_8) / (60 * 256)  →  freq * 256  (Q8.8) */
   result = (uint32_t)tick_beat
-          * (uint32_t)g_basic_tempo_q8_8
-          * (uint32_t)multiplier_q8_8;
+         * (uint32_t)g_basic_tempo_q8_8
+         * (uint32_t)multiplier_q8_8;
 
-  /* Divide by 60*65536 = 3932160 with rounding.
-    * First >>8 to keep numbers manageable, then / (60*256). */
-  result >>= 8;                         /* now effectively divided by 256 */
-  result = (result + 7680u) / 15360u;   /* / (60*256) with rounding */
+  result >>= 8;                       /* /256 → tick * basic_q * mult */
+  result = (result + 30u) / 60u;      /* /60 with rounding → freq*256 */
 
-  /* result <= ~1092 here, so it always fits in 16 bits (no clamp needed) */
+  if (result > 0xFFFF) result = 0xFFFF;   /* safety (optional) */
   g_refresh_q8_8 = (uint16_t)result;
 }
 
