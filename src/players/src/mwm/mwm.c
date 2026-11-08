@@ -21,7 +21,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char* get_player_info(void)
+const char* get_player_info(void)
 {
   return "MoonBlaster Wave player V1.1 by RoboSoft Inc.";
 }
@@ -31,7 +31,7 @@ char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_title(void)
+const char* get_song_title(void)
 {
   return g_song_name;
 }
@@ -41,7 +41,7 @@ char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-char* get_song_author(void)
+const char* get_song_author(void)
 {
   return "-";
 }
@@ -51,7 +51,7 @@ char* get_song_author(void)
  *
  * Returns the description of the currently loaded song.
  * ========================================================= */
-char* get_song_description(void)
+const char* get_song_description(void)
 {
   return g_wave_kit_name;
 }

@@ -54,9 +54,9 @@ typedef struct
   /* -------------------------------------------------------------------------
    * Player identification and version
    * ---------------------------------------------------------------------- */
-  char signature[10]; // Always "ROBOPLAYER" in ASCII
-  uint8_t major_version;
-  uint8_t minor_version;
+  const char signature[10]; // Always "ROBOPLAYER" in ASCII
+  const uint8_t major_version;
+  const uint8_t minor_version;
 
   /* -------------------------------------------------------------------------
    * Song and player information — implemented by the player
@@ -65,25 +65,25 @@ typedef struct
   /*
    * Get descriptive information about the loaded player
    */
-  char *get_player_info(void);
+  const char *get_player_info(void);
 
   /*
    * Get the song tile of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  char *get_song_title(void);
+  const char *get_song_title(void);
 
   /*
    * Get the song author of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  char *get_song_author(void);
+  const char *get_song_author(void);
 
   /*
    * Get additional description of the song currently loaded. When the music format does not
    * support meta data, the player can fill in additional data or returns a '-' string.
    */
-  char *get_song_description(void);
+  const char *get_song_description(void);
 
   /*
    * Returns the number of subsongs

@@ -158,90 +158,90 @@ enum
 // Structure representing the header of a D00 file
 typedef struct 
 {
-    char id[D00_HEADER_ID_LENGTH]; /* "JCH\x26\x02\x66" for versions 2-4 */
-    uint8_t type;
+  char id[D00_HEADER_ID_LENGTH]; /* "JCH\x26\x02\x66" for versions 2-4 */
+  uint8_t type;
 
-    uint8_t version;
-    uint8_t speed;
-    int8_t  subsongs;
+  uint8_t version;
+  uint8_t speed;
+  int8_t  subsongs;
 
-    uint8_t soundcard;
+  uint8_t soundcard;
 
-    char    songname[D00_NAME_LENGTH];
-    char    author[D00_NAME_LENGTH];
-    char    dummy[D00_NAME_LENGTH];
+  char    songname[D00_NAME_LENGTH];
+  char    author[D00_NAME_LENGTH];
+  char    dummy[D00_NAME_LENGTH];
 
-    uint16_t arrangement_data;
-    uint16_t sequence_data;
-    uint16_t instrument_data;
-    uint16_t song_description;
-    uint16_t spfx_data;
-    uint16_t endmark;
+  uint16_t arrangement_data;
+  uint16_t sequence_data;
+  uint16_t instrument_data;
+  uint16_t song_description;
+  uint16_t spfx_data;
+  uint16_t endmark;
 } D00_HEADER;
 
 // Structure representing the header of a D00 v1 file
 typedef struct
 {
-    uint8_t version;
-    uint8_t speed;
-    int8_t  subsongs;
+  uint8_t version;
+  uint8_t speed;
+  int8_t  subsongs;
 
-    uint16_t arrangement_data;
-    uint16_t sequence_data;
-    uint16_t instrument_data;
-    uint16_t song_description;
-    uint16_t lpulptr;
-    uint16_t endmark;   
+  uint16_t arrangement_data;
+  uint16_t sequence_data;
+  uint16_t instrument_data;
+  uint16_t song_description;
+  uint16_t lpulptr;
+  uint16_t endmark;   
 } D00_HEADER_V1;
 
 // Structure representing a single event in a D00 pattern
 typedef struct
 {
-    bool      key, sequence_end;
-    uint16_t *order_list, order_pos, pattern_pos;
-    uint16_t  del, speed, rhcount, irhcount;
-    uint16_t  freq, inst;
-    uint16_t  spfx, ispfx;
-    int16_t   transpose, slide, slideval, vibspeed;
-    uint8_t   vol, vibdepth, fxdel, modvol, cvol, levpuls, frameskip, nextnote, note, ilevpuls, trigger, fxflag;
+  bool      key, sequence_end;
+  uint16_t *order_list, order_pos, pattern_pos;
+  uint16_t  del, speed, rhcount, irhcount;
+  uint16_t  freq, inst;
+  uint16_t  spfx, ispfx;
+  int16_t   transpose, slide, slideval, vibspeed;
+  uint8_t   vol, vibdepth, fxdel, modvol, cvol, levpuls, frameskip, nextnote, note, ilevpuls, trigger, fxflag;
 } CHANNEL_DATA;
 
 // Structure representing an instrument in a D00 file
 typedef struct 
 {
-    uint8_t data[11];
-    uint8_t tunelev;
-    uint8_t timer;
-    uint8_t sr;
-    uint8_t dummy[2];
+  uint8_t data[11];
+  uint8_t tunelev;
+  uint8_t timer;
+  uint8_t sr;
+  uint8_t dummy[2];
 } INSTRUMENT_DATA;
 
 // Structure representing a special effect in a D00 file
 typedef struct
 {
-    uint16_t instnr;
-    int8_t   halfnote;
-    uint8_t  modlev;
-    int8_t   modlevadd;
-    uint8_t  duration;
-    uint16_t ptr;
+  uint16_t instnr;
+  int8_t   halfnote;
+  uint8_t  modlev;
+  int8_t   modlevadd;
+  uint8_t  duration;
+  uint16_t ptr;
 } SPFX_DATA;
 
 // Structure representing a level pulse in a D00 file
 typedef struct
 {
-    uint8_t level;
-    int8_t  voladd;
-    uint8_t duration;
-    uint8_t ptr;
+  uint8_t level;
+  int8_t  voladd;
+  uint8_t duration;
+  uint8_t ptr;
 } LEVEL_PULSE_DATA;
 
 // Structure representing the arrangement of a D00 file
 typedef struct
 {
-    uint16_t ptr[NR_OF_CHANNELS];
-    uint8_t  volume[NR_OF_CHANNELS];
-    uint8_t  dummy[5];             /* Reserved bytes in the on-disk arrangement. */
+  uint16_t ptr[NR_OF_CHANNELS];
+  uint8_t  volume[NR_OF_CHANNELS];
+  uint8_t  dummy[5];             /* Reserved bytes in the on-disk arrangement. */
 } ARRANGEMENT;
 
 /* =========================================================

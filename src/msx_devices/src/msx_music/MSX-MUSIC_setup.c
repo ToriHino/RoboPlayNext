@@ -135,22 +135,29 @@ bool msx_music_present(void)
 /* ------------------------------------------------------------------ */
 void msx_music_reset(void)
 {
-  /* Rhythm mode off, all drum keys off */
+  /* (disable interrupts / stop the player tick before this point) */
+
   msx_music_write_register_internal(OPLL_REG_RHYTHM_MODE, 0x00);
 
-  /* Custom instrument: carrier sustained (EG=1) with fastest release,
-     so every channel on instrument 0 dies out quickly after key-off */
+  /* Key off + sustain off for all 9 channels first */
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
+
+  /* Fast-release custom instrument */
   for (uint8_t i = 0; i < 8; i++)
     msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + i, 0x00);
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 1, 0x20); /* carrier EG type */
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 7, 0x0F); /* carrier SL=0, RR=15 */
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 1, 0x20);
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 7, 0x0F);
 
   for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
   {
-    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);   /* key off */
     msx_music_write_register_internal(OPLL_REG_FNUM_LOW(i), 0x00);
-    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);   /* inst 0, vol 15 */
+    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);
   }
+
+  /* Second key-off pass, now that every channel uses the fast-release patch */
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
 
   if(g_msx_music_external)
   {

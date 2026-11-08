@@ -1,10 +1,5 @@
-/*
- * RoboPlay for MSX
- * Created by RoboSoft Inc. in 2026
- *
- * mid.c
- *
- * MID: Standard MIDI file player on OPL4
+ /*
+ * MID: Standard MIDI file player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -12,273 +7,316 @@
 #include "yrw801.h"
 #include "opl.h"
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 #include "player_interface.h"
 #include "mid.h"
 
-/* Macros for efficient big-endian word reading on Z80 */
-#define BE_WORD(ptr) (((uint16_t)((uint8_t*)(ptr))[0] << 8) | ((uint8_t*)(ptr))[1])
-#define BE_DWORD(ptr) (((uint32_t)((uint8_t*)(ptr))[0] << 24) | ((uint32_t)((uint8_t*)(ptr))[1] << 16) | ((uint32_t)((uint8_t*)(ptr))[2] << 8) | ((uint8_t*)(ptr))[3])
+#define READ_BUFFER       0xC000
+#define READ_BUFFER_SIZE  0x1000
 
-/* End of the data window of a mapper segment */
-#define SEGMENT_END ((uint8_t *)(SONG_BASE_ADDRESS + SONG_DATA_SIZE))
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
 
-/* MIDI continuous controller numbers */
-#define MIDI_CC_MODULATION_WHEEL 1
-#define MIDI_CC_PAN 10
-#define MIDI_CC_EXPRESSION 11
-#define MIDI_CC_SUSTAIN_PEDAL 64
-
-
-char* get_player_info(void)
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
+const char* get_player_info(void)
 {
-    return "Standard MIDI file player (OPL4 Wave) V1.3 by RoboSoft Inc.";
+  return "Standard MIDI file player (OPL4 Wave) V1.3 by RoboSoft Inc.";
 }
 
-char* get_song_title(void)
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
+const char* get_song_title(void)
 {
-    return "-";
+  return "-";
 }
 
-char* get_song_author(void)
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
+const char* get_song_author(void)
 {
-    return "-";
+  return "-";
 }
 
-char* get_song_description(void)
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Returns the description of the currently loaded song.
+ * ========================================================= */
+const char* get_song_description(void)
 {
-    switch(g_header.file_format)
-    {
-        case 0x00:
-            return "SMF format 0";
-            break;
+  switch(g_header.file_format)
+  {
+    case 0x00:
+      return "SMF format 0";
+      break;
 
-        case 0x01:
-            return "SMF format 1";
-            break;
+    case 0x01:
+      return "SMF format 1";
+      break;
 
-        case 0x02:
-            return "SMF format 2";
-            break;
+    case 0x02:
+      return "SMF format 2";
+      break;
 
-        default:
-            return "-";            
-    }
-
+    default:
+      return "-";            
+  }
 }
 
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
-    return 0;
+  return 0;
 }
 
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void)
 {
-    /* Use a fixed replay rate of 60 Hz */
-    static const float rate = 60.0;
-    
-    /* Ticks per update = ticks_per_qnote * 1000000 / 60 / qnote_duration, kept in 24.8 fixed
-       point so tempos that don't divide evenly don't drift. Computed as
-       ((1000000 / 60 * 256 * 512) / qnote_duration * ticks_per_qnote) / 512
-       so nothing overflows 32 bits: clamping at 32768 us per quarter note (~1800 BPM) and
-       SMPTE division being rejected in load() guarantee that. */
-    uint32_t qnote = g_qnote_duration;
-    uint32_t steps;
+  /* Use a fixed replay rate of 60 Hz */
+  static const float rate = 60.0;
+  
+  /* Ticks per update = ticks_per_qnote * 1000000 / 60 / qnote_duration, kept in 24.8 fixed
+      point so tempos that don't divide evenly don't drift. Computed as
+      ((1000000 / 60 * 256 * 512) / qnote_duration * ticks_per_qnote) / 512
+      so nothing overflows 32 bits: clamping at 32768 us per quarter note (~1800 BPM) and
+      SMPTE division being rejected in load() guarantee that. */
+  uint32_t qnote = g_qnote_duration;
+  uint32_t steps;
 
-    if(qnote < 32768UL) qnote = 32768UL;
+  if(qnote < 32768UL) qnote = 32768UL;
 
-    steps = (4266667UL * 512UL + qnote / 2) / qnote;
-    steps = (steps * g_header.ticks_per_qnote + 256UL) >> 9;
+  steps = (4266667UL * 512UL + qnote / 2) / qnote;
+  steps = (steps * g_header.ticks_per_qnote + 256UL) >> 9;
 
-    g_ticks_per_update = steps >> 8;
-    g_ticks_fraction_step = (uint8_t)steps;
+  g_ticks_per_update = steps >> 8;
+  g_ticks_fraction_step = (uint8_t)steps;
 
-    return rate;
+  return rate;
 }
 
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified MID file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char* file_name)
 {
-    g_player_interface->file_open(file_name);
+  g_player_interface->file_open(file_name);
 
-    /* Load the MIDI file header */
-    uint8_t *file_data = (uint8_t *)READ_BUFFER;
-    g_player_interface->file_read(file_data, MIDI_HEADER_SIZE);
-    if(file_data[0] != 'M' || file_data[1] != 'T' || file_data[2] != 'h' || file_data[3] != 'd' ||
-       file_data[4] != 0 || file_data[5] != 0 || file_data[6] != 0 || file_data[7] != 6 )
-    {
-        return false;
-    }
-    if(file_data[8] != 0) return false;
-    g_header.file_format = file_data[9];
-    if(g_header.file_format > 2) return false;
+  /* Load the MIDI file header */
+  uint8_t *file_data = (uint8_t *)READ_BUFFER;
+  g_player_interface->file_read(file_data, MIDI_HEADER_SIZE);
+  if(file_data[0] != 'M' || file_data[1] != 'T' || file_data[2] != 'h' || file_data[3] != 'd' ||
+     file_data[4] != 0 || file_data[5] != 0 || file_data[6] != 0 || file_data[7] != 6 )
+  {
+    return false;
+  }
+  if(file_data[8] != 0) return false;
+  g_header.file_format = file_data[9];
+  if(g_header.file_format > 2) return false;
 
-    g_header.number_of_tracks = BE_WORD(&file_data[10]);
-    g_header.ticks_per_qnote = BE_WORD(&file_data[12]);
+  g_header.number_of_tracks = BE_WORD(&file_data[10]);
+  g_header.ticks_per_qnote = BE_WORD(&file_data[12]);
 
-    /* Reject SMPTE time division (bit 15 set) and files with more tracks than we can hold */
-    if(g_header.ticks_per_qnote < 1 || (g_header.ticks_per_qnote & 0x8000)) return false;
-    if(g_header.number_of_tracks > MAX_NR_OF_TRACKS) return false;
+  /* Reject SMPTE time division (bit 15 set) and files with more tracks than we can hold */
+  if(g_header.ticks_per_qnote < 1 || (g_header.ticks_per_qnote & 0x8000)) return false;
+  if(g_header.number_of_tracks > MAX_NR_OF_TRACKS) return false;
 
-    g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
 
-    /* Load MIDI track data */
-    load_track_data();
+  /* Load MIDI track data */
+  load_track_data();
 
-    g_player_interface->file_close();
+  g_player_interface->file_close();
 
-    /* Load YRW801 wave table */
-    load_yrw_data();
+  /* Load YRW801 wave table */
+  load_yrw_data();
 
-    return true;
+  return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(int8_t subsong)
 {
-    /* No subsongs in this format */
-    subsong;
+  /* No subsongs in this format */
+  subsong;
 
-    /* Reset tempo to 120BPM */
-    g_qnote_duration = 500000;
-    g_player_interface->update_refresh_rate();
+  /* Reset tempo to 120BPM */
+  g_qnote_duration = 500000;
+  g_player_interface->update_refresh_rate();
 
-    g_MIDI_counter = 0;
-    g_voice_age = 0;
-    g_ticks_fraction = 0;
-    g_volume_boost = 16;
+  g_MIDI_counter = 0;
+  g_voice_age = 0;
+  g_ticks_fraction = 0;
+  g_volume_boost = 16;
 
-    for(g_track = 0; g_track < g_header.number_of_tracks; g_track++)
-    {
-        TRACK_DATA *t = &g_track_data[g_track];
+  for(g_track = 0; g_track < g_header.number_of_tracks; g_track++)
+  {
+    TRACK_DATA *t = &g_track_data[g_track];
 
-        t->segment = t->start_segment;
-        t->track_data = t->start_track_data;
+    t->segment = t->start_segment;
+    t->track_data = t->start_track_data;
 
-        t->track_finished = false;
-        t->waiting_for = 0;
-        t->last_command = 0;
+    t->track_finished = false;
+    t->waiting_for = 0;
+    t->last_command = 0;
 
-        g_cur_track = t;
-        g_ptr = t->track_data;
-        g_seg = t->segment;
-        g_player_interface->memory_activate_segment(g_seg);
-        get_delta_time();
+    g_cur_track = t;
+    g_ptr = t->track_data;
+    g_seg = t->segment;
+    g_player_interface->memory_activate_segment(g_seg);
+    get_delta_time();
 
-        t->track_data = g_ptr;
-        t->segment = g_seg;
-    }
+    t->track_data = g_ptr;
+    t->segment = g_seg;
+  }
 
-    for(uint8_t channel = 0; channel < NR_OF_MIDI_CHANNELS; channel++)
-    {
-        g_midi_channel_data[channel].instrument = 0;
-        g_midi_channel_data[channel].panpot     = 0;
-        g_midi_channel_data[channel].vibrato    = 0;
-        g_midi_channel_data[channel].volume     = 100;  /* GM default */
-        g_midi_channel_data[channel].expression = 127;  /* GM default */
-        g_midi_channel_data[channel].sustain    = false;
-        g_midi_channel_data[channel].drum_channel = (channel == DRUM_CHANNEL);
-    }
+  for(uint8_t channel = 0; channel < NR_OF_MIDI_CHANNELS; channel++)
+  {
+    g_midi_channel_data[channel].instrument = 0;
+    g_midi_channel_data[channel].panpot     = 0;
+    g_midi_channel_data[channel].vibrato    = 0;
+    g_midi_channel_data[channel].volume     = 100;  /* GM default */
+    g_midi_channel_data[channel].expression = 127;  /* GM default */
+    g_midi_channel_data[channel].sustain    = false;
+    g_midi_channel_data[channel].drum_channel = (channel == DRUM_CHANNEL);
+  }
 
-    for(uint8_t voice = 0; voice < NR_OF_WAVE_CHANNELS; voice++)
-    {
-        g_voice_data[voice].number = voice;
-        g_voice_data[voice].is_active = false;
-        g_voice_data[voice].sustained = false;
-        g_voice_data[voice].activated = 0;
-        g_voice_data[voice].midi_channel = NULL;
-        g_voice_data[voice].note = 0;
-        g_voice_data[voice].velocity = 0;
-        g_voice_data[voice].wave_data = NULL;
-        g_voice_data[voice].attenuation = 0;
-        g_voice_data[voice].level_direct = 0;
-        g_voice_data[voice].reg_f_number = 0;
-        g_voice_data[voice].reg_octave = 0;
-        g_voice_data[voice].reg_misc = 0;
-        g_voice_data[voice].reg_lfo_vibrato = 0;
-    }
+  for(uint8_t voice = 0; voice < NR_OF_WAVE_CHANNELS; voice++)
+  {
+    g_voice_data[voice].number = voice;
+    g_voice_data[voice].is_active = false;
+    g_voice_data[voice].sustained = false;
+    g_voice_data[voice].activated = 0;
+    g_voice_data[voice].midi_channel = NULL;
+    g_voice_data[voice].note = 0;
+    g_voice_data[voice].velocity = 0;
+    g_voice_data[voice].wave_data = NULL;
+    g_voice_data[voice].attenuation = 0;
+    g_voice_data[voice].level_direct = 0;
+    g_voice_data[voice].reg_f_number = 0;
+    g_voice_data[voice].reg_octave = 0;
+    g_voice_data[voice].reg_misc = 0;
+    g_voice_data[voice].reg_lfo_vibrato = 0;
+  }
 }
 
+/* ========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
-    bool song_finished = true;
-    TRACK_DATA *t = g_track_data;
+  bool song_finished = true;
+  TRACK_DATA *t = g_track_data;
 
+  {
+    uint16_t sum = (uint16_t)g_ticks_fraction + g_ticks_fraction_step;
+    g_ticks_fraction = (uint8_t)sum;
+    g_MIDI_counter += g_ticks_per_update + (sum >> 8);
+  }
+  for(g_track = 0; g_track < g_header.number_of_tracks; g_track++, t++)
+  {
+    if(t->track_finished) continue;
+
+    /* Only touch the mapper when this track actually has an event due */
+    if(g_MIDI_counter >= t->waiting_for)
     {
-        uint16_t sum = (uint16_t)g_ticks_fraction + g_ticks_fraction_step;
-        g_ticks_fraction = (uint8_t)sum;
-        g_MIDI_counter += g_ticks_per_update + (sum >> 8);
-    }
-    for(g_track = 0; g_track < g_header.number_of_tracks; g_track++, t++)
-    {
-        if(t->track_finished) continue;
+      g_cur_track = t;
+      g_ptr = t->track_data;
+      g_seg = t->segment;
+      g_player_interface->memory_activate_segment(g_seg);
 
-        /* Only touch the mapper when this track actually has an event due */
-        if(g_MIDI_counter >= t->waiting_for)
-        {
-            g_cur_track = t;
-            g_ptr = t->track_data;
-            g_seg = t->segment;
-            g_player_interface->memory_activate_segment(g_seg);
+      do
+      {
+        handle_track_event();
+        if(t->track_finished) break;  /* don't read a delta time past the end of the track */
+        get_delta_time();
+      } while(g_MIDI_counter >= t->waiting_for);
 
-            do
-            {
-                handle_track_event();
-                if(t->track_finished) break;  /* don't read a delta time past the end of the track */
-                get_delta_time();
-            } while(g_MIDI_counter >= t->waiting_for);
-
-            t->track_data = g_ptr;
-            t->segment = g_seg;
-        }
-
-        if(!t->track_finished) song_finished = false;
+      t->track_data = g_ptr;
+      t->segment = g_seg;
     }
 
-    return !song_finished;
+    if(!t->track_finished) song_finished = false;
+  }
+
+  return !song_finished;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 void load_track_data(void)
 {
-    uint8_t  *destination     = SONG_BASE;
-    uint16_t  page_left       = SONG_DATA_SIZE;
-    uint8_t   current_segment = g_player_interface->memory_get_initial_segment();
+  uint8_t  *destination     = SONG_BASE;
+  uint16_t  page_left       = SONG_DATA_SIZE;
+  uint8_t   current_segment = g_player_interface->memory_get_initial_segment();
 
-    for(uint8_t i = 0; i < g_header.number_of_tracks; i++)
-    {
-        g_track_data[i].start_segment = current_segment;
-        g_track_data[i].start_track_data = destination;
+  for(uint8_t i = 0; i < g_header.number_of_tracks; i++)
+  {
+      g_track_data[i].start_segment = current_segment;
+      g_track_data[i].start_track_data = destination;
 
-        uint8_t track_buffer[4];
-        g_player_interface->file_read(track_buffer, 4);  /* MTrk */
-        g_player_interface->file_read(track_buffer, 4);  /* Header Length */
+      uint8_t track_buffer[4];
+      g_player_interface->file_read(track_buffer, 4);  /* MTrk */
+      g_player_interface->file_read(track_buffer, 4);  /* Header Length */
 
-        g_track_data[i].length = BE_DWORD(track_buffer);
+      g_track_data[i].length = BE_DWORD(track_buffer);
 
-        uint32_t data_size = g_track_data[i].length;
-        while(data_size > 0)
+      uint32_t data_size = g_track_data[i].length;
+      while(data_size > 0)
+      {
+        uint16_t read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
+        read_size = (read_size < page_left) ? read_size : page_left;
+
+        /* It's not possible to read directly to non-primary mapper memory segments,
+           so use a buffer inbetween. */
+        uint16_t bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
+        memcpy(destination, (void*)READ_BUFFER, bytes_read);
+
+        data_size -= bytes_read;
+        destination += bytes_read;
+        page_left -= bytes_read;
+        if(page_left == 0)
         {
-            uint16_t read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
-            read_size = (read_size < page_left) ? read_size : page_left;
+          current_segment = g_player_interface->memory_allocate_segment();
+          g_player_interface->memory_activate_segment(current_segment);
 
-            /* It's not possible to read directly to non-primary mapper memory segments,
-               so use a buffer inbetween. */
-            uint16_t bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
-            memcpy(destination, (void*)READ_BUFFER, bytes_read);
-
-            data_size -= bytes_read;
-            destination += bytes_read;
-            page_left -= bytes_read;
-            if(page_left == 0)
-            {
-                current_segment = g_player_interface->memory_allocate_segment();
-                g_player_interface->memory_activate_segment(current_segment);
-
-                page_left = SONG_DATA_SIZE;
-                destination = SONG_BASE;
-            }
+          page_left = SONG_DATA_SIZE;
+          destination = SONG_BASE;
         }
-    }
+      }
+  }
 }
 
 void load_yrw_data(void)

@@ -157,44 +157,44 @@ const uint8_t g_div12[OCTAVE * 8] =
 
 typedef struct
 {
-    char signature[7];
-    uint8_t major_version;
-    uint8_t minor_version;
-    uint8_t padding_1;
-    char file_name[13];
-    char title[31];
-    uint8_t percussive;
-    uint8_t padding_2;
-    uint8_t tick_beat;
-    uint8_t padding_3;
-    uint8_t beat_measure;
-    uint8_t basic_tempo;
-    char comment[13];
-    uint8_t n_tracks;
-    uint8_t n_insts;
-    uint8_t padding_4;
+  char signature[7];
+  uint8_t major_version;
+  uint8_t minor_version;
+  uint8_t padding_1;
+  char file_name[13];
+  char title[31];
+  uint8_t percussive;
+  uint8_t padding_2;
+  uint8_t tick_beat;
+  uint8_t padding_3;
+  uint8_t beat_measure;
+  uint8_t basic_tempo;
+  char comment[13];
+  uint8_t n_tracks;
+  uint8_t n_insts;
+  uint8_t padding_4;
 } SOP_HEADER;
 
 typedef struct
 {
-    uint8_t inst_type;
-    char short_name[8];
-    char long_name[19];
-    uint8_t inst_data[22];
+  uint8_t inst_type;
+  char short_name[8];
+  char long_name[19];
+  uint8_t inst_data[22];
 } SOP_INST;
 
 typedef struct
 {
-    uint16_t number_of_events;
-    uint16_t current_event;
+  uint16_t number_of_events;
+  uint16_t current_event;
 
-    uint8_t  start_segment;
-    uint8_t* start_data;
-    uint8_t  current_segment;
-    uint8_t* current_data;
+  uint8_t  start_segment;
+  uint8_t* start_data;
+  uint8_t  current_segment;
+  uint8_t* current_data;
 
-    uint16_t delay;     /* ticks left until the next event (counts down) */
-    uint16_t dur;       /* ticks left until note off */
+  uint16_t delay;     /* ticks left until the next event (counts down) */
+  uint16_t dur;       /* ticks left until note off */
 } SOP_TRK;
 
 /* =========================================================

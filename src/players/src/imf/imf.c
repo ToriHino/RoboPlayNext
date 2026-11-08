@@ -16,7 +16,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char* get_player_info(void)
+const char* get_player_info(void)
 {
   return "id Software Music Format player V1.0 by RoboSoft";
 }
@@ -26,7 +26,7 @@ char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_title(void)
+const char* get_song_title(void)
 {
   return "-";
 }
@@ -36,7 +36,7 @@ char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-char* get_song_author(void)
+const char* get_song_author(void)
 {
   return "-";
 }
@@ -46,7 +46,7 @@ char* get_song_author(void)
  *
  * Get additional description of currently loaded song
  * ========================================================= */
-char* get_song_description(void)
+const char* get_song_description(void)
 {
   if(g_imf_type == IMF_TYPE_0)
     return "IMF type 0 file";

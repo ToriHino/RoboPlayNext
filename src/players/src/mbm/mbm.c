@@ -21,7 +21,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char* get_player_info(void)
+const char* get_player_info(void)
 {
   return "MoonBlaster player V1.2 by RoboSoft Inc.";
 }
@@ -31,7 +31,7 @@ char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_title(void)
+const char* get_song_title(void)
 {
   return g_mbm_header.track_name;
 }
@@ -41,7 +41,7 @@ char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-char* get_song_author(void)
+const char* get_song_author(void)
 {
   return "-";
 }
@@ -51,7 +51,7 @@ char* get_song_author(void)
  *
  * Returns the description of the currently loaded song.
  * ========================================================= */
-char* get_song_description(void)
+const char* get_song_description(void)
 {
   if(g_mbm_header.sustain & 0x20)
     return "MB1.4: 9CH MSX-AUDIO + 6CH MSX-MUSIC + PERCUSSION";

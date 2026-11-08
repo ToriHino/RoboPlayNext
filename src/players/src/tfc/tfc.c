@@ -17,7 +17,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char* get_player_info(void)
+const char* get_player_info(void)
 {
   return "TurboFM Compiled player V1.1 by RoboSoft";
 }
@@ -27,7 +27,7 @@ char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_title(void)
+const char* get_song_title(void)
 {
   return g_title;
 }
@@ -37,7 +37,7 @@ char* get_song_title(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_author(void)
+const char* get_song_author(void)
 {
   return g_author;
 }
@@ -47,7 +47,7 @@ char* get_song_author(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_description(void)
+const char* get_song_description(void)
 {
   return g_comment;
 }

@@ -20,7 +20,7 @@ typedef char segment_size_check[(SONG_DATA_SIZE == (1 << SEGMENT_SHIFT)) ? 1 : -
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char* get_player_info(void)
+const char* get_player_info(void)
 {
   return "Reality ADlib Tracker player V2.0 by RoboSoft";
 }
@@ -30,7 +30,7 @@ char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char* get_song_title(void)
+const char* get_song_title(void)
 {
   return "-";
 }
@@ -40,7 +40,7 @@ char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-char* get_song_author(void)
+const char* get_song_author(void)
 {
   return "-";
 }
@@ -50,7 +50,7 @@ char* get_song_author(void)
  *
  * Get additional description of currently loaded song
  * ========================================================= */
-char* get_song_description(void)
+const char* get_song_description(void)
 {
   return (g_version == 2) ? "RAD V2" : "RAD V1";
 }

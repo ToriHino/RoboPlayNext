@@ -223,13 +223,13 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 
   // Start the timers to control playback timing
   timers_start();
-
-  // Set initial refresh rate for the player.
-  player_host_update_refresh_rate();
   
   // Rewind to the first subsong before starting playback
   player_host_rewind(0);
-  
+
+  // Set initial refresh rate for the player.
+  player_host_update_refresh_rate();
+
   // Keep playing until ESC; rewind whenever the player reports the song ended.
   while (true)
   {

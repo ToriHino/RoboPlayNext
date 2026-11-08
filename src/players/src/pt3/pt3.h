@@ -2,10 +2,11 @@
  * PT3: ProTracker 3.x / Vortex Tracker II player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __PT3_H
+#define __PT3_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* =========================================================
  * Constants
@@ -266,3 +267,5 @@ void calculate_note(PT3_NOTE_TYPE* channel);
 
 void create_frame(void);
 void update_registers(void);
+
+#endif /* __PT3_H */

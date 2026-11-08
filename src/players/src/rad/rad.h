@@ -5,8 +5,8 @@
 #ifndef __RAD_H
 #define __RAD_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* =========================================================
  * Constants
