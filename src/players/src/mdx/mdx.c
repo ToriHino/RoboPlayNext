@@ -7,116 +7,169 @@
  * MDX: MXDRV music format for the Sharp X68000
  */
 
-#include <stdbool.h>
-#include <stdint.h>
 #include <string.h>
 
+#include "oki_adpcm_tables.h"
 #include "player_interface.h"
+
+#include "mdx.h"
 
 #define READ_BUFFER       0xC000
 #define READ_BUFFER_SIZE  0x1000
 
 /* =========================================================
- * Limits
+ * RoboPlay player interface
  * ========================================================= */
-
-#define MDX_MAX_CHANNELS    16          /* 8 FM + 1 PCM + 7 Mercury ADPCM */
-#define MDX_FM_CHANNELS     8
-#define MAX_SEGMENTS        8           /* 8 * 16KB = 128KB max file size */
-
-#define PDX_NUM_SAMPLES     96
-#define OPL_WAVE_MEMORY     0x200000
-
-#define MDX_TITLE_END_0     0x0D
-#define MDX_TITLE_END_1     0x0A
-#define MDX_TITLE_END_2     0x1A
-
-/* Pitch fixed point: semitone index in bits [14:8], fraction in [7:0].
- * Matches the reference's "(5 + (note<<6) + detune) << 8" scale, where
- * note<<6 (i.e. *64) is itself already 1/64-semitone-per-detune-unit
- * pre-multiplied; the final <<8 here additionally gives headroom for
- * portamento accumulation at finer-than-OPM-KF resolution. */
-#define PITCH_NOTE_BIAS     5
 
 /* =========================================================
- * OPM register addresses
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
  * ========================================================= */
-
-#define OPM_NOISE           0x0F
-#define OPM_KEYON           0x08
-#define OPM_LFRQ            0x18
-#define OPM_PMD_AMD         0x19
-#define OPM_CT_W            0x1B
-#define OPM_RL_FB_CON       0x20
-#define OPM_KC              0x28
-#define OPM_KF              0x30
-#define OPM_PMS_AMS         0x38
-#define OPM_DT1_MUL         0x40
-#define OPM_TL              0x60
-#define OPM_KS_AR           0x80
-#define OPM_AME_D1R         0xA0
-#define OPM_DT2_D2R         0xC0
-#define OPM_D1L_RR          0xE0
-
-/* Carrier operator bitmask per CON algorithm (0-7).
- * Bit i corresponds to OPM operator i (stride-8 order), matching
- * the con_masks[] table in fm_opm_driver_set_tl(). */
-static const uint8_t g_carrier_mask[8] = {
-    0x08, 0x08, 0x08, 0x08,      /* CON 0-3: op3 only */
-    0x0C,                        /* CON 4:   op2+op3 */
-    0x0E, 0x0E,                  /* CON 5-6: op1+op2+op3 */
-    0x0F,                        /* CON 7:   all */
-};
-
-/* MDX MML volume (0-15) to OPM TL attenuation lookup, plus an extended
- * 128+ range treated as a direct TL value (vol - 128). Matches
- * mdx_volume_to_opm() in the reference driver exactly. */
-static const uint8_t g_volume_to_tl[16] = {
-    0x2A, 0x28, 0x25, 0x22,
-    0x20, 0x1D, 0x1A, 0x18,
-    0x15, 0x12, 0x10, 0x0D,
-    0x0A, 0x08, 0x05, 0x02,
-};
-
-/* =========================================================
- * Sample table
- * ========================================================= */
-
-/* Header-table slot (in OPL4's 384-entry instrument header area) for
- * each of the 96 possible PDX samples; 0xFFFF marks an empty/unused
- * slot (zero-length in the PDX file). Indexed directly by MDX note
- * value when the PCM channel (P) gets a note-on. */
-static uint16_t g_pdx_header_slot[PDX_NUM_SAMPLES];
-static bool     g_pdx_loaded;
-
-static uint8_t volume_to_tl(uint8_t vol)
+ char *get_player_info(void)
 {
-    if (vol <= 15u)       return g_volume_to_tl[vol];
-    else if (vol >= 128u) return (uint8_t)(vol - 128u);
-    return 0u;
+  return "MDX (MXDRV) player V1.1 by RoboSoft";
 }
 
 /* =========================================================
- * Segment-aware byte pointer
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
  * ========================================================= */
-
-typedef struct {
-    uint8_t  seg;
-    uint16_t ofs;
-} MDX_PTR;
+char *get_song_title(void)
+{
+  return g_title_str;
+}
 
 /* =========================================================
- * Software LFO state (pitch/vibrato or amplitude/tremolo)
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
  * ========================================================= */
+char *get_song_author(void)
+{
+  return "-";
+}
 
-typedef struct {
-    uint8_t  enable;
-    uint8_t  waveform;     /* 0=sawtooth, 1=square, 2=triangle */
-    uint16_t period;
-    int16_t  amplitude;
-    uint16_t phase;
-    int16_t  pitch;        /* current LFO output value */
-} MDX_LFO;
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Returns the description of the currently loaded song.
+ * ========================================================= */
+char *get_song_description(void)
+{
+  return g_pdx_filename;
+}
+
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
+ * ========================================================= */
+uint8_t get_subsongs(void)
+{
+  return 0;
+}
+
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
+float get_refresh_rate(void)
+{
+  /* Rate_hz = 4000000 / (1024 * divisor), reduced to integer terms */
+  uint16_t divisor = 256u - g_timer_b;
+  if (divisor == 0u) divisor = 1u;   /* guard against timer_b == 256 (impossible for uint8_t, but stay safe) */
+  uint32_t denom = (uint32_t)divisor * 4uL;
+  uint32_t rate_hz = (15625uL + denom / 2uL) / denom;   /* round-to-nearest */
+  return (float)rate_hz;
+}
+
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified DRO file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
+bool load(char *const file_name)
+{
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPM);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
+
+  g_empty_str[0]  = '\0';
+  g_title_str     = g_empty_str;
+  g_pdx_filename  = g_empty_str;
+
+  g_player_interface->file_open(file_name);
+  if (!load_file_data()) {
+      g_player_interface->file_close();
+      return false;
+  }
+  g_player_interface->file_close();
+
+  if (!parse_header()) return false;
+
+  /* Load the PDX sample bank, if this song references one. A failed
+    * or absent PDX load is not fatal to the MDX song itself -- the
+    * PCM channel simply stays unused (channels_init() checks
+    * g_pdx_loaded to decide whether to activate it), exactly as
+    * if the song had no PCM channel at all. */
+  if (g_pdx_filename[0] != '\0') {
+      ensure_pdx_extension(g_pdx_filename);
+      pdx_load(g_pdx_filename);
+  }
+
+  return true;
+}
+
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
+void rewind(const int8_t subsong)
+{
+  (void)subsong;
+
+  g_current_segment = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[0]);
+
+  channels_init();
+
+  /* Default Timer B value: 216, matching bpm_tempo=120 default 
+    * (256 - 78125/(16*120) = 216), until the song's own 0xFF tempo 
+    * command overrides it -- which MDX files do almost immediately. */
+  g_timer_b = 216u;
+  g_player_interface->update_refresh_rate();
+}
+
+/* ========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
+bool update(void)
+{
+  if (g_ended) return false;
+
+  uint8_t i;
+  for (i = 0; i < g_num_channels; i++) {
+    MDX_CHANNEL *ch = &g_ch[i];
+    if (ch->used && !ch->ended && !ch->waiting)
+      channel_tick(i);
+  }
+
+  return !g_ended;
+}
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 static void lfo_init(MDX_LFO *lfo, uint8_t waveform, uint16_t period, int16_t amplitude)
 {
@@ -163,44 +216,6 @@ static int16_t lfo_tick(MDX_LFO *lfo)
     return lfo->pitch;
 }
 
-/* =========================================================
- * Per-channel playback state
- * ========================================================= */
-
-typedef struct {
-    MDX_PTR  pc;
-    int32_t  pitch;                  /* fixed point, see PITCH_NOTE_BIAS comment */
-    int16_t  detune;
-    int16_t  portamento;
-    int16_t  ticks_remaining;
-    int16_t  staccato_counter;
-    uint8_t  staccato;               /* MML q# value, default 8 */
-    uint8_t  key_on_delay;
-    uint8_t  key_on_delay_counter;
-    uint8_t  volume;                 /* MML 0-15, or extended 128+ */
-    uint8_t  opm_volume;             /* cached volume_to_tl(volume) */
-    uint8_t  pan;
-    int8_t   voice_num;              /* -1 = none selected yet */
-    int8_t   note;                   /* -1 = no note currently held */
-    uint8_t  skip_note_off;
-    uint8_t  skip_note_on;
-    uint8_t  slot_mask;
-    uint8_t  con;
-    uint8_t  fl_con_reg;
-    uint8_t  tl[4];                  /* base TL values from the loaded voice */
-    MDX_LFO  pitch_lfo;
-    MDX_LFO  amplitude_lfo;
-    uint8_t  lfo_delay;
-    uint8_t  lfo_delay_counter;
-    uint8_t  mhon;                   /* OPM hardware LFO enabled for channel */
-    uint8_t  keysync;
-    uint8_t  pms_ams;
-    uint8_t  waiting;                /* parked at sync-wait (0xEE) */
-    uint8_t  ended;
-    uint8_t  used;
-    uint8_t  effects_active;
-} MDX_CHANNEL;
-
 /* Recompute ch->effects_active from current portamento/LFO state.
  * Call after anything that can turn an effect on or off: 0xF2
  * (portamento), 0xEC/0xEB (LFO enable/disable), note-on (which can
@@ -209,43 +224,9 @@ typedef struct {
 static void update_effects_active(MDX_CHANNEL *ch)
 {
     ch->effects_active = (uint8_t)(ch->portamento != 0
-                                 || ch->pitch_lfo.enable
-                                 || ch->amplitude_lfo.enable);
+                                || ch->pitch_lfo.enable
+                                || ch->amplitude_lfo.enable);
 }
-
-/* =========================================================
- * Player globals
- * ========================================================= */
-
-static uint8_t      g_segment_list[MAX_SEGMENTS];
-static uint8_t      g_num_segments;
-static uint8_t      g_current_segment;
-
-static MDX_PTR      g_voice_pc;             /* base position of voice table */
-static uint8_t      g_num_voices;           /* number of 27-byte entries in table */
-static uint32_t     g_file_size;            /* total bytes loaded across all segments */
-
-static uint8_t      g_num_channels;
-static MDX_CHANNEL  g_ch[MDX_MAX_CHANNELS];
-static uint8_t      g_ended;                 /* 1 once every used channel has ended */
-
-/* Timing: get_refresh() returns the live MXDRV tick rate, derived from
- * the Timer B byte set by the MDX tempo command (0xFF), using the real
- * X68000 OPM Timer B hardware formula:
- *   rate_hz = 4000000 / (1024 * (256 - timer_b))
- */
-static uint8_t      g_timer_b;
-
-static char        *g_title_str;
-static char        *g_pdx_filename;   /* points into loaded MDX data, segment 0 */
-static char         g_empty_str[1];
-
-/* =========================================================
- * Convenience macro
- * ========================================================= */
-
-#define OPM_WRITE(reg, val)  g_player_interface->write_opm_register((reg), (val))
-
 /* =========================================================
  * Segment switching
  * ========================================================= */
@@ -312,12 +293,6 @@ static void ptr_advance(MDX_PTR *ptr, int32_t delta)
     ptr->ofs = result.ofs;
 }
 
-#define PDX_OCT  0x0Fu   /* raw nibble for signed octave -1 (-1 & 0xF) */
-#define PDX_FN   425u
- 
-/* Fixed register 0x38 value: PDX_OCT/PDX_FN never change between
- * notes (every PDX sample plays at the same derived rate) */
-#define PDX_REG_0x38  ((uint8_t)((PDX_OCT << 4) | ((PDX_FN >> 7) & 0x07u)))
  
 bool pdx_note_on(uint8_t opl4_channel, uint8_t note)
 {
@@ -339,7 +314,7 @@ bool pdx_note_on(uint8_t opl4_channel, uint8_t note)
      * 2) F-number low bits + wave-number MSB (0x20+channel)
      * 3) wave-number low byte (0x08+channel) -- this write triggers
      *    the actual instrument load, so it must come last. */
-    g_player_interface->write_opl_wave_register(
+    OPL_WAVE_WRITE(
         (uint8_t)(0x38u + opl4_channel), PDX_REG_0x38);
  
     /* Bit 0 here is wave-number bit 8, which is always 1 for every
@@ -348,58 +323,29 @@ bool pdx_note_on(uint8_t opl4_channel, uint8_t note)
      * computed per note-on, matching mod.c's own set_sample_number()
      * convention, which makes the same assumption for its own (also
      * always-RAM-range) sample numbers. */
-    g_player_interface->write_opl_wave_register(
+    OPL_WAVE_WRITE(
         (uint8_t)(0x20u + opl4_channel),
         (uint8_t)(0x01u | ((PDX_FN << 1) & 0xFEu)));
  
-    g_player_interface->write_opl_wave_register(
+    OPL_WAVE_WRITE(
         (uint8_t)(0x08u + opl4_channel),
         (uint8_t)(wave_num_lo & 0xFFu));
  
     g_player_interface->wait_for_opl_wave_load();
  
-    g_player_interface->write_opl_wave_register((uint8_t)(0x68u + opl4_channel), 0x80u);
+    OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x80u);
  
     return true;
 }
  
 void pdx_note_off(uint8_t opl4_channel)
 {
-    g_player_interface->write_opl_wave_register((uint8_t)(0x68u + opl4_channel), 0x00u);
+    OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x00u);
 }
  
 /* =========================================================
  * Pitch application
  * ========================================================= */
-
-#define NOTE_TABLE_SIZE 192u
-
-static const uint8_t g_note_to_kc[NOTE_TABLE_SIZE] = {
-    /* octave 0 */ 0x00,0x01,0x02,0x04,0x05,0x06,0x08,0x09,0x0A,0x0C,0x0D,0x0E,
-    /* octave 1 */ 0x10,0x11,0x12,0x14,0x15,0x16,0x18,0x19,0x1A,0x1C,0x1D,0x1E,
-    /* octave 2 */ 0x20,0x21,0x22,0x24,0x25,0x26,0x28,0x29,0x2A,0x2C,0x2D,0x2E,
-    /* octave 3 */ 0x30,0x31,0x32,0x34,0x35,0x36,0x38,0x39,0x3A,0x3C,0x3D,0x3E,
-    /* octave 4 */ 0x40,0x41,0x42,0x44,0x45,0x46,0x48,0x49,0x4A,0x4C,0x4D,0x4E,
-    /* octave 5 */ 0x50,0x51,0x52,0x54,0x55,0x56,0x58,0x59,0x5A,0x5C,0x5D,0x5E,
-    /* octave 6 */ 0x60,0x61,0x62,0x64,0x65,0x66,0x68,0x69,0x6A,0x6C,0x6D,0x6E,
-    /* octave 7 */ 0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 8  (clamped beyond here in practice; kept for headroom) */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 9 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 10 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 11 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 12 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 13 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 14 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-    /* octave 15 */
-    0x70,0x71,0x72,0x74,0x75,0x76,0x78,0x79,0x7A,0x7C,0x7D,0x7E,
-};
 
 /* Convert a note index (0-based semitone) to OPM KC byte via direct
  * table lookup. Out-of-range values are clamped to the table edges
@@ -1198,123 +1144,60 @@ static void channel_tick(uint8_t ci)
 }
 
 /* =========================================================
- * ADPCM decoder
+ * ADPCM decoder (OKI/MSM6258) – 12-bit packed output
  * ========================================================= */
 
-typedef struct {
-    int16_t last;
-    int16_t step_index;
-} ADPCM_STATUS;
-
-/* Dialogic/Oki step-size table */
-static const int16_t g_step_size[49] = {
-      16,   17,   19,   21,   23,   25,   28,   31,   34,   37,   41,
-      45,   50,   55,   60,   66,   73,   80,   88,   97,  107,  118,
-     130,  143,  157,  173,  190,  209,  230,  253,  279,  307,  337,
-     371,  408,  449,  494,  544,  598,  658,  724,  796,  876,  963,
-    1060, 1166, 1282, 1411, 1552
-};
-
-static const int8_t g_step_adjust[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
-
-static void adpcm_init(ADPCM_STATUS *st)
-{
-    st->last       = 0;
-    st->step_index = 0;
-}
-
-/* Per-nibble ADPCM decode step */
-static int16_t adpcm_decode_step(uint8_t code, ADPCM_STATUS *st)
-{
-    int16_t ss = g_step_size[st->step_index];
-    int16_t e  = ss >> 3;
-    int16_t diff, samp;
-
-    if (code & 0x01) e += ss >> 2;
-    if (code & 0x02) e += ss >> 1;
-    if (code & 0x04) e += ss;
-
-    diff = (code & 0x08) ? (int16_t)(-e) : e;
-    samp = (int16_t)(st->last + diff);
-
-    if (samp > 2047)  samp = 2047;
-    if (samp < -2048) samp = -2048;
-
-    st->last = samp;
-    st->step_index = (int16_t)(st->step_index + g_step_adjust[code & 0x07]);
-    if (st->step_index < 0)  st->step_index = 0;
-    if (st->step_index > 48) st->step_index = 48;
-
-    return samp;
-}
-
-/* Decode one full ADPCM byte (both nibbles) and write the 3 OPL4-ready
- * packed bytes directly to out3
- *
- * Nibble order (low nibble first, then high) is mandatory
- *
- * Packing layout (byte0=V0[11:4], byte1=(V0[3:0]<<4)|V1[3:0],
- *
- * Silence-centering: OPL4's 12-bit wave format centers silence at 0,
- * the plain "& 0x0FFFu" mask (relying on int16_t's negative values 
- * wrapping correctly under truncation) is correct here. */
-static void adpcm_decode_byte_packed(uint8_t byte, ADPCM_STATUS *st,
-                                      uint8_t *out3)
-{
-    int16_t d0 = adpcm_decode_step(byte & 0x0F, st);
-    int16_t d1 = adpcm_decode_step((byte >> 4) & 0x0F, st);
-
-    uint16_t v0 = (uint16_t)d0 & 0x0FFFu;
-    uint16_t v1 = (uint16_t)d1 & 0x0FFFu;
-
-    out3[0] = (uint8_t)(v0 >> 4);
-    out3[1] = (uint8_t)(((v0 & 0x0Fu) << 4) | (v1 & 0x0Fu));
-    out3[2] = (uint8_t)(v1 >> 4);
-}
-
-/* =========================================================
- * Streaming decode-and-upload
- * ========================================================= */
-
-/* How many ADPCM source bytes to decode per chunk before uploading.
- * Each source byte produces 2 decoded samples = 3 packed output
- * bytes, so this must stay small enough that 3*N comfortably fits
- * within READ_BUFFER_SIZE when doubled. */
-#define PDX_DECODE_CHUNK 256u
-
-/* Decode adpcm_len bytes of ADPCM data starting at file offset
- * file_ofs, uploading the packed 12-bit result to OPL4 wave memory
- * starting at *wave_addr (advanced as data is written). Reads the
- * source ADPCM bytes through the start of READ_BUFFER in chunks. */
+/* Decode adpcm_len bytes of ADPCM data starting at the current file
+ * position, uploading the packed 12-bit result to OPL4 wave memory
+ * starting at *wave_addr (advanced as data is written). */
 static void pdx_decode_upload(uint32_t adpcm_len, uint32_t *wave_addr)
 {
-    ADPCM_STATUS st;
-    uint8_t *buf = (uint8_t *)READ_BUFFER;
-    uint32_t remaining = adpcm_len;
-
-    adpcm_init(&st);
+    uint8_t  *buf = (uint8_t *)READ_BUFFER;
+    uint32_t  remaining = adpcm_len;
+    int16_t   last = 0;
+    uint8_t   si   = 0;
 
     while (remaining > 0) {
-        uint16_t chunk = (remaining > PDX_DECODE_CHUNK) ? PDX_DECODE_CHUNK : (uint16_t)remaining;
-        uint16_t bytes_read = g_player_interface->file_read(buf, chunk);
-        if (bytes_read == 0) break;
+        uint16_t chunk = (remaining > PDX_DECODE_CHUNK)
+                       ? PDX_DECODE_CHUNK
+                       : (uint16_t)remaining;
 
-        uint8_t *dst = buf + PDX_DECODE_CHUNK;
-        uint16_t i;
+        uint16_t n = g_player_interface->file_read(buf, chunk);
+        if (n == 0)
+            break;
 
-        for (i = 0; i < bytes_read; i++) {
-            adpcm_decode_byte_packed(buf[i], &st, dst);
+        uint8_t *src = buf;
+        uint8_t *dst = buf + PDX_DECODE_CHUNK;   /* packed output lives after the raw ADPCM */
+
+        for (uint16_t i = 0; i < n; i++) {
+            uint8_t  b = *src++;
+            uint8_t  c;
+            uint16_t v0, v1;
+
+            /* low nibble */
+            c = b & 0x0Fu;
+            DECODE_NIBBLE(c, v0);
+
+            /* high nibble */
+            c = b >> 4;
+            DECODE_NIBBLE(c, v1);
+
+            /* classic OPL4 12-bit packing (2 samples → 3 bytes) */
+            dst[0] = (uint8_t)(v0 >> 4);
+            dst[1] = (uint8_t)(((v0 & 0x0Fu) << 4) | (v1 & 0x0Fu));
+            dst[2] = (uint8_t)(v1 >> 4);
             dst += 3;
         }
 
-        uint16_t pack_len = bytes_read * 3u;
-        g_player_interface->write_opl_wave_data(buf + PDX_DECODE_CHUNK, pack_len);
+        /* upload the packed block */
+        g_player_interface->write_opl_wave_data(
+            buf + PDX_DECODE_CHUNK,
+            (uint16_t)(n * 3u));
 
-        *wave_addr += pack_len;
-        remaining -= bytes_read;
+        *wave_addr += (uint32_t)n * 3u;
+        remaining  -= n;
     }
 }
-
 /* =========================================================
  * Ensure PDX extension
  * ========================================================= */
@@ -1360,12 +1243,12 @@ bool pdx_load(const char *pdx_file_name)
 
     if (!g_player_interface->file_exists((char *)pdx_file_name)) return false;
 
-    g_player_interface->write_opl_wave_register(0x02, 0x11);
+    OPL_WAVE_WRITE(0x02, 0x11);
     g_player_interface->file_open(pdx_file_name);
 
     if (g_player_interface->file_read(table, sizeof(table)) != sizeof(table)) {
         g_player_interface->file_close();
-        g_player_interface->write_opl_wave_register(0x02, 0x10);
+        OPL_WAVE_WRITE(0x02, 0x10);
         return false;
     }
 
@@ -1384,141 +1267,44 @@ bool pdx_load(const char *pdx_file_name)
         uint16_t end         = (uint16_t)((num_samples - 1u) ^ 0xFFFFu);
 
         /* Header */
-        g_player_interface->write_opl_wave_register(3, 0x20);
-        g_player_interface->write_opl_wave_register(4, (uint8_t)((header_address >> 8) & 0xFFu));
-        g_player_interface->write_opl_wave_register(5, (uint8_t)(header_address & 0xFFu));
+        OPL_WAVE_WRITE(3, 0x20);
+        OPL_WAVE_WRITE(4, (uint8_t)((header_address >> 8) & 0xFFu));
+        OPL_WAVE_WRITE(5, (uint8_t)(header_address & 0xFFu));
 
-        g_player_interface->write_opl_wave_register(6, (uint8_t)((0x01u << 6) | ((wave_address >> 16) & 0x3Fu)));
-        g_player_interface->write_opl_wave_register(6, (uint8_t)((wave_address >> 8) & 0xFFu));
-        g_player_interface->write_opl_wave_register(6, (uint8_t)(wave_address & 0xFFu));
+        OPL_WAVE_WRITE(6, (uint8_t)((0x01u << 6) | ((wave_address >> 16) & 0x3Fu)));
+        OPL_WAVE_WRITE(6, (uint8_t)((wave_address >> 8) & 0xFFu));
+        OPL_WAVE_WRITE(6, (uint8_t)(wave_address & 0xFFu));
 
         /* Loop & End (one-shot) */
         {
             uint16_t loop = (uint16_t)(num_samples - 1u);
-            g_player_interface->write_opl_wave_register(6, (uint8_t)((loop >> 8) & 0xFFu));
-            g_player_interface->write_opl_wave_register(6, (uint8_t)(loop & 0xFFu));
+            OPL_WAVE_WRITE(6, (uint8_t)((loop >> 8) & 0xFFu));
+            OPL_WAVE_WRITE(6, (uint8_t)(loop & 0xFFu));
         }
-        g_player_interface->write_opl_wave_register(6, (uint8_t)((end >> 8) & 0xFFu));
-        g_player_interface->write_opl_wave_register(6, (uint8_t)(end & 0xFFu));
+        OPL_WAVE_WRITE(6, (uint8_t)((end >> 8) & 0xFFu));
+        OPL_WAVE_WRITE(6, (uint8_t)(end & 0xFFu));
 
-        g_player_interface->write_opl_wave_register(6, 0x00u); /* LFO/VIB */
-        g_player_interface->write_opl_wave_register(6, 0xF0u);
-        g_player_interface->write_opl_wave_register(6, 0xFFu);
-        g_player_interface->write_opl_wave_register(6, 0x0Fu);
-        g_player_interface->write_opl_wave_register(6, 0x00u); /* AM */
+        OPL_WAVE_WRITE(6, 0x00u); /* LFO/VIB */
+        OPL_WAVE_WRITE(6, 0xF0u);
+        OPL_WAVE_WRITE(6, 0xFFu);
+        OPL_WAVE_WRITE(6, 0x0Fu);
+        OPL_WAVE_WRITE(6, 0x00u); /* AM */
 
         g_pdx_header_slot[i] = slot_index;
         header_address += 12u;
         slot_index++;
 
-        g_player_interface->write_opl_wave_register(3, (uint8_t)((wave_address >> 16) & 0x3Fu));
-        g_player_interface->write_opl_wave_register(4, (uint8_t)((wave_address >> 8) & 0xFFu));
-        g_player_interface->write_opl_wave_register(5, (uint8_t)(wave_address & 0xFFu));
+        OPL_WAVE_WRITE(3, (uint8_t)((wave_address >> 16) & 0x3Fu));
+        OPL_WAVE_WRITE(4, (uint8_t)((wave_address >> 8) & 0xFFu));
+        OPL_WAVE_WRITE(5, (uint8_t)(wave_address & 0xFFu));
 
         g_player_interface->file_seek((int32_t)ofs, FILE_SEEK_START);
         pdx_decode_upload(len, &wave_address);
     }
 
     g_player_interface->file_close();
-    g_player_interface->write_opl_wave_register(0x02, 0x10);
+    OPL_WAVE_WRITE(0x02, 0x10);
 
     g_pdx_loaded = true;
     return true;
-}
-
-/* =========================================================
- * RoboPlay player interface
- * ========================================================= */
-
-bool load(char *const file_name)
-{
-    g_empty_str[0]  = '\0';
-    g_title_str     = g_empty_str;
-    g_pdx_filename  = g_empty_str;
-
-    g_player_interface->file_open(file_name);
-    if (!load_file_data()) {
-        g_player_interface->file_close();
-        return false;
-    }
-    g_player_interface->file_close();
-
-    if (!parse_header()) return false;
-
-    /* Load the PDX sample bank, if this song references one. A failed
-     * or absent PDX load is not fatal to the MDX song itself -- the
-     * PCM channel simply stays unused (channels_init() checks
-     * g_pdx_loaded to decide whether to activate it), exactly as
-     * if the song had no PCM channel at all. */
-    if (g_pdx_filename[0] != '\0') {
-        ensure_pdx_extension(g_pdx_filename);
-        pdx_load(g_pdx_filename);
-    }
-
-    return true;
-}
-
-bool update(void)
-{
-    if (g_ended) return false;
-
-    uint8_t i;
-    for (i = 0; i < g_num_channels; i++) {
-        MDX_CHANNEL *ch = &g_ch[i];
-        if (ch->used && !ch->ended && !ch->waiting)
-            channel_tick(i);
-    }
-
-    return !g_ended;
-}
-
-void rewind(const int8_t subsong)
-{
-    (void)subsong;
-
-    g_current_segment = 0;
-    g_player_interface->memory_activate_segment(g_segment_list[0]);
-
-    channels_init();
-
-    /* Default Timer B value: 216, matching bpm_tempo=120 default 
-     * (256 - 78125/(16*120) = 216), until the song's own 0xFF tempo 
-     * command overrides it -- which MDX files do almost immediately. */
-    g_timer_b = 216u;
-    g_player_interface->update_refresh_rate();
-}
-
-float get_refresh_rate(void)
-{
-    /* Rate_hz = 4000000 / (1024 * divisor), reduced to integer terms */
-    uint16_t divisor = 256u - g_timer_b;
-    if (divisor == 0u) divisor = 1u;   /* guard against timer_b == 256 (impossible for uint8_t, but stay safe) */
-    uint32_t denom = (uint32_t)divisor * 4uL;
-    uint32_t rate_hz = (15625uL + denom / 2uL) / denom;   /* round-to-nearest */
-    return (float)rate_hz;
-}
-
-uint8_t get_subsongs(void)
-{
-    return 0;
-}
-
-char *get_player_info(void)
-{
-    return "MDX (MXDRV) player V1.1 by RoboSoft";
-}
-
-char *get_song_title(void)
-{
-    return g_title_str;
-}
-
-char *get_song_author(void)
-{
-    return "-";
-}
-
-char *get_song_description(void)
-{
-    return g_pdx_filename;
 }

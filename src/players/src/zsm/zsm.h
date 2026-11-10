@@ -176,7 +176,7 @@ typedef struct
 } OPL_REGISTERS;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static ZSM_HEADER g_header;

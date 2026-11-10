@@ -430,8 +430,8 @@ void update_registers(void)
         frequency += g_channel_data[i].flip_data.value & 0x07;           
     }
 
-    g_player_interface->write_opll_fm_register(OPLL_REG_FNUM_LOW(i), frequency & 0xFF);
-    g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(i), (frequency >> 8));
+    OPLL_WRITE(OPLL_REG_FNUM_LOW(i), frequency & 0xFF);
+    OPLL_WRITE(OPLL_REG_KEYON_BLOCK(i), (frequency >> 8));
   }
 }
 
@@ -447,13 +447,13 @@ void activate_instrument(uint8_t channel)
   if(instrument == 0)
   {
     for(uint8_t i = 0; i < INSTRUMENT_LENGTH; i++)
-      g_player_interface->write_opll_fm_register(i, g_original_instrument[i]);
+      OPLL_WRITE(i, g_original_instrument[i]);
 
-    g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(channel), volume);
+    OPLL_WRITE(OPLL_REG_INST_VOLUME(channel), volume);
   }
   else
   {
-    g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(channel), (instrument << 4) + volume);
+    OPLL_WRITE(OPLL_REG_INST_VOLUME(channel), (instrument << 4) + volume);
   }
 }
 
@@ -488,12 +488,12 @@ void set_instrument_data(uint8_t channel, uint8_t instrument)
  */
 void set_drum_volumes(uint8_t volume)
 {
-  g_player_interface->write_opll_fm_register(OPLL_REG_RHYTHM_MODE, 0x00);
+  OPLL_WRITE(OPLL_REG_RHYTHM_MODE, 0x00);
 
   uint8_t value = ~(((volume << 4) & 0xF0) | volume);
-  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_BASSDRUM), value);
-  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM), value);
-  g_player_interface->write_opll_fm_register(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT), value);
+  OPLL_WRITE(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_BASSDRUM), value);
+  OPLL_WRITE(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM), value);
+  OPLL_WRITE(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_CYMBAL_HIHAT), value);
 }
 
 /*
@@ -503,7 +503,7 @@ void set_drum_frequencies(void)
 {
   for(uint8_t i = 0; i < 2 * NR_OF_DRUM_CHANNELS; i++)
   {
-    g_player_interface->write_opll_fm_register(g_music_freq_registers[i + (2 * NR_OF_FM_CHANNELS)], g_pro_header.drum_frequencies[i]);
+    OPLL_WRITE(g_music_freq_registers[i + (2 * NR_OF_FM_CHANNELS)], g_pro_header.drum_frequencies[i]);
   }
 }
 
@@ -537,8 +537,8 @@ void play_data(uint8_t channel, uint8_t data)
  */
 void play_drums(uint8_t data)
 {
-  g_player_interface->write_opll_fm_register(OPLL_REG_RHYTHM_MODE, 0x00);
-  g_player_interface->write_opll_fm_register(OPLL_REG_RHYTHM_MODE, g_drums_table[data - 1]);
+  OPLL_WRITE(OPLL_REG_RHYTHM_MODE, 0x00);
+  OPLL_WRITE(OPLL_REG_RHYTHM_MODE, g_drums_table[data - 1]);
 }
 
 /*
@@ -547,7 +547,7 @@ void play_drums(uint8_t data)
 void stop_note(uint8_t channel)
 {
   note_off(channel);
-  g_player_interface->write_opll_fm_register(OPLL_REG_KEYON_BLOCK(channel), g_channel_data[channel].frequency.high);
+  OPLL_WRITE(OPLL_REG_KEYON_BLOCK(channel), g_channel_data[channel].frequency.high);
 }
 
 /*

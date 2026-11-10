@@ -446,13 +446,13 @@ bool load_sop_track_data(void)
 void write_opl_1(uint8_t addr, uint8_t value)
 {
   if(addr >= 0xB0) ymbuf[addr - 0xB0] = value;
-  g_player_interface->write_opl_fm_register(addr, value);
+  OPL_1_WRITE(addr, value);
 }
 
 void write_opl_2(uint8_t addr, uint8_t value)
 {
   if(addr >= 0xB0) ymbuf[YMB_SIZE - 0xB0 + addr] = value;
-  g_player_interface->write_opl_fm_register_1(addr, value);
+  OPL_2_WRITE(addr, value);
 }
 
 void set_4op_mode(uint8_t channel, uint8_t value)

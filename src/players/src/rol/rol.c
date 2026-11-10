@@ -22,12 +22,6 @@
  * They use READ_BUFFER (0xC000) as load-time scratch. */
 #define INSTR_SCRATCH  ((CollectedInstr *)READ_BUFFER)
 
-/* =========================================================
- * Convenience macro
- * ========================================================= */
-#define OPL_WRITE(reg, val)  g_player_interface->write_opl_fm_register((reg), (val))
-
-
 const char *get_player_info(void)
 {
   return "ROL (AdLib Visual Composer) player V1.0 by RoboSoft";

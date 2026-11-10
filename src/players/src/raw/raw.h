@@ -40,7 +40,7 @@ typedef struct
 } RAW_HEADER;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
  static RAW_HEADER    g_raw_header;

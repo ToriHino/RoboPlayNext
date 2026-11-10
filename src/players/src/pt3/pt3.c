@@ -1006,28 +1006,28 @@ void update_registers(void)
   {
     for(uint8_t i = 0; i < NR_OF_PSG_REGISTERS - 1; i++)
     {
-      g_player_interface->write_psg_register(i, g_pt3[MAIN_PT3].registers[i]);
-      g_player_interface->write_psg_register_1(i, g_pt3[MAIN_PT3].registers[i]);
+      PSG_1_WRITE(i, g_pt3[MAIN_PT3].registers[i]);
+      PSG_2_WRITE(i, g_pt3[MAIN_PT3].registers[i]);
     }
 
     if(g_pt3[MAIN_PT3].registers[13] != 0xff)
     {
-      g_player_interface->write_psg_register(13, g_pt3[MAIN_PT3].registers[13]);
-      g_player_interface->write_psg_register_1(13, g_pt3[MAIN_PT3].registers[13]);
+      PSG_1_WRITE(13, g_pt3[MAIN_PT3].registers[13]);
+      PSG_2_WRITE(13, g_pt3[MAIN_PT3].registers[13]);
     }
   }
   else
   {
     for(uint8_t i = 0; i < NR_OF_PSG_REGISTERS - 1; i++)
     {
-      g_player_interface->write_psg_register(i, g_pt3[MAIN_PT3].registers[i]);
-      g_player_interface->write_psg_register_1(i, g_pt3[SUB_PT3].registers[i]);
+      PSG_1_WRITE(i, g_pt3[MAIN_PT3].registers[i]);
+      PSG_2_WRITE(i, g_pt3[SUB_PT3].registers[i]);
     }
 
     if(g_pt3[MAIN_PT3].registers[13] != 0xff)
     {
-      g_player_interface->write_psg_register(13, g_pt3[MAIN_PT3].registers[13]);
-      g_player_interface->write_psg_register_1(13, g_pt3[MAIN_PT3].registers[13]);
+      PSG_1_WRITE(13, g_pt3[MAIN_PT3].registers[13]);
+      PSG_2_WRITE(13, g_pt3[MAIN_PT3].registers[13]);
     }
   }
 }

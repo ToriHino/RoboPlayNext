@@ -256,7 +256,7 @@ typedef struct
 } MBM_SAMPLE_BLOCK;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 /* Filled from the sample kit header by load_sample_kit() */

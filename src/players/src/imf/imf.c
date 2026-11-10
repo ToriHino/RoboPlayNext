@@ -195,5 +195,5 @@ void handle_imf_update(void)
           data_value = (data_value & 0xC0) + ((data_value & 0x3F) >> 1);
   }
 
-  g_player_interface->write_opl_fm_register(register_value, data_value);
+  OPL_1_WRITE(register_value, data_value);
 }

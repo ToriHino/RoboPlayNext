@@ -151,10 +151,9 @@ void rewind(int8_t subsong)
   set_register(TFC_REG_CHANNEL_PAN_1, TFC_PAN_LEFT_FLAG | TFC_PAN_RIGHT_FLAG);
   set_register(TFC_REG_CHANNEL_PAN_2, TFC_PAN_RIGHT_FLAG);
 
-  g_player_interface->write_opm_register(OPM_REG_PMD_AMD, OPM_AMD_ENABLE);
-  g_player_interface->write_opm_register(OPM_REG_PMD_AMD, OPM_PMD_ENABLE);
-  g_player_interface->write_opm_register(
-      OPM_REG_CONTROL_LFO_WAVEFORM, OPM_LFO_WAVEFORM_TRIANGLE);
+  OPM_WRITE(OPM_REG_PMD_AMD, OPM_AMD_ENABLE);
+  OPM_WRITE(OPM_REG_PMD_AMD, OPM_PMD_ENABLE);
+  OPM_WRITE(OPM_REG_CONTROL_LFO_WAVEFORM, OPM_LFO_WAVEFORM_TRIANGLE);
 }
 
 /* =========================================================
@@ -210,14 +209,14 @@ void set_register(uint8_t reg, uint8_t val)
 {
   if(reg == TFC_REG_LFO)
   {
-    g_player_interface->write_opm_register(OPM_REG_LFO_FREQUENCY, g_lfo_lut[val]);
-    g_player_interface->write_opm_register(OPM_REG_KEY_ON,
+    OPM_WRITE(OPM_REG_LFO_FREQUENCY, g_lfo_lut[val]);
+    OPM_WRITE(OPM_REG_KEY_ON,
         (val & OPM_KEY_CODE_MASK) |
         ((val & OPM_KEY_FRACTION_MASK) >> OPM_KEY_FRACTION_SHIFT));
   }
   if(reg == TFC_REG_KEY_ON)
   {
-    g_player_interface->write_opm_register(OPM_REG_KEY_ON,
+    OPM_WRITE(OPM_REG_KEY_ON,
         (val & OPM_KEY_CODE_MASK) |
         ((val & OPM_KEY_FRACTION_MASK) >> OPM_KEY_FRACTION_SHIFT));
   }
@@ -235,7 +234,7 @@ void write_slots(uint8_t reg, uint8_t val)
   uint8_t opm_reg = ((((reg - TFC_REG_OPERATOR_BASE) & TFC_OPERATOR_GROUP_MASK) << 1) |
                      (reg & TFC_OPERATOR_SLOT_MASK)) + OPM_REG_DETUNE_MULTIPLE;
 
-  g_player_interface->write_opm_register( opm_reg + g_channel_offset, val );
+  OPM_WRITE( opm_reg + g_channel_offset, val );
 }
 
 /*
@@ -248,9 +247,9 @@ void write_channels(uint8_t reg, uint8_t val)
   {
     opm_frequency2key(g_frequency_msb[reg - TFC_REG_CHANNEL_BASE + g_channel_offset], val);
 
-    g_player_interface->write_opm_register(
+    OPM_WRITE(
         reg - TFC_REG_CHANNEL_BASE + OPM_REG_KEY_FRACTION + g_channel_offset, g_key_fraction);
-    g_player_interface->write_opm_register(
+    OPM_WRITE(
         reg - TFC_REG_CHANNEL_BASE + OPM_REG_KEY_CODE + g_channel_offset, g_key_code);
   } 
   else if(reg < TFC_REG_CHANNEL_FREQUENCY_END)
@@ -265,7 +264,7 @@ void write_channels(uint8_t reg, uint8_t val)
          (g_rl_fb_connect[reg - TFC_REG_CHANNEL_FEEDBACK + g_channel_offset] &
           OPM_CHANNEL_PAN_MASK) | (val & TFC_CHANNEL_DATA_MASK);
 
-     g_player_interface->write_opm_register(
+     OPM_WRITE(
          reg - TFC_REG_CHANNEL_FEEDBACK + OPM_REG_FEEDBACK_CONNECTION + g_channel_offset,
          g_rl_fb_connect[reg - TFC_REG_CHANNEL_FEEDBACK + g_channel_offset]);
   }
@@ -281,10 +280,10 @@ void write_channels(uint8_t reg, uint8_t val)
      if(val & TFC_PAN_RIGHT_FLAG)
        g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset] |= OPM_PAN_RIGHT_FLAG;
 
-     g_player_interface->write_opm_register(
+     OPM_WRITE(
          reg - TFC_REG_CHANNEL_PAN + OPM_REG_PMS_AMS_PAN + g_channel_offset,
          val << TFC_PMS_AMS_SHIFT);
-     g_player_interface->write_opm_register(
+     OPM_WRITE(
          reg - TFC_REG_CHANNEL_PAN + OPM_REG_FEEDBACK_CONNECTION + g_channel_offset,
          g_rl_fb_connect[reg - TFC_REG_CHANNEL_PAN + g_channel_offset]);
   }

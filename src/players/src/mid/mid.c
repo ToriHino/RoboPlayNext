@@ -143,7 +143,7 @@ bool load(const char* file_name)
   if(g_header.ticks_per_qnote < 1 || (g_header.ticks_per_qnote & 0x8000)) return false;
   if(g_header.number_of_tracks > MAX_NR_OF_TRACKS) return false;
 
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
   /* Load MIDI track data */
   load_track_data();
@@ -562,7 +562,7 @@ VOICE_DATA* get_voice(YRW801_WAVE_DATA *wave_data)
         free_voice = quietest_voice;
         free_voice->activated = 0;
         free_voice->reg_misc &= ~OPL_KEY_ON;
-        g_player_interface->write_opl_wave_register(OPL_WAVE_MISC + free_voice->number, free_voice->reg_misc);
+        OPL_WAVE_WRITE(OPL_WAVE_MISC + free_voice->number, free_voice->reg_misc);
     }
 
     return free_voice;
@@ -592,7 +592,7 @@ void note_off(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
                 voice->is_active = false;
 
                 voice->reg_misc &= ~OPL_KEY_ON;
-                g_player_interface->write_opl_wave_register(OPL_WAVE_MISC + voice->number, voice->reg_misc);
+                OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
             }
         }
     }
@@ -670,10 +670,10 @@ void note_on(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
 
     /* Pitch is known up front, so the F-number register only needs to be written once */
     calc_pitch(current_voice);
-    g_player_interface->write_opl_wave_register(OPL_WAVE_F_NUMBER + current_voice->number, current_voice->reg_f_number);
+    OPL_WAVE_WRITE(OPL_WAVE_F_NUMBER + current_voice->number, current_voice->reg_f_number);
 
     /* Set tone number immediately (triggers header loading) */
-    g_player_interface->write_opl_wave_register(OPL_WAVE_TONE_NUMBER + current_voice->number, wave_data[i]->tone & 0xFF);
+    OPL_WAVE_WRITE(OPL_WAVE_TONE_NUMBER + current_voice->number, wave_data[i]->tone & 0xFF);
   }
 
   /* Second pass: set parameters which can be set while loading */
@@ -694,10 +694,10 @@ void note_on(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
   {
     {
       /* A header load overwrites these registers, so they are only valid to skip when no load happened */
-      g_player_interface->write_opl_wave_register(OPL_WAVE_ATTACK_DECAY1 + voice[i]->number, voice[i]->wave_data->reg_attack_decay1);
-      g_player_interface->write_opl_wave_register(OPL_WAVE_LEVEL_DECAY2 + voice[i]->number, voice[i]->wave_data->reg_level_decay2);
-      g_player_interface->write_opl_wave_register(OPL_WAVE_RELEASE_CORRECTION + voice[i]->number, voice[i]->wave_data->reg_release_correction);
-      g_player_interface->write_opl_wave_register(OPL_WAVE_TREMOLO + voice[i]->number, voice[i]->wave_data->reg_tremolo);
+      OPL_WAVE_WRITE(OPL_WAVE_ATTACK_DECAY1 + voice[i]->number, voice[i]->wave_data->reg_attack_decay1);
+      OPL_WAVE_WRITE(OPL_WAVE_LEVEL_DECAY2 + voice[i]->number, voice[i]->wave_data->reg_level_decay2);
+      OPL_WAVE_WRITE(OPL_WAVE_RELEASE_CORRECTION + voice[i]->number, voice[i]->wave_data->reg_release_correction);
+      OPL_WAVE_WRITE(OPL_WAVE_TREMOLO + voice[i]->number, voice[i]->wave_data->reg_tremolo);
       voice[i]->reg_lfo_vibrato = voice[i]->wave_data->reg_lfo_vibrato;
     }
 
@@ -709,7 +709,7 @@ void note_on(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
   for(i = 0; i < voices; i++)
   {
     voice[i]->reg_misc = (voice[i]->reg_misc & 0x1F) | OPL_KEY_ON;
-    g_player_interface->write_opl_wave_register(OPL_WAVE_MISC + voice[i]->number, voice[i]->reg_misc);
+    OPL_WAVE_WRITE(OPL_WAVE_MISC + voice[i]->number, voice[i]->reg_misc);
   }
 
   g_player_interface->memory_activate_segment(g_seg);
@@ -782,7 +782,7 @@ void control_change(uint8_t midi_channel, uint8_t id, uint8_t value)
                             voice->sustained = false;
                             voice->is_active = false;
                             voice->reg_misc &= ~OPL_KEY_ON;
-                            g_player_interface->write_opl_wave_register(OPL_WAVE_MISC + voice->number, voice->reg_misc);
+                            OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
                         }
                     }
                 }
@@ -821,7 +821,7 @@ void update_pan(VOICE_DATA *voice)
         pan = 7;
 
     voice->reg_misc = (voice->reg_misc & ~OPL_PAN_POT_MASK) | (pan & OPL_PAN_POT_MASK);
-    g_player_interface->write_opl_wave_register(OPL_WAVE_MISC + voice->number, voice->reg_misc);
+    OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
 }
 
 void calc_pitch(VOICE_DATA *voice)
@@ -861,7 +861,7 @@ void calc_pitch(VOICE_DATA *voice)
 
 void update_pitch(VOICE_DATA *voice)
 {
-    g_player_interface->write_opl_wave_register(OPL_WAVE_OCTAVE + voice->number, voice->reg_octave);
+    OPL_WAVE_WRITE(OPL_WAVE_OCTAVE + voice->number, voice->reg_octave);
 }
 
 void update_volume(VOICE_DATA *voice)
@@ -894,7 +894,7 @@ void update_volume(VOICE_DATA *voice)
         att = 0x7E;
 
     voice->attenuation = (uint8_t)att;
-    g_player_interface->write_opl_wave_register(OPL_WAVE_LEVEL + voice->number, (att << 1) | voice->level_direct);
+    OPL_WAVE_WRITE(OPL_WAVE_LEVEL + voice->number, (att << 1) | voice->level_direct);
     voice->level_direct = 0;
 }
 
@@ -906,5 +906,5 @@ void update_vibrato_depth(VOICE_DATA *voice)
     depth = (depth >> 7) + voice->wave_data->vibrato;
     voice->reg_lfo_vibrato &= ~OPL4_VIBRATO_DEPTH_MASK;
     voice->reg_lfo_vibrato |= depth & OPL4_VIBRATO_DEPTH_MASK;
-    g_player_interface->write_opl_wave_register(OPL_WAVE_LFO_VIBRATO + voice->number, voice->reg_lfo_vibrato);
+    OPL_WAVE_WRITE(OPL_WAVE_LFO_VIBRATO + voice->number, voice->reg_lfo_vibrato);
 }

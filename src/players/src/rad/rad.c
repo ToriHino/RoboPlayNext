@@ -237,16 +237,16 @@ bool skip_string(uint16_t *pos)
 void opl_write(uint16_t reg, uint8_t value)
 {
   if(reg & 0x100)
-    g_player_interface->write_opl_fm_register_1((uint8_t)reg, value);
+    OPL_2_WRITE((uint8_t)reg, value);
   else
-    g_player_interface->write_opl_fm_register((uint8_t)reg, value);
+    OPL_1_WRITE((uint8_t)reg, value);
 }
 
 /* Write the same value to both register sets */
 void opl_write_both(uint8_t reg, uint8_t value)
 {
-  g_player_interface->write_opl_fm_register(reg, value);
-  g_player_interface->write_opl_fm_register_1(reg, value);
+  OPL_1_WRITE(reg, value);
+  OPL_2_WRITE(reg, value);
 }
 
 /* Silence the chip and put it in the state both RAD versions expect */
@@ -550,8 +550,8 @@ void v1_write_pitch(uint8_t channel)
 {
   RAD_CHANNEL_DATA *chan = &g_channel_data[channel];
 
-  g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, chan->old_A0);
-  g_player_interface->write_opl_fm_register_1(OPL_REG_FNUM_LOW + channel, chan->old_A0 + 1);
+  OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, chan->old_A0);
+  OPL_2_WRITE(OPL_REG_FNUM_LOW + channel, chan->old_A0 + 1);
 
   opl_write_both(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
 }
@@ -766,8 +766,8 @@ void load_instrument(uint8_t channel)
   reg += 0x03;
   opl_write_both(reg, instrument.data[offset + 1]);
 
-  g_player_interface->write_opl_fm_register(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_LEFT);
-  g_player_interface->write_opl_fm_register_1(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_RIGHT);
+  OPL_1_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_LEFT);
+  OPL_2_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_RIGHT);
 }
 
 void load_instrument_volume(uint8_t channel)

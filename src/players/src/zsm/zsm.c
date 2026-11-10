@@ -248,7 +248,7 @@ void rewind(int8_t subsong)
 
   // OPM key-on register: slot mask 0 = all slots off
   for(i = 0; i < 8; i++)
-    g_player_interface->write_opm_register(0x08, i);
+    OPM_WRITE(0x08, i);
 }
 
 /* =========================================================
@@ -344,7 +344,7 @@ void fm_write(uint8_t data)
     reg = get_next_data_byte();
     val = get_next_data_byte();
 
-    g_player_interface->write_opm_register(reg, val);
+    OPM_WRITE(reg, val);
   }
 }
 
@@ -353,9 +353,9 @@ void fm_write(uint8_t data)
 void opl_out(uint8_t channel, uint8_t reg, uint8_t value)
 {
   if(channel < 9)
-    g_player_interface->write_opl_fm_register(reg, value);
+    OPL_1_WRITE(reg, value);
   else
-    g_player_interface->write_opl_fm_register_1(reg, value);
+    OPL_2_WRITE(reg, value);
 }
 
 void write_c0(uint8_t channel)

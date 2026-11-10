@@ -142,18 +142,18 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2) |
                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))))
+                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))))
   {
     const char *label = "OPL";
     uint8_t channels = (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
                                           AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
-                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))) ? 18 : 9;
+                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))) ? 18 : 9;
 
     if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL))
       label = "2xOPL2";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3))
       label = "OPL3";
-    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4))
+    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))
       label = "OPL4 FM";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2))
       label = "OPL2";
@@ -172,7 +172,7 @@ static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
     roboplay_app_add_vis_group(layout, &count, VIS_OPM_BASE, 8, VIS_DITHER, "OPM");
 
   if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4)) )
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_WAVE)) )
     roboplay_app_add_vis_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4 WAVE");
 
   if (g_audio_selection.psg_backend != PSG_BACKEND_NONE &&

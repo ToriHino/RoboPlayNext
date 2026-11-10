@@ -215,7 +215,7 @@ typedef struct
 } ETC_VOLUME_TABLE_ENTRY;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
  uint8_t    *g_file_data;

@@ -65,7 +65,8 @@ static void player_host_select_opl_backend(const AUDIO_TYPE type, const PLAYER_H
         selection->set_opl_mode = false;
       }
       break;
-    case AUDIO_TYPE_OPL4:
+    case AUDIO_TYPE_OPL4_FM:
+    case AUDIO_TYPE_OPL4_WAVE:
       if (flags->moonsound_available)
       {
         selection->opl_backend = OPL_BACKEND_MOONSOUND;
@@ -162,7 +163,8 @@ static void player_host_mark_missing_device(const AUDIO_TYPE type, PLAYER_HOST_A
     case AUDIO_TYPE_OPL2:
     case AUDIO_TYPE_OPL2_DUAL:
     case AUDIO_TYPE_OPL3:
-    case AUDIO_TYPE_OPL4:
+    case AUDIO_TYPE_OPL4_FM:
+    case AUDIO_TYPE_OPL4_WAVE:
       if (selection->opl_backend == OPL_BACKEND_NONE)
         expected_device = PLAYER_HOST_AUDIO_EXPECT_MOONSOUND;
       break;
@@ -207,7 +209,8 @@ void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOS
     case AUDIO_TYPE_OPL2:
     case AUDIO_TYPE_OPL2_DUAL:
     case AUDIO_TYPE_OPL3:
-    case AUDIO_TYPE_OPL4:
+    case AUDIO_TYPE_OPL4_FM:
+    case AUDIO_TYPE_OPL4_WAVE:
       player_host_select_opl_backend(type, flags, selection);
       break;
     case AUDIO_TYPE_OPLL:

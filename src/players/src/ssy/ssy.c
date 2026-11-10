@@ -222,15 +222,15 @@ bool update(void)
     if(g_keyoff[channel] != 0)
     {
       g_keyoff[channel] = 0;
-      g_player_interface->write_opl_fm_register(0xB0 + channel, 0);
-      g_player_interface->write_opl_fm_register_1(0xB0 + channel, 0);
+      OPL_1_WRITE(0xB0 + channel, 0);
+      OPL_2_WRITE(0xB0 + channel, 0);
     }
 
     if(g_volopl[channel] != g_volprev[channel])
     {
       g_volprev[channel] = g_volopl[channel];
-      g_player_interface->write_opl_fm_register(0x43 + SSY_OPL2_OPERATOR_ORDER[channel], g_volopl[channel]);
-      g_player_interface->write_opl_fm_register_1(0x43 + SSY_OPL2_OPERATOR_ORDER[channel], g_volopl[channel]);
+      OPL_1_WRITE(0x43 + SSY_OPL2_OPERATOR_ORDER[channel], g_volopl[channel]);
+      OPL_2_WRITE(0x43 + SSY_OPL2_OPERATOR_ORDER[channel], g_volopl[channel]);
     }
 
     for(uint8_t i = 0; i < NR_OF_REGS; i++)
@@ -240,19 +240,19 @@ bool update(void)
         g_opl_prev[channel][i] = g_opl_regs[channel][i];
         uint8_t reg = SSY_OPL2_INSTRUMENT_REGS[channel][i];
         uint8_t val = (reg >= 0xC0 && reg <= 0xC8) ? g_opl_regs[channel][i] | PAN_SETTING_LEFT : g_opl_regs[channel][i];
-        g_player_interface->write_opl_fm_register(reg, val);
+        OPL_1_WRITE(reg, val);
         val = (reg >= 0xC0 && reg <= 0xC8) ? g_opl_regs[channel][i] | PAN_SETTING_RIGHT : g_opl_regs[channel][i];
-        g_player_interface->write_opl_fm_register_1(reg, val);
+        OPL_2_WRITE(reg, val);
       }
     }
 
     if(g_pitch_2[channel] != g_pitch_1[channel])
     {
       g_pitch_1[channel] = g_pitch_2[channel];
-      g_player_interface->write_opl_fm_register(0xA0 + channel, g_pitch_2[channel]);
-      g_player_interface->write_opl_fm_register(0xB0 + channel, g_pitch_2[channel] >> 8);
-      g_player_interface->write_opl_fm_register_1(0xA0 + channel, g_pitch_2[channel] + 1);
-      g_player_interface->write_opl_fm_register_1(0xB0 + channel, g_pitch_2[channel] >> 8);
+      OPL_1_WRITE(0xA0 + channel, g_pitch_2[channel]);
+      OPL_1_WRITE(0xB0 + channel, g_pitch_2[channel] >> 8);
+      OPL_2_WRITE(0xA0 + channel, g_pitch_2[channel] + 1);
+      OPL_2_WRITE(0xB0 + channel, g_pitch_2[channel] >> 8);
     }
   }
 

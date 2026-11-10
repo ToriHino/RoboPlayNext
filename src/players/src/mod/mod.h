@@ -276,7 +276,7 @@ typedef struct
 } MOD_STEP_DATA;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static MOD_HEADER       g_mod_header;

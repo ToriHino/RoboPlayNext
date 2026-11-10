@@ -423,7 +423,7 @@ void opl_write(const uint8_t reg, const uint8_t value)
 
   if(!(*valid_byte & valid_mask) || g_opl_register_values[reg] != value)
   {
-    g_player_interface->write_opl_fm_register(reg, value);
+    OPL_1_WRITE(reg, value);
     g_opl_register_values[reg] = value;
     *valid_byte |= valid_mask;
   }

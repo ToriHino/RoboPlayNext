@@ -263,9 +263,9 @@ void handle_dro_1_update(void)
 
     // Send update to OPL
     if(g_high_opl_chip)
-        g_player_interface->write_opl_fm_register_1(register_value, data_value);
+        OPL_2_WRITE(register_value, data_value);
     else
-        g_player_interface->write_opl_fm_register(register_value, data_value);
+        OPL_1_WRITE(register_value, data_value);
   }
 }
 
@@ -295,12 +295,12 @@ void handle_dro_2_update(void)
     {
       register_index &= 0x7f;
       actual_register = g_code_map[register_index];
-      g_player_interface->write_opl_fm_register_1(actual_register, value);
+      OPL_2_WRITE(actual_register, value);
     }
     else
     {
       actual_register = g_code_map[register_index];
-      g_player_interface->write_opl_fm_register(actual_register, value);
+      OPL_1_WRITE(actual_register, value);
     }
   }
 }

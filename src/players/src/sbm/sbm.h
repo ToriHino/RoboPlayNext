@@ -213,7 +213,7 @@ typedef struct
 } SBM_DATABLOCK;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static SBM_HEADER *g_sbm_header;

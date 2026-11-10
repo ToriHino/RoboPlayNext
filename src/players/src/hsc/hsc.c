@@ -166,8 +166,8 @@ void rewind(int8_t subsong)
   g_fade_in          = false;
 
   // Enable OPL2 waveform selection and use the standard note mode
-  g_player_interface->write_opl_fm_register(OPL_REG_TEST, OPL_ENABLE_WAVE_SELECT);
-  g_player_interface->write_opl_fm_register(OPL_REG_KBD_SPLIT, OPL_COMPOSITE_SINE_WAVE_MODE);
+  OPL_1_WRITE(OPL_REG_TEST, OPL_ENABLE_WAVE_SELECT);
+  OPL_1_WRITE(OPL_REG_KBD_SPLIT, OPL_COMPOSITE_SINE_WAVE_MODE);
 
   // Load the initial instrument on each channel
   for(uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
@@ -239,7 +239,7 @@ bool update(void)
     {
       // Stop the channel for a note-off or an out-of-range octave
       g_frequencies[i] &= ~OPL_KEYON_BIT;
-      g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + i, g_frequencies[i]);
+      OPL_1_WRITE(OPL_REG_KEYON_BLOCK + i, g_frequencies[i]);
       continue;
     }
 
@@ -333,24 +333,24 @@ void handle_event(uint8_t channel, uint8_t note, uint8_t effect)
     case 0x60:
       // Set channel feedback and stereo output
       value = (g_instruments[instrument][8] & OPL_CONNECTION_BIT) + (effect_operator << 1);
-      g_player_interface->write_opl_fm_register(OPL_REG_FEEDBACK_CONNECTION + channel, value | OPL_VOICE_TO_LEFT);
+      OPL_1_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, value | OPL_VOICE_TO_LEFT);
       break;
     case 0xa0:
       // Set carrier volume while retaining the instrument's other operator bits
       value = effect_operator << 2; 
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
+      OPL_1_WRITE(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xb0:
       // Set modulator volume while retaining the instrument's other operator bits
       value = effect_operator << 2; 
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
+      OPL_1_WRITE(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xc0:
       // Set carrier volume and, for additive instruments, modulator volume
       value = effect_operator << 2;
-      g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
+      OPL_1_WRITE(OPL_REG_KSL_LEVEL + 3 + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][2] & ~OPL_TOTAL_LEVEL_MASK));
       if(g_instruments[instrument][8] & OPL_CONNECTION_BIT)
-        g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
+        OPL_1_WRITE(OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel], value | (g_instruments[instrument][3] & ~OPL_TOTAL_LEVEL_MASK));
       break;
     case 0xd0:
       // Jump to the requested track position and stop playback
@@ -382,7 +382,7 @@ void play_note(uint8_t channel, uint8_t note)
     g_frequencies[channel] = octave;
 
   // Clear the key-on bit before writing the new frequency
-  g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, 0x00);
+  OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, 0x00);
   set_frequency(channel, frequency);
 
   if(g_6_voice_mode)
@@ -391,19 +391,19 @@ void play_note(uint8_t channel, uint8_t note)
     switch(channel)
     {
       case 6:
-        g_player_interface->write_opl_fm_register(OPL_REG_PERCUSSION, g_bd & ~OPL_BASSDRUM_ON);
+        OPL_1_WRITE(OPL_REG_PERCUSSION, g_bd & ~OPL_BASSDRUM_ON);
         g_bd |= OPL_PERCUSSION_ENABLE | OPL_BASSDRUM_ON;
         break;
       case 7:
-        g_player_interface->write_opl_fm_register(OPL_REG_PERCUSSION, g_bd & ~OPL_HIHAT_ON);
+        OPL_1_WRITE(OPL_REG_PERCUSSION, g_bd & ~OPL_HIHAT_ON);
         g_bd |= OPL_PERCUSSION_ENABLE | OPL_HIHAT_ON;
         break;
       case 8:
-        g_player_interface->write_opl_fm_register(OPL_REG_PERCUSSION, g_bd & ~OPL_CYMBAL_ON);
+        OPL_1_WRITE(OPL_REG_PERCUSSION, g_bd & ~OPL_CYMBAL_ON);
         g_bd |= OPL_PERCUSSION_ENABLE | OPL_CYMBAL_ON;
         break;
     }
-    g_player_interface->write_opl_fm_register(OPL_REG_PERCUSSION, g_bd);
+    OPL_1_WRITE(OPL_REG_PERCUSSION, g_bd);
   }
 }
 
@@ -414,8 +414,8 @@ void set_frequency(uint8_t channel, uint16_t frequency)
 {
   g_frequencies[channel] = (g_frequencies[channel] & ~OPL_FNUM_HIGH_MASK) | (frequency >> 8);
 
-  g_player_interface->write_opl_fm_register(OPL_REG_FNUM_LOW + channel, frequency & 0xff);
-  g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + channel, g_frequencies[channel]);
+  OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, frequency & 0xff);
+  OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, g_frequencies[channel]);
 }
 
 /*
@@ -427,11 +427,11 @@ void set_volume(uint8_t channel, uint8_t volume_carrier, uint8_t volume_modulato
   uint8_t  op         = OPL_OPERATOR_OFFSET[channel];
 
   // Apply the carrier level and update the modulator only for additive instruments
-  g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + 3 + op, volume_carrier | (instrument[2] & ~OPL_TOTAL_LEVEL_MASK));
+  OPL_1_WRITE(OPL_REG_KSL_LEVEL + 3 + op, volume_carrier | (instrument[2] & ~OPL_TOTAL_LEVEL_MASK));
   if(instrument[8] & OPL_CONNECTION_BIT)
-    g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + op, volume_modulator | (instrument[3] & ~OPL_TOTAL_LEVEL_MASK));
+    OPL_1_WRITE(OPL_REG_KSL_LEVEL + op, volume_modulator | (instrument[3] & ~OPL_TOTAL_LEVEL_MASK));
   else
-    g_player_interface->write_opl_fm_register(OPL_REG_KSL_LEVEL + op, instrument[3]);
+    OPL_1_WRITE(OPL_REG_KSL_LEVEL + op, instrument[3]);
 }
 
 /*
@@ -443,18 +443,18 @@ void set_instrument(uint8_t channel, uint8_t instrument_number)
   uint8_t  op         = OPL_OPERATOR_OFFSET[channel];
 
   g_channels[channel].instrument = instrument_number;
-  g_player_interface->write_opl_fm_register(OPL_REG_KEYON_BLOCK + op, 0x00);
+  OPL_1_WRITE(OPL_REG_KEYON_BLOCK + op, 0x00);
 
-  g_player_interface->write_opl_fm_register(OPL_REG_FEEDBACK_CONNECTION + channel, instrument[8] | OPL_VOICE_TO_LEFT);
+  OPL_1_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument[8] | OPL_VOICE_TO_LEFT);
   // Write carrier and modulator operator parameters
-  g_player_interface->write_opl_fm_register(OPL_REG_AM_VIB + 3 + op, instrument[0]);            /* Carrier */
-  g_player_interface->write_opl_fm_register(OPL_REG_AM_VIB + op, instrument[1]);                /* Modulator */
-  g_player_interface->write_opl_fm_register(OPL_REG_ATTACK_DECAY + 3 + op, instrument[4]);      /* Bits 0..3 = decay, 4..7 = attack */
-  g_player_interface->write_opl_fm_register(OPL_REG_ATTACK_DECAY + op, instrument[5]);
-  g_player_interface->write_opl_fm_register(OPL_REG_SUSTAIN_RELEASE + 3 + op, instrument[6]);   /* Bits 0..3 = release, 4..7 = sustain */
-  g_player_interface->write_opl_fm_register(OPL_REG_SUSTAIN_RELEASE + op, instrument[7]);
-  g_player_interface->write_opl_fm_register(OPL_REG_WAVE_SELECT + 3 + op, instrument[9]);       /* Bits 0..1 = waveform select */
-  g_player_interface->write_opl_fm_register(OPL_REG_WAVE_SELECT + op, instrument[10]);
+  OPL_1_WRITE(OPL_REG_AM_VIB + 3 + op, instrument[0]);            /* Carrier */
+  OPL_1_WRITE(OPL_REG_AM_VIB + op, instrument[1]);                /* Modulator */
+  OPL_1_WRITE(OPL_REG_ATTACK_DECAY + 3 + op, instrument[4]);      /* Bits 0..3 = decay, 4..7 = attack */
+  OPL_1_WRITE(OPL_REG_ATTACK_DECAY + op, instrument[5]);
+  OPL_1_WRITE(OPL_REG_SUSTAIN_RELEASE + 3 + op, instrument[6]);   /* Bits 0..3 = release, 4..7 = sustain */
+  OPL_1_WRITE(OPL_REG_SUSTAIN_RELEASE + op, instrument[7]);
+  OPL_1_WRITE(OPL_REG_WAVE_SELECT + 3 + op, instrument[9]);       /* Bits 0..1 = waveform select */
+  OPL_1_WRITE(OPL_REG_WAVE_SELECT + op, instrument[10]);
 
   set_volume( channel, instrument[2] & OPL_TOTAL_LEVEL_MASK, instrument[3] & OPL_TOTAL_LEVEL_MASK);
 }

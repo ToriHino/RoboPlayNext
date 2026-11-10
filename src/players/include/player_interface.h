@@ -30,7 +30,8 @@ typedef enum
   AUDIO_TYPE_OPL2,
   AUDIO_TYPE_OPL2_DUAL,
   AUDIO_TYPE_OPL3,
-  AUDIO_TYPE_OPL4,
+  AUDIO_TYPE_OPL4_FM,
+  AUDIO_TYPE_OPL4_WAVE,
   AUDIO_TYPE_OPLL,
   AUDIO_TYPE_OPM,
   AUDIO_TYPE_PSG,
@@ -450,5 +451,16 @@ typedef struct
 
 // Global entry point for the interface
 static PLAYER_INTERFACE * const g_player_interface = (PLAYER_INTERFACE *)PLAYER_BASE_ADDRESS;
+
+// Convenience macro's
+#define OPL_1_WRITE(reg, val)  g_player_interface->write_opl_fm_register((reg), (val))
+#define OPL_2_WRITE(reg, val)  g_player_interface->write_opl_fm_register_1((reg), (val))
+#define OPL_WAVE_WRITE(reg, val) g_player_interface->write_opl_wave_register((reg), (val))
+#define ADPCM_WRITE(reg, val)  g_player_interface->write_adpcm_register((reg), (val))
+#define OPM_WRITE(reg, val)    g_player_interface->write_opm_register((reg), (val))
+#define SCC_WRITE(reg, val)    g_player_interface->write_scc_register((reg), (val))
+#define PSG_1_WRITE(reg, val)  g_player_interface->write_psg_register((reg), (val))
+#define PSG_2_WRITE(reg, val)  g_player_interface->write_psg_register_1((reg), (val))
+#define OPLL_WRITE(reg, val)   g_player_interface->write_opll_fm_register((reg), (val))
 
 #endif /* __PLAYER_INTERFACE_H */

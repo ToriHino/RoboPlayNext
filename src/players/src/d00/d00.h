@@ -245,7 +245,7 @@ typedef struct
 } ARRANGEMENT;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static uint8_t g_opl_register_values[256];

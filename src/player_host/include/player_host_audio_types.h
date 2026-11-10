@@ -119,7 +119,7 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
 } PLAYER_HOST_AUDIO_SELECTION;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 /* The one selection: what the player has declared, and what is bound */

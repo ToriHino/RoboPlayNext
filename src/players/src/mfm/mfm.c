@@ -91,7 +91,8 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_FM);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
   if(!load_song_data(file_name)) return false;
   if(!load_wave_kit(file_name)) return false;
@@ -120,7 +121,7 @@ void rewind(int8_t subsong)
   g_current_song_segment = 0;
   g_player_interface->memory_activate_segment(g_song_segments[g_current_song_segment]);
 
-  g_player_interface->write_opl_fm_register_1(0x04, g_mfm_header->nr_of_4op_channels ? g_table_4op_on[g_mfm_header->nr_of_4op_channels - 1] : 0x00);
+  OPL_2_WRITE(0x04, g_mfm_header->nr_of_4op_channels ? g_table_4op_on[g_mfm_header->nr_of_4op_channels - 1] : 0x00);
 
   g_nr_of_2op_channels = MAX_FM_CHANNELS - (2 * g_mfm_header->nr_of_4op_channels);
 
@@ -186,14 +187,14 @@ void rewind(int8_t subsong)
     uint8_t level_direct = (volume & 0x01);
     g_wave_status_table[i].volume = (4 * volume) | level_direct;
 
-    g_player_interface->write_opl_wave_register(0x50 + i, g_wave_status_table[i].volume);
+    OPL_WAVE_WRITE(0x50 + i, g_wave_status_table[i].volume);
 
     /* Start stereo setting */
     g_wave_status_table[i].current_stereo = g_mfm_header->stereo[i] & 0x0F;
-    g_player_interface->write_opl_wave_register(0x68 + i, g_wave_status_table[i].current_stereo);
+    OPL_WAVE_WRITE(0x68 + i, g_wave_status_table[i].current_stereo);
   }
 
-  g_player_interface->write_opl_fm_register(0xBD, g_mfm_header->modulation_depth);
+  OPL_1_WRITE(0xBD, g_mfm_header->modulation_depth);
 
   g_speed       = g_mfm_header->tempo;
   g_speed_count = g_speed - 2;
@@ -616,7 +617,7 @@ bool load_wave_kit(const char* file_name)
     }
 
     /* Set OPL4 to memory access mode */
-    g_player_interface->write_opl_wave_register(0x02, 0x11);
+    OPL_WAVE_WRITE(0x02, 0x11);
 
     uint32_t header_address = 0x200000;
     uint32_t sample_address = 0x200300;
@@ -631,46 +632,46 @@ bool load_wave_kit(const char* file_name)
         g_player_interface->file_read(sample_header, 11 + 2);
 
         /* Write header to OPL memory */
-        g_player_interface->write_opl_wave_register(3, header_address >> 16);
-        g_player_interface->write_opl_wave_register(4, (header_address >> 8) & 0xFF);
-        g_player_interface->write_opl_wave_register(5, header_address & 0xFF);
+        OPL_WAVE_WRITE(3, header_address >> 16);
+        OPL_WAVE_WRITE(4, (header_address >> 8) & 0xFF);
+        OPL_WAVE_WRITE(5, header_address & 0xFF);
 
         if(g_own_tone_info[i] & 0x20)
         {
           /* Start address */
-          g_player_interface->write_opl_wave_register(6, sample_header[12] | (g_own_tone_info[i] & 0xC0));
-          g_player_interface->write_opl_wave_register(6, (sample_address >> 8) & 0xFF);
-          g_player_interface->write_opl_wave_register(6, sample_address & 0xFF);
+          OPL_WAVE_WRITE(6, sample_header[12] | (g_own_tone_info[i] & 0xC0));
+          OPL_WAVE_WRITE(6, (sample_address >> 8) & 0xFF);
+          OPL_WAVE_WRITE(6, sample_address & 0xFF);
         }
         else
         {
           /* Start address */
-          g_player_interface->write_opl_wave_register(6, ((sample_address >> 16) & 0x3F) | (g_own_tone_info[i] & 0xC0));
-          g_player_interface->write_opl_wave_register(6, (sample_address >> 8) & 0xFF);
-          g_player_interface->write_opl_wave_register(6, sample_address & 0xFF);
+          OPL_WAVE_WRITE(6, ((sample_address >> 16) & 0x3F) | (g_own_tone_info[i] & 0xC0));
+          OPL_WAVE_WRITE(6, (sample_address >> 8) & 0xFF);
+          OPL_WAVE_WRITE(6, sample_address & 0xFF);
         }
 
         /* Loop address */
-        g_player_interface->write_opl_wave_register(6, sample_header[2]);
-        g_player_interface->write_opl_wave_register(6, sample_header[3]);
+        OPL_WAVE_WRITE(6, sample_header[2]);
+        OPL_WAVE_WRITE(6, sample_header[3]);
 
         /* End address */
-        g_player_interface->write_opl_wave_register(6, sample_header[4]);
-        g_player_interface->write_opl_wave_register(6, sample_header[5]);
+        OPL_WAVE_WRITE(6, sample_header[4]);
+        OPL_WAVE_WRITE(6, sample_header[5]);
 
 
-        g_player_interface->write_opl_wave_register(6, sample_header[6]);       /* LFO, VIB                */
-        g_player_interface->write_opl_wave_register(6, sample_header[7]);       /* AR, D1R                 */
-        g_player_interface->write_opl_wave_register(6, sample_header[8]);       /* DL, D2R                 */
-        g_player_interface->write_opl_wave_register(6, sample_header[9]);       /* Rate correction , RR    */
-        g_player_interface->write_opl_wave_register(6, sample_header[10]);      /* AM                      */
+        OPL_WAVE_WRITE(6, sample_header[6]);       /* LFO, VIB                */
+        OPL_WAVE_WRITE(6, sample_header[7]);       /* AR, D1R                 */
+        OPL_WAVE_WRITE(6, sample_header[8]);       /* DL, D2R                 */
+        OPL_WAVE_WRITE(6, sample_header[9]);       /* Rate correction , RR    */
+        OPL_WAVE_WRITE(6, sample_header[10]);      /* AM                      */
 
         if(!(g_own_tone_info[i] & 0x20))
         {
           /* Set wave memory adress */
-          g_player_interface->write_opl_wave_register(3, (sample_address >> 16) & 0x3F);
-          g_player_interface->write_opl_wave_register(4, (sample_address >> 8)  & 0xFF);
-          g_player_interface->write_opl_wave_register(5, sample_address & 0xFF);
+          OPL_WAVE_WRITE(3, (sample_address >> 16) & 0x3F);
+          OPL_WAVE_WRITE(4, (sample_address >> 8)  & 0xFF);
+          OPL_WAVE_WRITE(5, sample_address & 0xFF);
 
           uint16_t bytes_left = sample_header[11] + 256 * sample_header[12];
           while(bytes_left)
@@ -689,7 +690,7 @@ bool load_wave_kit(const char* file_name)
     }
 
     /* Set OPL4 to sound generation mode */
-    g_player_interface->write_opl_wave_register(0x02, 0x10);
+    OPL_WAVE_WRITE(0x02, 0x10);
 
     g_player_interface->file_close();
   }
@@ -700,9 +701,9 @@ bool load_wave_kit(const char* file_name)
 void write_opl(const bool second_opl_port, const uint8_t reg, const uint8_t value)
 {
   if(second_opl_port)
-    g_player_interface->write_opl_fm_register_1(reg, value);
+    OPL_2_WRITE(reg, value);
   else
-    g_player_interface->write_opl_fm_register(reg, value);
+    OPL_1_WRITE(reg, value);
 }
 
 
@@ -915,12 +916,12 @@ void play_waves(void)
 
       status->pitch_frequency = status->next_frequency;
 
-      g_player_interface->write_opl_wave_register(0x68 + i, 0x00);   /* Off */
-      g_player_interface->write_opl_wave_register(0x50 + i, 0xFF);   /* Volume to 0 */
+      OPL_WAVE_WRITE(0x68 + i, 0x00);   /* Off */
+      OPL_WAVE_WRITE(0x50 + i, 0xFF);   /* Volume to 0 */
 
-      g_player_interface->write_opl_wave_register(0x20 + i, (status->next_frequency & 0xFF) | status->next_tone_high);
-      g_player_interface->write_opl_wave_register(0x08 + i, status->next_tone_low);
-      g_player_interface->write_opl_wave_register(0x38 + i, (status->next_frequency >> 8) | status->pseudo_reverb);
+      OPL_WAVE_WRITE(0x20 + i, (status->next_frequency & 0xFF) | status->next_tone_high);
+      OPL_WAVE_WRITE(0x08 + i, status->next_tone_low);
+      OPL_WAVE_WRITE(0x38 + i, (status->next_frequency >> 8) | status->pseudo_reverb);
       g_player_interface->wait_for_opl_wave_load();
     }
   }
@@ -1031,8 +1032,8 @@ void wave_handle_pitch_bend(const uint8_t channel)
 
   g_wave_status_table[channel].pitch_frequency = frequency;
 
-  g_player_interface->write_opl_wave_register(0x20 + channel, (frequency & 0xFF) | g_wave_status_table[channel].next_tone_high);
-  g_player_interface->write_opl_wave_register(0x38 + channel, (frequency >> 8) | g_wave_status_table[channel].pseudo_reverb);
+  OPL_WAVE_WRITE(0x20 + channel, (frequency & 0xFF) | g_wave_status_table[channel].next_tone_high);
+  OPL_WAVE_WRITE(0x38 + channel, (frequency >> 8) | g_wave_status_table[channel].pseudo_reverb);
 }
 
 void wave_handle_modulation(const uint8_t channel)
@@ -1057,8 +1058,8 @@ void wave_handle_modulation(const uint8_t channel)
   if(g_mfm_header->modulation[g_wave_status_table[channel].modulation_index][count] == 10) count = 0;
   g_wave_status_table[channel].modulation_count = count;
 
-  g_player_interface->write_opl_wave_register(0x20 + channel, (frequency & 0xFF) | g_wave_status_table[channel].next_tone_high);
-  g_player_interface->write_opl_wave_register(0x38 + channel, (frequency >> 8) | g_wave_status_table[channel].pseudo_reverb);   
+  OPL_WAVE_WRITE(0x20 + channel, (frequency & 0xFF) | g_wave_status_table[channel].next_tone_high);
+  OPL_WAVE_WRITE(0x38 + channel, (frequency >> 8) | g_wave_status_table[channel].pseudo_reverb);   
 }
 
 void fm_note_on_event(const uint8_t channel, MFM_FM_PORT_DATA *port_data, MFM_FM_STATUS_TABLE *status_table)
@@ -1223,7 +1224,7 @@ void wave_note_on_event(const uint8_t channel, const MFM_WAVE_STATUS_TABLE *stat
     uint8_t value = status_table->header_bytes[index++];
     do
     {
-      g_player_interface->write_opl_wave_register(reg + channel, value);
+      OPL_WAVE_WRITE(reg + channel, value);
       reg   = status_table->header_bytes[index++];
       value = status_table->header_bytes[index++];
     } while(reg != 0xFF);
@@ -1231,8 +1232,8 @@ void wave_note_on_event(const uint8_t channel, const MFM_WAVE_STATUS_TABLE *stat
     g_player_interface->memory_activate_segment(g_song_segments[g_current_song_segment]);
   }
 
-  g_player_interface->write_opl_wave_register(0x50 + channel, status_table->volume | 1);
-  g_player_interface->write_opl_wave_register(0x68 + channel, 0x80 | status_table->current_stereo);
+  OPL_WAVE_WRITE(0x50 + channel, status_table->volume | 1);
+  OPL_WAVE_WRITE(0x68 + channel, 0x80 | status_table->current_stereo);
 }
 
 void wave_note_off_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
@@ -1240,7 +1241,7 @@ void wave_note_off_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_ta
 status_table->frequency_mode = FREQUENCY_MODE_NORMAL;
 
 uint8_t value = g_player_interface->read_opl_wave_register(0x68 + channel);
-g_player_interface->write_opl_wave_register(0x68 + channel, value & 0x7F);
+OPL_WAVE_WRITE(0x68 + channel, value & 0x7F);
 }
 
 void wave_change_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
@@ -1261,7 +1262,7 @@ void wave_volume_change_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *stat
   uint8_t level_direct = (status_table->volume & 0x01);
   status_table->volume = (4 * volume) | level_direct;
 
-  g_player_interface->write_opl_wave_register(0x50 + channel, status_table->volume);
+  OPL_WAVE_WRITE(0x50 + channel, status_table->volume);
 }
 
 void wave_stereo_change_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
@@ -1270,7 +1271,7 @@ void wave_stereo_change_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *stat
   status_table->current_stereo = (g_step_buffer[channel + MAX_FM_CHANNELS] - (WAVE_STEREO_SET + 7)) & 0x0F;
 
   uint8_t value = g_player_interface->read_opl_wave_register(0x68 + channel) & 0xF0;
-  g_player_interface->write_opl_wave_register(0x68 + channel, value | status_table->current_stereo);
+  OPL_WAVE_WRITE(0x68 + channel, value | status_table->current_stereo);
 }
 
 void wave_note_link_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
@@ -1307,8 +1308,8 @@ void wave_note_link_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_t
 
   status_table->pitch_frequency = frequency;
 
-  g_player_interface->write_opl_wave_register(0x20 + channel, frequency & 0xFF | status_table->next_tone_high);
-  g_player_interface->write_opl_wave_register(0x38 + channel, frequency >> 8 | status_table->pseudo_reverb);
+  OPL_WAVE_WRITE(0x20 + channel, frequency & 0xFF | status_table->next_tone_high);
+  OPL_WAVE_WRITE(0x38 + channel, frequency >> 8 | status_table->pseudo_reverb);
 }
 
 void wave_pitch_bend_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
@@ -1337,5 +1338,5 @@ void wave_damp_event(const uint8_t channel, MFM_WAVE_STATUS_TABLE *status_table)
   status_table->frequency_mode = FREQUENCY_MODE_NORMAL;
 
   uint8_t value = g_player_interface->read_opl_wave_register(0x68 + channel);
-  g_player_interface->write_opl_wave_register(0x68 + channel, value | 0x40);
+  OPL_WAVE_WRITE(0x68 + channel, value | 0x40);
 }

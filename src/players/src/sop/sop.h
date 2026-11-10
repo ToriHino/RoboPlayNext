@@ -2,7 +2,8 @@
  * SOP: Note OPL3 Music Sequencer player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __SOP_H
+#define __SOP_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -198,7 +199,7 @@ typedef struct
 } SOP_TRK;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 SOP_HEADER g_sop_header;
@@ -274,3 +275,5 @@ void set_stereo_pan(uint8_t chan, uint8_t value);
 void set_voice_pitch(uint8_t chan, uint8_t pitch);
 
 uint8_t get_track_data(SOP_TRK* t);
+
+#endif /* __SOP_H */

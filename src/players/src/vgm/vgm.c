@@ -152,14 +152,14 @@ bool update(void)
                 reg = get_vgm_data();
                 val = get_vgm_data();
                 if(reg != 2 && reg != 3 && reg != 4)
-                    g_player_interface->write_opl_fm_register(reg, val);
+                    OPL_1_WRITE(reg, val);
                 break;
             case CMD_OPL2_2ND:
             case CMD_OPL3_PORT1:
                 reg = get_vgm_data();
                 val = get_vgm_data();
                 if(reg != 2 && reg != 3 && reg != 4)
-                    g_player_interface->write_opl_fm_register_1(reg, val);
+                    OPL_2_WRITE(reg, val);
                 break;
             case CMD_OPL4:
                 port = get_vgm_data();
@@ -167,14 +167,14 @@ bool update(void)
                 val = get_vgm_data();
                 if(reg != 2 && reg != 3 && reg != 4)
                 {
-                    (port == 0) ? g_player_interface->write_opl_fm_register(reg, val) : g_player_interface->write_opl_fm_register_1(reg, val);
+                    (port == 0) ? OPL_1_WRITE(reg, val) : OPL_2_WRITE(reg, val);
                 }
                 break;
             case CMD_OPM:
                 reg = get_vgm_data();
                 val = get_vgm_data();
                 if(reg != 0x14)
-                    g_player_interface->write_opm_register(reg, val);
+                    OPM_WRITE(reg, val);
                 break;
             case CMD_SCC:
                 port = get_vgm_data();
@@ -183,23 +183,23 @@ bool update(void)
                 switch(port)
                 {
                     case 0:
-                        g_player_interface->write_scc_register(SCC_WAVEFORM + reg, val);
+                        SCC_WRITE(SCC_WAVEFORM + reg, val);
                         break;
                     case 1:
-                        g_player_interface->write_scc_register(SCC_FREQUENCY + reg, val);
+                        SCC_WRITE(SCC_FREQUENCY + reg, val);
                         break;
                     case 2:
-                        g_player_interface->write_scc_register(SCC_VOLUME + reg, val);
+                        SCC_WRITE(SCC_VOLUME + reg, val);
                         break;
                     case 3:
-                        g_player_interface->write_scc_register(SCC_ON_OFF + reg, val);
+                        SCC_WRITE(SCC_ON_OFF + reg, val);
                         break;
                 }
                 break;
             case CMD_PSG:
                 reg = get_vgm_data();
                 val = get_vgm_data();
-                g_player_interface->write_psg_register(reg, val);
+                PSG_1_WRITE(reg, val);
                 break;
             case CMD_SA1099:
                 reg = get_vgm_data();
@@ -248,7 +248,10 @@ void rewind(const int8_t subsong)
     if(g_device_type == VGM_DEVICE_ID_YM3812_DUAL || g_device_type == VGM_DEVICE_ID_YMF262)
         g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
     else if(g_device_type == VGM_DEVICE_ID_YMF278B)
-      g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+    {
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_FM);
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
+    }
     else
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
 

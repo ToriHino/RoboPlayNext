@@ -155,7 +155,7 @@ typedef struct
 } AMD_LAST_EVENT;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 char g_song_name[NAME_SIZE + 1];

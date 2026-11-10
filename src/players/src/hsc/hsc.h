@@ -47,7 +47,7 @@ typedef struct
 } HSC_PATTERN;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 HSC_CHANNEL g_channels[NUMBER_OF_CHANNELS];

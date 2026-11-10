@@ -804,29 +804,29 @@ void write_psg(void)
 {
     for(uint8_t i = 0; i < MAX_CHANNEL_NUMBER; i++)
     {
-        g_player_interface->write_psg_register(i * 2,     g_frame_tone[i] & 0xFF);
-        g_player_interface->write_psg_register(i * 2 + 1, g_frame_tone[i] >> 8);
+        PSG_1_WRITE(i * 2,     g_frame_tone[i] & 0xFF);
+        PSG_1_WRITE(i * 2 + 1, g_frame_tone[i] >> 8);
     }
 
-    if(g_frame_noise_set) g_player_interface->write_psg_register(6, g_frame_noise);
+    if(g_frame_noise_set) PSG_1_WRITE(6, g_frame_noise);
 
     /* The two top bits are the I/O port directions on MSX, so they must stay as the BIOS sets them */
-    g_player_interface->write_psg_register(7, PSG_MIXER_PORT_BITS | (g_frame_mixer & 0x3F));
+    PSG_1_WRITE(7, PSG_MIXER_PORT_BITS | (g_frame_mixer & 0x3F));
 
     for(uint8_t i = 0; i < MAX_CHANNEL_NUMBER; i++)
-        g_player_interface->write_psg_register(8 + i, g_frame_volume[i]);
+        PSG_1_WRITE(8 + i, g_frame_volume[i]);
 
     if(g_env_tone_changed)
     {
-        g_player_interface->write_psg_register(11, g_env_tone & 0xFF);
-        g_player_interface->write_psg_register(12, g_env_tone >> 8);
+        PSG_1_WRITE(11, g_env_tone & 0xFF);
+        PSG_1_WRITE(12, g_env_tone >> 8);
         g_env_tone_changed = false;
     }
 
     /* Writing register 13 restarts the envelope, so only do this when the module asks for it */
     if(g_env_type_changed)
     {
-        g_player_interface->write_psg_register(13, g_env_type);
+        PSG_1_WRITE(13, g_env_type);
         g_env_type_changed = false;
     }
 }
@@ -834,12 +834,12 @@ void write_psg(void)
 void silence_psg(void)
 {
     for(uint8_t i = 0; i < 7; i++)
-        g_player_interface->write_psg_register(i, 0);
+        PSG_1_WRITE(i, 0);
 
-    g_player_interface->write_psg_register(7, PSG_MIXER_PORT_BITS | 0x3F);
+    PSG_1_WRITE(7, PSG_MIXER_PORT_BITS | 0x3F);
 
     for(uint8_t i = 8; i < 13; i++)
-        g_player_interface->write_psg_register(i, 0);
+        PSG_1_WRITE(i, 0);
 }
 
 /* ---- Helpers ---- */

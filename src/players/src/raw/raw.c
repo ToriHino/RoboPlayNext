@@ -185,11 +185,11 @@ bool update(void)
       default:
         if(g_second_opl_selected)
         {
-          if(command > 3) g_player_interface->write_opl_fm_register_1(command, parameter);
+          if(command > 3) OPL_2_WRITE(command, parameter);
         }
         else
         {
-          if(command > 4) g_player_interface->write_opl_fm_register(command, parameter);
+          if(command > 4) OPL_1_WRITE(command, parameter);
         }
         break;
     }

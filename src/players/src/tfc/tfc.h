@@ -83,7 +83,7 @@ typedef struct
 } TFC_HEADER;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static TFC_HEADER *g_tfc_header;

@@ -57,7 +57,7 @@ typedef struct
 } DRO2_HEADER;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static DRO_TYPE g_dro_type;

@@ -266,7 +266,7 @@ S-Records
 #endif
 
 #define MAXLINE 256             /* Length of longest input line + 1 */
-/* Globals */
+/* Player Globals */
 FILE *infilePH, *outfilePH;     /* Handles for input and output files */
 unsigned char *bufAC,           /* Allocated image buffer */
     *highestPC = NULL;          /* Highest buffer address written */

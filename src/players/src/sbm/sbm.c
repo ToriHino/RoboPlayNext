@@ -433,7 +433,7 @@ void play_row(void)
     for(uint8_t i = 0; i < SBM_NR_OF_PSG_CHANNELS; i++) 
       g_psg_volume[i] = SBM_PSG_MAX_VOLUME;
 
-    g_player_interface->write_psg_register(7, 0xBF);     
+    PSG_1_WRITE(7, 0xBF);     
   }
 }
 
@@ -606,15 +606,15 @@ void do_psg(void)
     {
       uint16_t value = g_player_interface->read_psg_register(i * 2) + 256 * g_player_interface->read_psg_register((i * 2)+ 1);
       value = value - (frequency & 0xFF);
-      g_player_interface->write_psg_register((i * 2), value & 0xFF);
-      g_player_interface->write_psg_register((i * 2) + 1, value >> 8);
+      PSG_1_WRITE((i * 2), value & 0xFF);
+      PSG_1_WRITE((i * 2) + 1, value >> 8);
     }
     else if(frequency & PSG_FREQUENCY_UP)
     {
       uint16_t value = g_player_interface->read_psg_register(i * 2) + 256 * g_player_interface->read_psg_register((i * 2)+ 1);
       value = value + (frequency & 0xFF);
-      g_player_interface->write_psg_register((i * 2), value & 0xFF);
-      g_player_interface->write_psg_register((i * 2) + 1, value >> 8);
+      PSG_1_WRITE((i * 2), value & 0xFF);
+      PSG_1_WRITE((i * 2) + 1, value >> 8);
     }
     else
     {
@@ -629,9 +629,9 @@ void do_psg(void)
         value = value & ~(0x01 << i);
       }
 
-      g_player_interface->write_psg_register((i * 2), frequency & 0xFF);
-      g_player_interface->write_psg_register((i * 2) + 1, frequency >> 8);
-      g_player_interface->write_psg_register(7, value);
+      PSG_1_WRITE((i * 2), frequency & 0xFF);
+      PSG_1_WRITE((i * 2) + 1, frequency >> 8);
+      PSG_1_WRITE(7, value);
     }
   }
 
@@ -642,7 +642,7 @@ void do_psg(void)
     {
       uint8_t value = g_player_interface->read_psg_register(7);
       value = value & ~(0x08 << i);
-      g_player_interface->write_psg_register(7, value);
+      PSG_1_WRITE(7, value);
     }
     
     volume &= 0x3F;
@@ -666,7 +666,7 @@ void do_psg(void)
     }
 
     if(g_psg_volume[i] > g_psg_max_volume) g_psg_volume[i] = g_psg_max_volume;
-    g_player_interface->write_psg_register(8 + i, g_psg_volume[i]);
+    PSG_1_WRITE(8 + i, g_psg_volume[i]);
   }
 
   uint8_t noise_frequency = g_psg_instruments[g_psg_instrument].data[g_psg_row].noise_frequency;
@@ -675,17 +675,17 @@ void do_psg(void)
     noise_frequency &= 0x01F;
     uint8_t value = g_player_interface->read_psg_register(6);
     value -= noise_frequency;
-    g_player_interface->write_psg_register(6, value);
+    PSG_1_WRITE(6, value);
   } else if(noise_frequency & PSG_NOISE_FREQUENCY_UP)
   {
     noise_frequency &= 0x01F;
     uint8_t value = g_player_interface->read_psg_register(6);
     value += noise_frequency;
-    g_player_interface->write_psg_register(6, value);
+    PSG_1_WRITE(6, value);
   }
   else
   {
-    if(noise_frequency) g_player_interface->write_psg_register(6, noise_frequency);
+    if(noise_frequency) PSG_1_WRITE(6, noise_frequency);
   }
 
   g_player_interface->memory_activate_segment(g_song_data_segment);

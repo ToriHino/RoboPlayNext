@@ -85,10 +85,10 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {  
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
   /* Set OPL4 to memory access mode */
-  g_player_interface->write_opl_wave_register(0x02, 0x11);
+  OPL_WAVE_WRITE(0x02, 0x11);
 
   g_player_interface->file_open(file_name);
   g_player_interface->file_read(&g_mod_header, sizeof(MOD_HEADER));
@@ -117,7 +117,7 @@ bool load(const char *file_name)
   g_player_interface->file_close();
 
   /* Set OPL4 to sound generation mode */
-  g_player_interface->write_opl_wave_register(0x02, 0x10);
+  OPL_WAVE_WRITE(0x02, 0x10);
 
   return true;
 }
@@ -293,36 +293,36 @@ void read_samples(void)
     }
 
     /* Write header to OPL memory */
-    g_player_interface->write_opl_wave_register(3, 0x20);
-    g_player_interface->write_opl_wave_register(4, (header_address >> 8) & 0xFF);
-    g_player_interface->write_opl_wave_register(5, header_address & 0xFF);
+    OPL_WAVE_WRITE(3, 0x20);
+    OPL_WAVE_WRITE(4, (header_address >> 8) & 0xFF);
+    OPL_WAVE_WRITE(5, header_address & 0xFF);
 
     /* Start address */
-    g_player_interface->write_opl_wave_register(6, (start >> 16) & 0x3F);
-    g_player_interface->write_opl_wave_register(6, (start >> 8) & 0xFF);
-    g_player_interface->write_opl_wave_register(6, start & 0xFF);
+    OPL_WAVE_WRITE(6, (start >> 16) & 0x3F);
+    OPL_WAVE_WRITE(6, (start >> 8) & 0xFF);
+    OPL_WAVE_WRITE(6, start & 0xFF);
 
     /* Loop address */
-    g_player_interface->write_opl_wave_register(6, (loop >> 8) & 0xFF);
-    g_player_interface->write_opl_wave_register(6, loop & 0xFF);
+    OPL_WAVE_WRITE(6, (loop >> 8) & 0xFF);
+    OPL_WAVE_WRITE(6, loop & 0xFF);
 
     /* End address */
-    g_player_interface->write_opl_wave_register(6, (end >> 8) & 0xFF);
-    g_player_interface->write_opl_wave_register(6, end & 0xFF);
+    OPL_WAVE_WRITE(6, (end >> 8) & 0xFF);
+    OPL_WAVE_WRITE(6, end & 0xFF);
 
 
-    g_player_interface->write_opl_wave_register(6, 0);          /* LFO, VIB                */
-    g_player_interface->write_opl_wave_register(6, 0xF0);       /* AR, D1R                 */
-    g_player_interface->write_opl_wave_register(6, 0xFF);       /* DL, D2R                 */
-    g_player_interface->write_opl_wave_register(6, 0x0F);       /* Rate correction , RR    */
-    g_player_interface->write_opl_wave_register(6, 0);          /* AM                      */
+    OPL_WAVE_WRITE(6, 0);          /* LFO, VIB                */
+    OPL_WAVE_WRITE(6, 0xF0);       /* AR, D1R                 */
+    OPL_WAVE_WRITE(6, 0xFF);       /* DL, D2R                 */
+    OPL_WAVE_WRITE(6, 0x0F);       /* Rate correction , RR    */
+    OPL_WAVE_WRITE(6, 0);          /* AM                      */
 
     header_address += 12;
 
     /* Set wave memory adress */
-    g_player_interface->write_opl_wave_register(3, (wave_address >> 16) & 0x3F);
-    g_player_interface->write_opl_wave_register(4, (wave_address >> 8)  & 0xFF);
-    g_player_interface->write_opl_wave_register(5, wave_address & 0xFF);
+    OPL_WAVE_WRITE(3, (wave_address >> 16) & 0x3F);
+    OPL_WAVE_WRITE(4, (wave_address >> 8)  & 0xFF);
+    OPL_WAVE_WRITE(5, wave_address & 0xFF);
 
     bytes_left = g_mod_header.sample_info[i].sample_length;
     while(bytes_left)
@@ -749,26 +749,26 @@ void volume_slide(uint8_t channel)
 
 void set_sample_number(uint8_t channel, uint8_t sample_number)
 {
-  g_player_interface->write_opl_wave_register(0x08 + channel, 0x7F + sample_number);
+  OPL_WAVE_WRITE(0x08 + channel, 0x7F + sample_number);
   g_player_interface->wait_for_opl_wave_load();
 }
 
 void set_frequency(uint8_t channel, uint16_t period)
 {
   uint16_t pitch_index = 2 * (period - 108);
-  g_player_interface->write_opl_wave_register(0x38 + channel, g_pitch_table[pitch_index + 1]);
-  g_player_interface->write_opl_wave_register(0x20 + channel, g_pitch_table[pitch_index] | 0x01);
+  OPL_WAVE_WRITE(0x38 + channel, g_pitch_table[pitch_index + 1]);
+  OPL_WAVE_WRITE(0x20 + channel, g_pitch_table[pitch_index] | 0x01);
 }
 
 void set_total_level(uint8_t channel, uint8_t volume)
 {
-  g_player_interface->write_opl_wave_register(0x50 + channel, (g_volume_table[volume] << 1) | 0x01);
+  OPL_WAVE_WRITE(0x50 + channel, (g_volume_table[volume] << 1) | 0x01);
 }
 
 void set_key_on(uint8_t channel, bool key_on)
 {
   if(!key_on)
-    g_player_interface->write_opl_wave_register(0x68 + channel, 0x7F & g_pan_setting[channel]);
+    OPL_WAVE_WRITE(0x68 + channel, 0x7F & g_pan_setting[channel]);
   else
-    g_player_interface->write_opl_wave_register(0x68 + channel, 0x80 | g_pan_setting[channel]);
+    OPL_WAVE_WRITE(0x68 + channel, 0x80 | g_pan_setting[channel]);
  }

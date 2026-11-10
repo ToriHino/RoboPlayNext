@@ -191,7 +191,7 @@ typedef struct
 } MUS_PERCUSSION_DATA;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 MUS_PERCUSSION_DATA g_percussion_data[10];

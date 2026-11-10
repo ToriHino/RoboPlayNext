@@ -137,7 +137,7 @@ typedef struct
 } MWM_STATUS_TABLE;
 
 /* =========================================================
- * Globals
+ * Player Globals
  * ========================================================= */
 
 static uint8_t **g_waves_table;
