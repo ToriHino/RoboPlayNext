@@ -1,10 +1,5 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft in 2025
- *
- * sa2.h
- *
- * SA2: Surprise! Adlib Tracker
+ * SA2: Surprise! Adlib Tracker player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -15,6 +10,81 @@
 #define READ_BUFFER       0xC000
 #define READ_BUFFER_SIZE  0x1000
 
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
+const char* get_player_info(void)
+{
+  return "Surprise! AdLib Tracker player V1.0 by RoboSoft";
+}
+
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
+const char* get_song_title(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
+const char* get_song_author(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Return an additional description of the currently loaded song.
+ * ========================================================= */
+const char* get_song_description(void)
+{
+  strcpy(version, "Used file version is 1");
+  version[VERSION_LENGTH - 2] = g_sat_header.version + '0';
+
+  return version;
+}
+
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
+uint8_t get_subsongs(void)
+{
+  return 0;
+}
+
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
+float get_refresh_rate(void)
+{
+  return g_tempo / 2.5;
+}
+
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified SA2 file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name)
 {  
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
@@ -213,6 +283,55 @@ bool load(char *const file_name)
   return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
+void rewind(int8_t subsong)
+{
+  /* No subsongs in this format */
+  subsong;
+
+  g_delay = 0;
+  g_song_end = false;
+  g_tempo = g_sat_header.bpm;
+  g_speed = 6;
+
+  g_pattern = 0;
+  g_row = 0;
+
+  for(uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
+  {
+    g_channel_data[i].freq = 0;
+    g_channel_data[i].next_freq = 0;
+    g_channel_data[i].oct = 0;
+    g_channel_data[i].next_oct = 0;
+    g_channel_data[i].note = 0;
+    g_channel_data[i].vol1 = 0;
+    g_channel_data[i].vol2 = 0;
+    g_channel_data[i].inst = 0;
+    g_channel_data[i].fx = 0;
+    g_channel_data[i].info1 = 0;
+    g_channel_data[i].info2 = 0;
+    g_channel_data[i].info = 0;
+    g_channel_data[i].key = false;
+    g_channel_data[i].portainfo = 0;
+    g_channel_data[i].vibinfo1 = 0;
+    g_channel_data[i].vibinfo2 = 0;
+    g_channel_data[i].arppos = 0;
+    g_channel_data[i].arpspdcnt = 0;
+    g_channel_data[i].trigger = 0;
+  }
+}
+
+/* ========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   bool    pattern_break = false;
@@ -462,77 +581,11 @@ bool update(void)
   return true;
 }
 
-void rewind(int8_t subsong)
-{
-  /* No subsongs in this format */
-  subsong;
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
-  g_delay = 0;
-  g_song_end = false;
-  g_tempo = g_sat_header.bpm;
-  g_speed = 6;
-
-  g_pattern = 0;
-  g_row = 0;
-
-  for(uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
-  {
-    g_channel_data[i].freq = 0;
-    g_channel_data[i].next_freq = 0;
-    g_channel_data[i].oct = 0;
-    g_channel_data[i].next_oct = 0;
-    g_channel_data[i].note = 0;
-    g_channel_data[i].vol1 = 0;
-    g_channel_data[i].vol2 = 0;
-    g_channel_data[i].inst = 0;
-    g_channel_data[i].fx = 0;
-    g_channel_data[i].info1 = 0;
-    g_channel_data[i].info2 = 0;
-    g_channel_data[i].info = 0;
-    g_channel_data[i].key = false;
-    g_channel_data[i].portainfo = 0;
-    g_channel_data[i].vibinfo1 = 0;
-    g_channel_data[i].vibinfo2 = 0;
-    g_channel_data[i].arppos = 0;
-    g_channel_data[i].arpspdcnt = 0;
-    g_channel_data[i].trigger = 0;
-  }
-}
-
-float get_refresh_rate(void)
-{
-  return g_tempo / 2.5;
-}
-
-uint8_t get_subsongs(void)
-{
-  return 0;
-}
-
-const char* get_player_info(void)
-{
-  return "Surprise! AdLib Tracker player V1.0 by RoboSoft";
-}
-
-const char* get_song_title(void)
-{
-  return "-";
-}
-
-const char* get_song_author(void)
-{
-  return "-";
-}
-
-const char* get_song_description(void)
-{
-  strcpy(version, "Used file version is 1");
-  version[VERSION_LENGTH - 2] = g_sat_header.version + '0';
-
-  return version;
-}
-
-void set_volume(uint8_t channel)
+ void set_volume(uint8_t channel)
 {
   OPL_1_WRITE(0x40 + g_op_table[channel], 63 - g_channel_data[channel].vol2 + (g_sat_header.instruments[g_channel_data[channel].inst].data[9] & 192));
   OPL_2_WRITE(0x40 + g_op_table[channel], 63 - g_channel_data[channel].vol2 + (g_sat_header.instruments[g_channel_data[channel].inst].data[9] & 192));

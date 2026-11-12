@@ -1,4 +1,8 @@
-#ifndef __MDX_H
+ /*
+ * MDX: MXDRV music format player implementation for RoboPlay
+ */
+
+ #ifndef __MDX_H
 #define __MDX_H
 
 #include <stdbool.h>

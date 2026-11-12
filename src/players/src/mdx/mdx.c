@@ -1,10 +1,5 @@
-/*
- * RoboPlay for MSX
- * Created by RoboSoft in 2026
- *
- * mdx.c
- *
- * MDX: MXDRV music format for the Sharp X68000
+ /*
+ * MDX: MXDRV music format player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -91,7 +86,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified DRO file.
+ * Loads the specified MDX file.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(char *const file_name)

@@ -1,13 +1,9 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft in 2026
- *
- * ssy.h
- *
- * SSY: PETSCII Robots Adlib player
+ * SSY: PETSCII Robots Adlib player player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __SSY_H
+#define __SSY_H
 
 #define MAX_NR_OF_CHANNELS 9
 #define NR_OF_REGS         10
@@ -61,3 +57,5 @@ uint8_t  g_opl_regs[MAX_NR_OF_CHANNELS][NR_OF_REGS];
 uint8_t  g_opl_prev[MAX_NR_OF_CHANNELS][NR_OF_REGS];
 
 void increment_ptr(uint8_t channel);
+
+#endif /* __SSY_H */

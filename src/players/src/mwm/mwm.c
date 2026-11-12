@@ -92,7 +92,6 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_FM);
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
   if(!load_song_data(file_name)) return false;;

@@ -367,31 +367,31 @@ static void send_operator(uint8_t voice, const ROL_Instrument *ins)
         if (voice >= ROL_MELODIC_VOICES) return;
         op = g_op_table[voice];
 
-        OPL_WRITE(OPL2_AMMULTI  + op,                   ins->mod.ammulti);
-        OPL_WRITE(OPL2_KSLTL    + op,                   ins->mod.ksltl);
-        OPL_WRITE(OPL2_ARDR     + op,                   ins->mod.ardr);
-        OPL_WRITE(OPL2_SLRR     + op,                   ins->mod.slrr);
-        OPL_WRITE(OPL2_FEEDCON  + voice,                ins->mod.fbc);
-        OPL_WRITE(OPL2_WAVEFORM + op,                   ins->mod.waveform);
+        OPL_1_WRITE(OPL2_AMMULTI  + op,                   ins->mod.ammulti);
+        OPL_1_WRITE(OPL2_KSLTL    + op,                   ins->mod.ksltl);
+        OPL_1_WRITE(OPL2_ARDR     + op,                   ins->mod.ardr);
+        OPL_1_WRITE(OPL2_SLRR     + op,                   ins->mod.slrr);
+        OPL_1_WRITE(OPL2_FEEDCON  + voice,                ins->mod.fbc);
+        OPL_1_WRITE(OPL2_WAVEFORM + op,                   ins->mod.waveform);
 
         g_voices[voice].ksltl_cache = ins->car.ksltl;
 
-        OPL_WRITE(OPL2_AMMULTI  + op + ROL_CARRIER_OFFSET, ins->car.ammulti);
-        OPL_WRITE(OPL2_KSLTL    + op + ROL_CARRIER_OFFSET, get_ksltl(voice));
-        OPL_WRITE(OPL2_ARDR     + op + ROL_CARRIER_OFFSET, ins->car.ardr);
-        OPL_WRITE(OPL2_SLRR     + op + ROL_CARRIER_OFFSET, ins->car.slrr);
-        OPL_WRITE(OPL2_WAVEFORM + op + ROL_CARRIER_OFFSET, ins->car.waveform);
+        OPL_1_WRITE(OPL2_AMMULTI  + op + ROL_CARRIER_OFFSET, ins->car.ammulti);
+        OPL_1_WRITE(OPL2_KSLTL    + op + ROL_CARRIER_OFFSET, get_ksltl(voice));
+        OPL_1_WRITE(OPL2_ARDR     + op + ROL_CARRIER_OFFSET, ins->car.ardr);
+        OPL_1_WRITE(OPL2_SLRR     + op + ROL_CARRIER_OFFSET, ins->car.slrr);
+        OPL_1_WRITE(OPL2_WAVEFORM + op + ROL_CARRIER_OFFSET, ins->car.waveform);
     }
     else
     {
         op = g_drum_op_table[voice - ROL_SNARE_CH];
         g_voices[voice].ksltl_cache = ins->mod.ksltl;
 
-        OPL_WRITE(OPL2_AMMULTI  + op, ins->mod.ammulti);
-        OPL_WRITE(OPL2_KSLTL    + op, get_ksltl(voice));
-        OPL_WRITE(OPL2_ARDR     + op, ins->mod.ardr);
-        OPL_WRITE(OPL2_SLRR     + op, ins->mod.slrr);
-        OPL_WRITE(OPL2_WAVEFORM + op, ins->mod.waveform);
+        OPL_1_WRITE(OPL2_AMMULTI  + op, ins->mod.ammulti);
+        OPL_1_WRITE(OPL2_KSLTL    + op, get_ksltl(voice));
+        OPL_1_WRITE(OPL2_ARDR     + op, ins->mod.ardr);
+        OPL_1_WRITE(OPL2_SLRR     + op, ins->mod.slrr);
+        OPL_1_WRITE(OPL2_WAVEFORM + op, ins->mod.waveform);
     }
 }
 
@@ -416,8 +416,8 @@ static void set_freq(uint8_t voice, int8_t note, bool key_on)
                       | ((freq >> 8) & OPL2_FNUMMSB_MASK));
     g_voices[voice].kon_oct_fnum = kon_hi;
 
-    OPL_WRITE(OPL2_FREQLO    + voice, (uint8_t)(freq & OPL2_FNUMLSB_MASK));
-    OPL_WRITE(OPL2_KEYONFNUM + voice, (uint8_t)(kon_hi | (key_on ? OPL2_KEYON_MASK : 0)));
+    OPL_1_WRITE(OPL2_FREQLO    + voice, (uint8_t)(freq & OPL2_FNUMLSB_MASK));
+    OPL_1_WRITE(OPL2_KEYONFNUM + voice, (uint8_t)(kon_hi | (key_on ? OPL2_KEYON_MASK : 0)));
 }
 
 /* Apply pitch bend to a voice, recomputing half_tone_offset and fnum_row. */
@@ -455,7 +455,7 @@ static void change_pitch(uint8_t voice, uint16_t pitch_bend)
 static void note_on_melodic(uint8_t voice, int8_t note)
 {
     if (voice >= ROL_MELODIC_VOICES) return;
-    OPL_WRITE(OPL2_KEYONFNUM + voice,
+    OPL_1_WRITE(OPL2_KEYONFNUM + voice,
               g_voices[voice].kon_oct_fnum & (uint8_t)~OPL2_KEYON_MASK);
     g_voices[voice].key_on_cache = false;
     if (note != ROL_SILENCE_NOTE)
@@ -468,7 +468,7 @@ static void note_on_percussive(uint8_t voice, int8_t note)
     ch_bit = (uint8_t)(1u << (4u - (uint8_t)(voice - ROL_BASS_DRUM_CH)));
 
     g_amvib_rhythm_cache &= (uint8_t)~ch_bit;
-    OPL_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
+    OPL_1_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
     g_voices[voice].key_on_cache = false;
 
     if (note != ROL_SILENCE_NOTE) {
@@ -480,7 +480,7 @@ static void note_on_percussive(uint8_t voice, int8_t note)
         }
         g_voices[voice].key_on_cache = true;
         g_amvib_rhythm_cache |= ch_bit;
-        OPL_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
+        OPL_1_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
     }
 }
 
@@ -505,7 +505,7 @@ static void set_volume(uint8_t voice, uint8_t volume)
         op = g_op_table[voice] + ROL_CARRIER_OFFSET;
     else
         op = g_drum_op_table[voice - ROL_SNARE_CH];
-    OPL_WRITE(OPL2_KSLTL + op, get_ksltl(voice));
+    OPL_1_WRITE(OPL2_KSLTL + op, get_ksltl(voice));
 }
 
 /* =========================================================
@@ -517,13 +517,13 @@ static void set_rhythm_mode(uint8_t mode)
   if (mode)
   {
     g_amvib_rhythm_cache |= OPL2_RHYTHM_MASK;
-    OPL_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
+    OPL_1_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
     set_freq(ROL_TOMTOM_CH, ROL_TOMTOM_NOTE, false);
     set_freq(ROL_SNARE_CH,  ROL_SNARE_NOTE,  false);
   } else
   {
     g_amvib_rhythm_cache &= (uint8_t)~OPL2_RHYTHM_MASK;
-    OPL_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
+    OPL_1_WRITE(OPL2_AMVIB_RHYTHM, g_amvib_rhythm_cache);
   }
   g_rhythm_mode = mode;
 }
@@ -1083,7 +1083,7 @@ void rewind(const uint8_t subsong)
   parse_rol();
   reset_voices();
 
-  OPL_WRITE(OPL2_WAVE_CTRL, OPL2_ENABLE_WAVEFORM);
+  OPL_1_WRITE(OPL2_WAVE_CTRL, OPL2_ENABLE_WAVEFORM);
 
   set_rhythm_mode(g_mode ^ 1);
   update_refresh(0x0100u);   /* multiplier = 1.0 in Q8.8 */

@@ -1,10 +1,5 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft in 2026
- *
- * ssy.c
- *
- * SSY: PETSCII Robots Adlib player
+ * SSY: PETSCII Robots Adlib player player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -15,8 +10,83 @@
 #define READ_BUFFER       0xC000
 #define READ_BUFFER_SIZE  0x1000
 
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
+const char* get_player_info(void)
+{
+  return "PETSCII Robots Adlib player V1.0 by RoboSoft";
+}
+
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
+const char* get_song_title(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
+const char* get_song_author(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Return an additional description of the currently loaded song.
+ * ========================================================= */
+const char* get_song_description(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
+uint8_t get_subsongs(void)
+{
+   return 0;
+}
+
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
+float get_refresh_rate(void)
+{
+  /* Fixed replay rate of 72.8Hz */
+  return 72.8;
+}
+
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified SA2 file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(char *const file_name)
 {  
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL);
+
   g_player_interface->file_open(file_name);
 
   uint8_t segment_index = 0;
@@ -51,14 +121,70 @@ bool load(char *const file_name)
   return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
+void rewind(int8_t subsong)
+{
+    /* No subsongs in this format */
+    subsong;
+
+    for(uint8_t channel = 0; channel < MAX_NR_OF_CHANNELS; channel++)
+    {
+      g_wait[channel] = 0;
+      g_ret[channel].ptr = 0;
+      g_ptr[channel].ptr = 0;
+      g_loop[channel].ptr = 0;
+      g_pitch_1[channel] = 0;
+      g_pitch_2[channel] = 0;
+      g_volprev[channel] = 0;
+      g_refprev[channel].ptr = 0;
+      g_keyoff[channel] = 0;
+      g_volopl[channel] = 0;
+      for(uint8_t i = 0; i < NR_OF_REGS; i++)
+      {
+        g_opl_regs[channel][i] = 0;
+        g_opl_prev[channel][i] = 255;
+      }
+    }
+
+    g_player_interface->memory_activate_segment(g_segment_list[0]);
+    uint8_t* song_data = SONG_BASE;
+    g_nr_of_channels = *(song_data + 1) + 1;
+
+    for(uint8_t channel = 1; channel < MAX_NR_OF_CHANNELS; channel++)
+    {
+      if(channel < g_nr_of_channels)
+      {
+        uint16_t ptr = (( *(song_data + (channel << 1) + 1) << 8 ) + *(song_data + (channel << 1)) );
+
+        g_ptr[channel].ptr     = song_data + (ptr % SONG_DATA_SIZE);       
+        g_ptr[channel].segment = (ptr / SONG_DATA_SIZE);
+
+        g_loop[channel] = g_ptr[channel];
+        g_volprev[channel] = 0xff;
+      }
+      else g_ptr[channel].ptr = NULL;
+    }
+}
+
+/* ========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   for(uint8_t channel = 1; channel < g_nr_of_channels; channel++)
   {
     if(g_wait[channel] != 0)
     {
-        g_wait[channel]--;
-        if(g_wait[channel] != 0) continue;
+      g_wait[channel]--;
+      if(g_wait[channel] != 0) continue;
     }
 
     if(g_ptr[channel].ptr != 0)
@@ -177,32 +303,32 @@ bool update(void)
         {
           if(g_ret[channel].ptr != 0)
           {
-            g_ptr[channel] = g_ret[channel];
-            g_player_interface->memory_activate_segment(g_segment_list[g_ptr[channel].segment]);
-            g_ret[channel].ptr = 0;
+          g_ptr[channel] = g_ret[channel];
+          g_player_interface->memory_activate_segment(g_segment_list[g_ptr[channel].segment]);
+          g_ret[channel].ptr = 0;
           }
         }
         else if(data == 0xFD)
         {
-            uint8_t temp = *(g_ptr[channel].ptr);
-            increment_ptr(channel);
-            g_temp = *(g_ptr[channel].ptr);
-            g_temp <<= 8;
-            g_temp += temp;
+          uint8_t temp = *(g_ptr[channel].ptr);
+          increment_ptr(channel);
+          g_temp = *(g_ptr[channel].ptr);
+          g_temp <<= 8;
+          g_temp += temp;
 
-            increment_ptr(channel);
-            g_ret[channel] = g_ptr[channel];
+          increment_ptr(channel);
+          g_ret[channel] = g_ptr[channel];
 
-            g_ptr[channel].segment = 0;
-            while(g_temp >= SONG_DATA_SIZE)
-            {
-              g_temp -= SONG_DATA_SIZE;
-              g_ptr[channel].segment++;
-            }
-            g_player_interface->memory_activate_segment(g_segment_list[g_ptr[channel].segment]);
+          g_ptr[channel].segment = 0;
+          while(g_temp >= SONG_DATA_SIZE)
+          {
+            g_temp -= SONG_DATA_SIZE;
+            g_ptr[channel].segment++;
+          }
+          g_player_interface->memory_activate_segment(g_segment_list[g_ptr[channel].segment]);
 
-            g_ptr[channel].ptr = (uint8_t *)(SONG_BASE_ADDRESS + g_temp);
-            g_refprev[channel] = g_ptr[channel];
+          g_ptr[channel].ptr = (uint8_t *)(SONG_BASE_ADDRESS + g_temp);
+          g_refprev[channel] = g_ptr[channel];
         }
         else if(data == 0xFE)
         {
@@ -259,86 +385,9 @@ bool update(void)
   return true;
 }
 
-void rewind(int8_t subsong)
-{
-    /* No subsongs in this format */
-    subsong;
-
-    for(uint8_t channel = 0; channel < MAX_NR_OF_CHANNELS; channel++)
-    {
-      g_wait[channel] = 0;
-      g_ret[channel].ptr = 0;
-      g_ptr[channel].ptr = 0;
-      g_loop[channel].ptr = 0;
-      g_pitch_1[channel] = 0;
-      g_pitch_2[channel] = 0;
-      g_volprev[channel] = 0;
-      g_refprev[channel].ptr = 0;
-      g_keyoff[channel] = 0;
-      g_volopl[channel] = 0;
-      for(uint8_t i = 0; i < NR_OF_REGS; i++)
-      {
-        g_opl_regs[channel][i] = 0;
-        g_opl_prev[channel][i] = 255;
-      }
-    }
-
-    g_player_interface->memory_activate_segment(g_segment_list[0]);
-    uint8_t* song_data = SONG_BASE;
-    g_nr_of_channels = *(song_data + 1) + 1;
-
-    for(uint8_t channel = 1; channel < MAX_NR_OF_CHANNELS; channel++)
-    {
-      if(channel < g_nr_of_channels)
-      {
-        uint16_t ptr = (( *(song_data + (channel << 1) + 1) << 8 ) + *(song_data + (channel << 1)) );
-
-        g_ptr[channel].ptr     = song_data + (ptr % SONG_DATA_SIZE);       
-        g_ptr[channel].segment = (ptr / SONG_DATA_SIZE);
-
-        g_loop[channel] = g_ptr[channel];
-        g_volprev[channel] = 0xff;
-      }
-      else g_ptr[channel].ptr = NULL;
-    }
-}
-
-void command(const uint8_t id)
-{
-    /* No additional commmands supported */
-    id;
-}
-
-float get_refresh_rate(void)
-{
-    /* Fixed replay rate of 72.8Hz */
-    return 72.8;
-}
-
-uint8_t get_subsongs(void)
-{
-    return 0;
-}
-
-const char* get_player_info(void)
-{
-    return "PETSCII Robots Adlib player V1.0 by RoboSoft";
-}
-
-const char* get_song_title(void)
-{
-    return "-";
-}
-
-const char* get_song_author(void)
-{
-    return "-";
-}
-
-const char* get_song_description(void)
-{
-    return "-";
-}
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 void increment_ptr(uint8_t channel)
 {

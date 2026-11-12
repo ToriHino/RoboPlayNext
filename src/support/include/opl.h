@@ -119,7 +119,7 @@
 #define OPL_REG_KEYON_BLOCK		0xB0
 #define	  OPL_KEYON_BIT		      0x20
 #define	  OPL_BLOCKNUM_MASK		  0x1C
-#define   OPL_BLOCK_SHIFT           2
+#define   OPL_BLOCK_SHIFT          2
 #define   OPL_FNUM_HIGH_MASK		0x03
 
 /* ------------------------------------------------------------------ */
