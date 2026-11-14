@@ -6,8 +6,9 @@
  *
  * Everything declared here must live in resident memory (not in the swapped code page).
  */
-#ifndef VIS_LOG_H
-#define VIS_LOG_H
+#ifndef __VIS_LOG_H
+#define __VIS_LOG_H
+
 #include <stdint.h>
 
 #ifndef VIS_LOG_SIZE
@@ -42,9 +43,4 @@ void vis_log_push(uint8_t reg, uint16_t tagval);
 
 #define VIS_TV(tag, val)  ((uint16_t)(((uint16_t)(tag) << 8) | (uint8_t)(val)))
 
-#ifdef VIS_LOG_STATS                               /* tuning aid: how big does the log really get? */
-extern uint32_t vis_log_pushed;                    /* entries logged */
-extern uint32_t vis_log_flushes;                   /* early replays caused by a full log */
-extern uint16_t vis_log_peak;                      /* high-water mark in bytes (entries = /3) */
-#endif
-#endif
+#endif /* _VIS_LOG_H */

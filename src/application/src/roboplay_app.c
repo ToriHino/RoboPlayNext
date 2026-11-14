@@ -8,7 +8,6 @@
 #include "page_mapping.h"
 
 #include "dialog.h"
-//#include "vis_core.h"
 #include "vis_layout.h"
 #include "timers.h"
 #include "player_host.h"
@@ -165,9 +164,6 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     // Reset timers for the next tick
     timers_reset();
   }
-
-  // Restore application code/data pages before removing the visualizer.
-  page_mapping_restore_application_pages();
 
   // Remove the visualizer
   vis_off();
