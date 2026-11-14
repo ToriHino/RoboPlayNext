@@ -12,6 +12,7 @@
 
 #include "msx_devices.h"
 #include "timers.h"
+#include "visualizer.h"
 
 #include "player_host_audio.h"
 #include "player_host_memory.h"
@@ -85,26 +86,31 @@ static void find_player_name(const char* const song_name)
   strcat(g_player_name, ".PLY");
 }
 
-static void player_host_set_refresh_rate(void)
+static void player_host_set_refresh_rate(float rate)
 {
   /* Configure timers to the player's requested refresh */
-  float rate = g_player_interface->get_refresh_rate();
   if(rate <= 0.0f || rate != rate)
     rate = 50.0f;
 
   timers_set_refresh(rate);
+  vis_set_rate(rate);
 }
 
-static void player_host_update_refresh_rate_callback(void)
+static void player_host_update_refresh_rate(void)
 {
-  player_host_set_refresh_rate();
+  float rate = g_player_interface->get_refresh_rate();
+  page_mapping_restore_application_pages();
+  player_host_set_refresh_rate(rate);
+  page_mapping_activate_player_pages();
 }
 
-void player_host_update_refresh_rate(void)
+void player_host_init_refresh_rate(void)
 {
   page_mapping_activate_player_pages();
-  player_host_set_refresh_rate();
+  float rate = g_player_interface->get_refresh_rate();
   page_mapping_restore_application_pages();
+
+  player_host_set_refresh_rate(rate);
 }
 
 static char *player_host_copy_player_string(char *destination, const char *source)
@@ -202,7 +208,7 @@ void player_host_load_player(const char* const song_name)
   player_host_file_bind_player_interface();
   player_host_stream_bind_player_interface();
 
-  g_player_interface->update_refresh_rate = player_host_update_refresh_rate_callback;
+  g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
   page_mapping_restore_application_pages();
 }
 

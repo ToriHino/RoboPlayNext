@@ -13,7 +13,7 @@ void player_host_reset(void);
 
 void player_host_load_player(const char* const song_name);
 void player_host_load_song(const char* const song_name);
-void player_host_update_refresh_rate(void);
+void player_host_init_refresh_rate(void);
 
 char *player_host_get_player_info(void);
 char *player_host_get_song_title(void);

@@ -20,7 +20,6 @@ static uint8_t keys[KBD_NUM_ROWS];
 // Resident buffer for the dialog-selected path
 char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE] = { 0 };
 
-
 typedef struct
 {
   char player[PLAYER_DIALOG_TEXT_SIZE];
@@ -141,15 +140,17 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   player_host_rewind(0);
 
   // Set initial refresh rate for the player.
-  player_host_update_refresh_rate();
+  player_host_init_refresh_rate();
 
   // Keep playing until ESC; rewind whenever the player reports the song ended.
   while (true)
   {
+    // Loop the player if finished
     if(!player_host_update())
       player_host_rewind(0);
 
-    if (vis_group_count)
+    // Handle the visualizer
+    if (vis_group_count) 
       vis_tick();
 
     // Scan the keyboard

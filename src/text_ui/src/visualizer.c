@@ -16,6 +16,8 @@
 #define STEPS      (VIS_BAR_H * 8)
 #define ALL_ROWS   ((1 << VIS_BAR_H) - 1)
 
+#define VIS_TARGET_HZ 50
+
 uint8_t vis_level[VIS_MAX_CH];
 uint8_t vis_rate [VIS_MAX_CH];
 uint8_t vis_floor[VIS_MAX_CH];
@@ -26,6 +28,15 @@ static uint8_t col_x    [COLS];   /* absolute screen column */
 static uint8_t col_h    [COLS];   /* drawn height, 0..STEPS */
 static uint8_t shadow[VIS_BAR_H * COLS];
 static uint8_t ncols, top, left, width, clear_width, dirty, active;   /* active: a layout is on screen */
+
+static uint8_t vis_div = 1, vis_cnt = 1;
+
+void vis_set_rate(float refresh_hz)
+{
+  uint16_t hz = (uint16_t)refresh_hz;        /* one float->int conversion per rate change */
+  vis_div = (hz >= 2 * VIS_TARGET_HZ) ? (uint8_t)(hz / VIS_TARGET_HZ) : 1;
+  vis_cnt = 1;
+}
 
 static void clear_shadow(void)
 {
@@ -98,6 +109,9 @@ static uint8_t decay(uint8_t s)   /* hooks and vis_tick run in the same context 
 
 void vis_tick(void)
 {
+  if(--vis_cnt != 0) return;                              /* limit updates to target rate */
+  vis_cnt = vis_div;
+
   if (vis_log_wp == vis_log_buf && vis_idle) return;      /* nothing logged, nothing moving: no page swap */
   vis_replay();                                           /* replay the log, empty it */
 
