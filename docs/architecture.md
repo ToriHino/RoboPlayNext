@@ -9,16 +9,20 @@ and 2 are used by RoboPlay.
 * **Page 0** — the resident part of the application. It is never swapped: it
   holds the main loop, the player host glue, the audio device write
   wrappers, the VDP text-80 helpers, and the visualizer's register-write log
-  (`vis_ctl.c`: `vis_log_push`, `vis_init`, `vis_tick`, `vis_off` and the
-  `vis_log_*` state). Anything that must stay mapped while the player runs
-  lives here.
+  (`vis_log.c`: `vis_log_push`, `vis_log_mask`, `vis_log_buf`,
+  `vis_log_wp`, `vis_idle`, `vis_log_end`, `vis_f_sid_tab`).
+  Anything that must stay mapped while the player runs lives here.
 * **Pages 1 and 2** — the non-resident part of the application. All of it is
   compiled with `#pragma codeseg CODE_PAGE_1`, which places it in the
   `CODE_PAGE_1` linker section; there is no longer a separate `CODE_PAGE_APP`
   section, and no need to divide functions between page 1 and page 2. This
-  covers the entry list, the dialog UI, the visualizer hooks and renderer,
-  the audio backend configuration and the device setup routines. Pages 1 and
-  2 also hold the player binary and its song data while they are playing.
+  covers the entry list, the dialog UI, the visualizer hooks and renderer
+  (`vis.c`: `vis_init`, `vis_reset`, `vis_tick`, `vis_off`), the replay
+  (`vis_replay.c`), the chip hooks, the audio backend configuration, the
+  device setup routines, and the layout builder (`vis_layout.c`, whose
+  label strings are kept out of page 0 with `#pragma constseg CODE_PAGE_1`).
+  Pages 1 and 2 also hold the player binary and its song data while they are
+  playing.
 
 Pages 1 and 2 are *always* callable from the main application: `player_host`
 only swaps them internally to access the player and its song data, and swaps
@@ -55,16 +59,15 @@ the `VIS_*` macros, which append the interesting registers to a small RAM log
 
 1. **Layout** — `vis_build_layout()` (in `src/text_ui/src/vis_layout.c`) maps
    the player's declared audio types to `vis_group_t` entries (slot ranges,
-   channel counts, bar styles, labels).
-2. **Init** — `vis_init()` (resident, page 0) calls `vis_core_init()` (page 1)
-   to draw the blank bars and sets `vis_log_mask` so only the chips that are
-   on screen get logged.
-3. **Per tick** — `vis_tick()` (resident, page 0) checks the log; if there is
-   something to replay it calls `vis_replay()` (page 1) to run the chip hooks
-   and then `vis_core_tick()` (page 1) to decay the levels and redraw. Both
-   run while the application pages are mapped.
-4. **Off** — `vis_off()` (resident, page 0) blanks the area and disables
-   logging.
+   channel counts, bar styles, labels) and ORs the matching chip bits into
+   `vis_log_mask` so only the chips that are on screen get logged.
+2. **Init** — `vis_init()` (page 1) draws the blank bars and resets
+   `vis_log_wp`; `vis_log_mask` is already set by `vis_build_layout()`.
+3. **Per tick** — `vis_tick()` (page 1) checks the log; if there is something
+   to replay it calls `vis_replay()` (page 1) to run the chip hooks and then
+   decays the levels and redraws. All of this runs while the application
+   pages are mapped.
+4. **Off** — `vis_off()` (page 1) blanks the area and disables logging.
 
 The page swap in step 2/3 is the whole point of the log: instead of one swap
 per register write there is at most one per tick, and `vis_idle` lets the tick
@@ -72,15 +75,15 @@ skip the swap entirely when nothing is decaying and nothing was logged.
 
 ## Resident vs. swapped
 
-* **Resident** (page 0, never swapped): `vis_ctl.c` — `vis_log_push`,
-  `vis_init`, `vis_reset`, `vis_tick`, `vis_off`, `vis_log_mask`,
-  `vis_log_buf`, `vis_log_wp`, `vis_idle`. `vis_log_push` is called from the
-  device wrappers while the player is mapped, so it must be resident.
-* **Non-resident** (`#pragma codeseg CODE_PAGE_1`, page 1, swapped out during
-  player playback but always restored): `vis.c` (the bar renderer:
-  `vis_core_init`, `vis_core_tick`, `vis_core_reset`, `vis_core_off`),
-  `vis_replay.c`, all `vis_<chip>.c` hooks, `vis_hooks.c`, `entry_list.c`.
-  These run only from `vis_tick` / the dialog loop, which are called from the
-  application loop while the application pages are mapped.
-* **Non-resident data** (`#pragma codeseg CODE_PAGE_APP`, page 2): the dialog
-  UI (`dialog.c`) and the font patterns used by the renderer.
+* **Resident** (page 0, never swapped): `vis_log.c` — `vis_log_push`,
+  `vis_log_mask`, `vis_log_buf`, `vis_log_wp`, `vis_idle`, `vis_log_end`,
+  `vis_f_sid_tab`. `vis_log_push` is called from the device wrappers while
+  the player is mapped, so it must be resident. This is the only resident
+  part of the visualizer; `vis_ctl.c` has been removed.
+* **Non-resident** (`#pragma codeseg CODE_PAGE_1`, page 1/2, swapped out
+  during player playback but always restored): `vis.c` (the renderer:
+  `vis_init`, `vis_reset`, `vis_tick`, `vis_off`), `vis_replay.c`, all
+  `vis_<chip>.c` hooks, `vis_hooks.c`, `entry_list.c`, `dialog.c`,
+  `vis_layout.c` (with `#pragma constseg CODE_PAGE_1` for the label
+  strings). These run only from the main loop, which runs while the
+  application pages are mapped.

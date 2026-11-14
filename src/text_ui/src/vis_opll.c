@@ -1,7 +1,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #define VIS_OPLL_RHY_BASE  (VIS_OPLL_BASE + 9)   /* 5 rhythm slots: HH, CYM, TOM, SD, BD (= bit 0..4 of reg 0x0E) */

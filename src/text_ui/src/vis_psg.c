@@ -1,7 +1,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #ifndef VIS_TICK_HZ

@@ -1,7 +1,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #define OPL4W_LEVEL(tl)  ((uint8_t)((127 - (tl)) << 1))        /* TL 0..127 -> 254..0 */

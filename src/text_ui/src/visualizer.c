@@ -1,9 +1,12 @@
 /* vis.c - renderer */
 
- #pragma codeseg CODE_PAGE_1
+#pragma codeseg CODE_PAGE_1
 
- #include "vis_core.h"
-#include "vdp_text80.h"
+ #include "vdp_text80.h"
+
+ #include "vis_log.h"
+ #include "vis_hooks.h"
+ #include "visualizer.h"
 
 #define COLS       80
 #define VIS_LEFT   20
@@ -93,7 +96,7 @@ static uint8_t decay(uint8_t s)   /* hooks and vis_tick run in the same context 
   return lv;
 }
 
-void vis_core_tick(void)
+void vis_tick(void)
 {
   uint8_t i, s, busy = 0;
   for (i = 0; i < ncols; i++)
@@ -106,7 +109,7 @@ void vis_core_tick(void)
   vis_idle = !busy;                                 /* held (rate 0) or zero bars: ticks without new writes need no page swap */
 }
 
-void vis_core_reset(void)
+void vis_reset(void)
 {
   uint8_t i;
   for (i = 0; i < VIS_MAX_CH; i++) { vis_level[i] = 0; vis_rate[i] = VIS_RATE_REL; vis_floor[i] = 0; }
@@ -114,10 +117,11 @@ void vis_core_reset(void)
   vis_idle = 0;                                 /* bars may still be on screen: let the next tick clear them */
 }
 
-uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
+uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 {
   uint8_t i, c, x, len, voice, w = 0;
 
+  vis_log_wp = vis_log_buf;                               /* pending writes belong to the new song */
   for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
   if (w > VIS_WIDTH) return 0;
 
@@ -149,7 +153,7 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
     x += g[i].count + 1;
   }
 
-  vis_core_reset();
+  vis_reset();
   dirty = ALL_ROWS;
   flush(left, width);
   active = 1;
@@ -157,7 +161,7 @@ uint8_t vis_core_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
   return w;
 }
 
-void vis_core_off(void)
+void vis_off(void)
 {
   if (active)
   {
@@ -171,4 +175,31 @@ void vis_core_off(void)
   }
   ncols = 0;
   vis_idle = 1;
+}
+
+void vis_replay(void)
+{
+    const uint8_t *p   = vis_log_buf;
+    const uint8_t *end = vis_log_wp;
+    uint8_t tag, reg, val;
+
+    while (p != end) {                          /* strictly in write order: key-off/key-on pairs stay intact */
+        tag = *p++; reg = *p++; val = *p++;
+        switch (tag) {
+        case VIS_T_OPL0:  vis_opl  (0, reg, val); break;
+        case VIS_T_OPL1:  vis_opl  (1, reg, val); break;
+        case VIS_T_OPLL:  vis_opll (reg, val);    break;
+        case VIS_T_OPM:   vis_opm  (reg, val);    break;
+        case VIS_T_OPL4W: vis_opl4w(reg, val);    break;
+        case VIS_T_PSG0:  vis_psg  (0, reg, val); break;
+        case VIS_T_PSG1:  vis_psg  (1, reg, val); break;
+        case VIS_T_SCC:   vis_scc  (reg, val);    break;   /* reg already in SCC offsets (SCC+ is converted when logged) */
+        case VIS_T_SAA0:  vis_saa  (0, reg, val); break;
+        case VIS_T_SAA1:  vis_saa  (1, reg, val); break;
+        case VIS_T_SID:   vis_sid  (reg, val);       break;
+        case VIS_T_ADPCM: vis_adpcm(reg, val);       break;
+        default: break;
+        }
+    }
+    vis_log_wp = vis_log_buf;
 }

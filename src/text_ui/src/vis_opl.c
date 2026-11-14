@@ -2,7 +2,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #define VIS_NOTE_SHIFT 5     /* retrigger when the F-number moved by more than 1/32 (~half a semitone) */

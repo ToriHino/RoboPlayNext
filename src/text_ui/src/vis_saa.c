@@ -2,7 +2,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #define VIS_SAA_ENV_RATE  8    /* bar decay per tick for one-shot envelope shapes (~0.5 s from full at 60 Hz) */

@@ -1,7 +1,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 #define VIS_OPM_NOTE_STEP  2     /* retrigger when the note moved at least this many semitones */

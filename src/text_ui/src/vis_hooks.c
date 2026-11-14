@@ -2,7 +2,7 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "vis.h"
+#include "visualizer.h"
 #include "vis_hooks.h"
 
 /* called from vis_reset(): clears every chip's shadow state */
