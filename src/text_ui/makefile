@@ -6,6 +6,7 @@ EXTRA_CFLAGS += -I ../platform/vdp_text80/include
 EXTRA_CFLAGS += -I ../support/include
 EXTRA_CFLAGS += -I ../msx_devices/include
 EXTRA_CFLAGS += -I ../player_host/include
+EXTRA_CFLAGS += -I ../players/include
 EXTRA_CFLAGS += -I ../text_ui/include
 
 include ../../config.env

@@ -8,15 +8,13 @@
 #include "page_mapping.h"
 
 #include "dialog.h"
-#include "player_interface.h"
-#include "player_host_audio_types.h"
-#include "vis_core.h"
+//#include "vis_core.h"
+#include "vis_layout.h"
 #include "timers.h"
 #include "player_host.h"
 
 #define PLAYER_DIALOG_TEXT_SIZE 70
 #define PLAYER_DIALOG_DESCRIPTION_SIZE 128
-#define AUDIO_TYPE_BIT(type)   ((uint16_t)1 << (type))
 
 static uint8_t keys[KBD_NUM_ROWS];
 
@@ -121,90 +119,6 @@ static void flush_key_buffer(void)
   __endasm;
 }
 
-static void roboplay_app_add_vis_group(vis_group_t *layout, uint8_t *count,
-                                       uint8_t first, uint8_t channels,
-                                       uint8_t style, const char *label)
-{
-  layout[*count].first = first;
-  layout[*count].count = channels;
-  layout[*count].style = style;
-  layout[*count].label = label;
-  (*count)++;
-}
-
-static uint8_t roboplay_app_build_vis_layout(vis_group_t *layout)
-{
-  const uint16_t declared_types = g_audio_selection.declared_types;
-  uint8_t count = 0;
-
-  if (g_audio_selection.opl_backend != OPL_BACKEND_NONE &&
-      (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))))
-  {
-    const char *label = "OPL";
-    uint8_t channels = (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL) |
-                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3) |
-                                          AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))) ? 18 : 9;
-
-    if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL))
-      label = "2xOPL2";
-    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3))
-      label = "OPL3";
-    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))
-      label = "OPL4 FM";
-    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2))
-      label = "OPL2";
-    else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1))
-      label = "OPL1";
-
-    roboplay_app_add_vis_group(layout, &count, VIS_OPL_BASE, channels, VIS_HOLLOW, label);
-  }
-
-  if (g_audio_selection.opll_backend != OPLL_BACKEND_NONE &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPLL)))
-    roboplay_app_add_vis_group(layout, &count, VIS_OPLL_BASE, 14, VIS_DITHER, "OPLL");
-
-  if (g_audio_selection.opm_backend != OPM_BACKEND_NONE &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPM)))
-    roboplay_app_add_vis_group(layout, &count, VIS_OPM_BASE, 8, VIS_DITHER, "OPM");
-
-  if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_WAVE)) )
-    roboplay_app_add_vis_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4 WAVE");
-
-  if (g_audio_selection.psg_backend != PSG_BACKEND_NONE &&
-      (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_PSG) |
-                         AUDIO_TYPE_BIT(AUDIO_TYPE_PSG_DUAL))))
-  {
-    uint8_t channels = (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_PSG_DUAL)) ? 6 : 3;
-    roboplay_app_add_vis_group(layout, &count, VIS_PSG_BASE, channels, VIS_SOLID, "PSG");
-  }
-
-  if (g_audio_selection.scc_backend != SCC_BACKEND_NONE &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SCC)))
-    roboplay_app_add_vis_group(layout, &count, VIS_SCC_BASE, 5, VIS_SOLID, "SCC");
-
-  if (g_audio_selection.saa1099_backend != SAA1099_BACKEND_NONE &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SAA1099)))
-    roboplay_app_add_vis_group(layout, &count, VIS_SAA_BASE, 6, VIS_SOLID, "SAA");
-
-  if (g_audio_selection.sid_backend != SID_BACKEND_NONE &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SID)))
-    roboplay_app_add_vis_group(layout, &count, VIS_SID_BASE, 3, VIS_SOLID, "SID");
-
-  if (g_audio_selection.adpcm_backend == ADPCM_BACKEND_MSX_AUDIO &&
-      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_ADPCM)))
-    roboplay_app_add_vis_group(layout, &count, VIS_ADPCM_BASE, 1, VIS_SOLID, "ADPCM");
-
-  return count;
-}
-
-/* ------------------------------------------------------------------ */
-/* roboplay_app_play_selected_path                                    */
-/* ------------------------------------------------------------------ */
 static void roboplay_app_play_selected_path(const char *selected_path)
 {
   static vis_group_t vis_layout[9];
@@ -217,7 +131,7 @@ static void roboplay_app_play_selected_path(const char *selected_path)
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
 
-  vis_group_count = roboplay_app_build_vis_layout(vis_layout);
+  vis_group_count = vis_build_layout(vis_layout);
   if (vis_group_count)
     vis_init(vis_layout, vis_group_count, 3);
 
@@ -254,6 +168,8 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 
   // Restore application code/data pages before removing the visualizer.
   page_mapping_restore_application_pages();
+
+  // Remove the visualizer
   vis_off();
 
   // Make sure the ESC that stopped playback can't leak into the dialog

@@ -12,10 +12,10 @@ CFLAGS += \
 	-I ../platform/vdp_text80/include \
 	-I ../platform/keyboard/include \
 	-I ../text_ui/include \
+	-I ../players/include \
 	-I ../timers/include \
 	-I ../msx_devices/include \
 	-I ../player_host/include \
-	-I ../players/include
 
 # Output binary names
 IHX := $(OUTPUT)/$(TARGET).ihx
