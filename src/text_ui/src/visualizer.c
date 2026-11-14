@@ -98,6 +98,9 @@ static uint8_t decay(uint8_t s)   /* hooks and vis_tick run in the same context 
 
 void vis_tick(void)
 {
+  if (vis_log_wp == vis_log_buf && vis_idle) return;      /* nothing logged, nothing moving: no page swap */
+  vis_replay();                                           /* replay the log, empty it */
+
   uint8_t i, s, busy = 0;
   for (i = 0; i < ncols; i++)
   {
@@ -113,8 +116,18 @@ void vis_reset(void)
 {
   uint8_t i;
   for (i = 0; i < VIS_MAX_CH; i++) { vis_level[i] = 0; vis_rate[i] = VIS_RATE_REL; vis_floor[i] = 0; }
-  vis_hook_reset();
-  vis_idle = 0;                                 /* bars may still be on screen: let the next tick clear them */
+
+  vis_opl_reset();
+  vis_opm_reset();
+  vis_opll_reset();
+  vis_scc_reset();
+  vis_psg_reset();
+  vis_opl4w_reset();
+  vis_saa_reset();
+  vis_sid_reset();
+
+  /* Bars may still be on screen: let the next tick clear them */
+  vis_idle = 0;
 }
 
 uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
@@ -123,7 +136,7 @@ uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 
   vis_log_wp = vis_log_buf;                               /* pending writes belong to the new song */
   for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
-  if (w > VIS_WIDTH) return 0;
+  if (w > VIS_WIDTH) { vis_log_mask = 0; return 0; }
 
   top = top_row; width = w; clear_width = w; left = VIS_LEFT + ((VIS_WIDTH - w) >> 1);
   clear_shadow();
@@ -163,6 +176,9 @@ uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 
 void vis_off(void)
 {
+  vis_log_mask = 0;
+  vis_log_wp   = vis_log_buf;
+
   if (active)
   {
     uint8_t row;

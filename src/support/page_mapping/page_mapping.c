@@ -59,7 +59,7 @@ void page_mapping_deinit(void)
 /* ------------------------------------------------------------------ */
 void page_mapping_activate_player_pages(void)
 {
-  page_mapping_activate_player_page_1();
+  dos2_mapper_put_p1(g_player_page);
   dos2_mapper_put_p2(g_player_data_page);
 }
 
@@ -71,16 +71,6 @@ void page_mapping_activate_player_pages(void)
 void page_mapping_activate_application_page_1(void)
 {
   dos2_mapper_put_p1(g_application_page_1);
-}
-
-/* ------------------------------------------------------------------ */
-/* page_mapping_activate_player_page_1                                */
-/*                                                                    */
-/* Activate player code on page 1                                     */
-/* ------------------------------------------------------------------ */
-void page_mapping_activate_player_page_1(void)
-{
-  dos2_mapper_put_p1(g_player_page);
 }
 
 /* ------------------------------------------------------------------ */

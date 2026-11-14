@@ -15,7 +15,7 @@
 #define VIS_LOG_SIZE  256      /* entries of 3 bytes; if full, the log is replayed early (never dropped) */
 #endif
 
-/* chip kinds = bits of vis_log_mask, derived from the layout by vis_init() (order = slot order in vis.h) */
+/* chip kinds = bits of vis_log_mask, derived from the layout by vis_init() (order = slot order in visualizer.h) */
 #define VIS_M_OPL    0x01
 #define VIS_M_OPLL   0x02
 #define VIS_M_OPM    0x04
