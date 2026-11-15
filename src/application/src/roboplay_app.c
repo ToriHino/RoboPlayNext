@@ -19,6 +19,11 @@ static uint8_t keys[KBD_NUM_ROWS];
 // Resident buffer for the dialog-selected path
 char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE] = { 0 };
 
+/* Visualizer state for the song that is playing */
+static vis_group_t g_vis_layout[9];
+static uint8_t g_vis_group_count;
+ 
+
 typedef struct
 {
   char player[PLAYER_DIALOG_TEXT_SIZE];
@@ -116,21 +121,23 @@ static void flush_key_buffer(void)
   __endasm;
 }
 
-static void roboplay_app_play_selected_path(const char *selected_path)
+/* ------------------------------------------------------------------ */
+/* roboplay_app_start_playback                                        */
+/*                                                                    */
+/* Load the selected path and start playing it.                       */
+/* ------------------------------------------------------------------ */
+static void roboplay_app_start_playback(void)
 {
-  static vis_group_t vis_layout[9];
-  uint8_t vis_group_count;
-
   // Load the selected path into the player host
-  player_host_load_player(selected_path);
-  player_host_load_song(selected_path);
+  player_host_load_player(g_dialog_selected_path);
+  player_host_load_song(g_dialog_selected_path);
 
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
 
-  vis_group_count = vis_build_layout(vis_layout);
-  if (vis_group_count)
-    vis_init(vis_layout, vis_group_count, 3);
+  g_vis_group_count = vis_build_layout(g_vis_layout);
+  if (g_vis_group_count)
+    vis_init(g_vis_layout, g_vis_group_count, 3);
 
   // Start the timers to control playback timing
   timers_start();
@@ -140,7 +147,29 @@ static void roboplay_app_play_selected_path(const char *selected_path)
 
   // Set initial refresh rate for the player.
   player_host_init_refresh_rate();
+}
 
+/* ------------------------------------------------------------------ */
+/* roboplay_app_stop_playback                                         */
+/*                                                                    */
+/* Stop the current song and bring the dialog back to its idle state. */
+/* ------------------------------------------------------------------ */
+static void roboplay_app_stop_playback(void)
+{
+  // Remove the visualizer
+  vis_off();
+
+  // Make sure the ESC that stopped playback can't leak into the dialog
+  flush_key_buffer();
+
+  // Stop timers and re-enable interrupts after playback ends
+  timers_stop();
+  dialog_clear_loading_status();
+  dialog_clear_song_description();
+}
+
+static void roboplay_app_play_loop(void)
+{
   // Keep playing until ESC; rewind whenever the player reports the song ended.
   while (true)
   {
@@ -149,7 +178,7 @@ static void roboplay_app_play_selected_path(const char *selected_path)
       player_host_rewind(0);
 
     // Handle the visualizer
-    if (vis_group_count) 
+    if (g_vis_group_count) 
       vis_tick();
 
     // Scan the keyboard
@@ -164,17 +193,6 @@ static void roboplay_app_play_selected_path(const char *selected_path)
     // Reset timers for the next tick
     timers_reset();
   }
-
-  // Remove the visualizer
-  vis_off();
-
-  // Make sure the ESC that stopped playback can't leak into the dialog
-  flush_key_buffer();
-
-  // Stop timers and re-enable interrupts after playback ends
-  timers_stop();
-  dialog_clear_loading_status();
-  dialog_clear_song_description();
 }
 
 /* ------------------------------------------------------------------ */
@@ -188,30 +206,28 @@ void roboplay_app_main_loop(void)
   bool exit_requested = false;
   while (!exit_requested)
   {
-    // Enter the dialog control loop
-    dialog_control();
+    DIALOG_RESULT result = dialog_poll();
 
-    // Use selected path from dialog if available
-    if (g_dialog_selected_path && g_dialog_selected_path[0] != '\0')
+    if(result == DIALOG_RESULT_QUIT)
+    {
+      exit_requested = true;
+    }
+    else if(result == DIALOG_RESULT_FILE_SELECTED)
     {
       // Play the selected path
-      roboplay_app_play_selected_path(g_dialog_selected_path);
+      roboplay_app_start_playback();
+      roboplay_app_play_loop();
+      roboplay_app_stop_playback();
 
       // Reset the player host after playback to ensure a clean state for the next selection
       player_host_reset();
 
       // Refresh file list after playback
-      dialog_refresh_file_list();
       dialog_clear_player_info();
       dialog_reset_used_devices();
 
       // Redraw memory info after playback
       roboplay_app_draw_memory_info();
-    }
-    else
-    {
-      // No path selected, exit the application
-      exit_requested = true;
     }
   }
 }

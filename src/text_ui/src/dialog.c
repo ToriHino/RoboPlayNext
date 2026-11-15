@@ -21,7 +21,7 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-#define PROGRAM_VERSION		"3.0 beta 1"
+#define PROGRAM_VERSION		"3.0 beta 2"
 #define YEAR "2026"
 
 #define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
@@ -29,13 +29,6 @@
 
 volatile __at (PUTPNT) uint16_t varPUTPNT;
 volatile __at (GETPNT) uint16_t varGETPNT;
-
-#define  KEY_UP			30
-#define  KEY_DOWN		31
-#define  KEY_RIGHT	28
-#define  KEY_LEFT		29
-#define  KEY_ENTER	13
-#define  KEY_HOME		11
 
 extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
@@ -335,6 +328,28 @@ void dialog_refresh_file_list(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* dialog_path_append                                                 */
+/*                                                                    */
+/* Appends src to dst at offset *pos and keeps dst NUL terminated.    */
+/* Never writes beyond dst_size bytes. With stop_at_space the copy    */
+/* ends at the first space (used for space padded directory names).   */
+/* ------------------------------------------------------------------ */
+static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const char *src, bool stop_at_space)
+{
+	uint8_t i = *pos;
+
+	while (*src && i < dst_size - 1)
+	{
+		if (stop_at_space && *src == ' ')
+			break;
+		dst[i++] = *src++;
+	}
+
+	dst[i] = '\0';
+	*pos = i;
+}
+
+/* ------------------------------------------------------------------ */
 /* change_to_selected_dir                                             */
 /*                                                                    */
 /* Changes the current working directory to the selected directory.   */
@@ -352,33 +367,25 @@ void change_to_selected_dir(const char *name)
 	}
 
 	char new_dir[DOS2_MAX_PATH_SIZE];
-	memset(new_dir, 0, sizeof(new_dir));
 	char current_dir[DOS2_MAX_PATH_SIZE];
+	uint8_t pos = 3;
+
 	dos2_get_current_directory(0, current_dir);
-	if (current_dir[0] == '\0')
+	current_dir[DOS2_MAX_PATH_SIZE - 1] = '\0';
+
+	new_dir[0] = dos2_get_current_drive() + 'A';
+	new_dir[1] = ':';
+	new_dir[2] = '\\';
+	new_dir[3] = '\0';
+
+	if (current_dir[0] != '\0')
 	{
-		new_dir[0] = dos2_get_current_drive() + 'A';
-		new_dir[1] = ':';
-		new_dir[2] = '\\';
-		strncpy(new_dir + 3, name, sizeof(new_dir) - 3);
-	}
-	else
-	{
-		new_dir[0] = dos2_get_current_drive() + 'A';
-		new_dir[1] = ':';
-		new_dir[2] = '\\';
-		strncpy(new_dir + 3, current_dir, sizeof(new_dir) - 3);
-		strncat(new_dir, "\\", sizeof(new_dir) - strlen(new_dir) - 1);
-		strncat(new_dir, name, sizeof(new_dir) - strlen(new_dir) - 1);
+		dialog_path_append(new_dir, sizeof(new_dir), &pos, current_dir, false);
+		dialog_path_append(new_dir, sizeof(new_dir), &pos, "\\", false);
 	}
 
-	int i = 0;
-	while (new_dir[i] != '\0')
-	{
-		if (new_dir[i] == ' ')
-			new_dir[i] = '\0';
-		i++;
-	}
+	/* Directory names are space padded in the entry list: stop at the padding */
+	dialog_path_append(new_dir, sizeof(new_dir), &pos, name, true);
 
 	dos2_change_current_directory(new_dir);
 }
@@ -394,33 +401,33 @@ void change_to_selected_dir(const char *name)
 /* ------------------------------------------------------------------ */
 static bool dialog_handle_entry_list_key(int key)
 {
-	if (key == KEY_UP)
+	if (key == DIALOG_KEY_UP)
 	{
 		entry_list_highlight_previous();
 	}  
-	else if (key == KEY_DOWN)
+	else if (key == DIALOG_KEY_DOWN)
 	{
 		entry_list_highlight_next();
 	}
-	else if (key == KEY_LEFT)
+	else if (key == DIALOG_KEY_LEFT)
 	{
 		entry_list_scroll_page_up();
 		entry_list_draw();
 		entry_list_highlight_first();
 	}
-	else if (key == KEY_RIGHT)
+	else if (key == DIALOG_KEY_RIGHT)
 	{
 		entry_list_scroll_page_down();
 		entry_list_draw();
 		entry_list_highlight_first();
 	}
-	else if (key == KEY_HOME)
+	else if (key == DIALOG_KEY_HOME)
 	{
 		entry_list_set_first_visible_index(0);
 		entry_list_draw();
 		entry_list_highlight_first();
 	}
-	else if (key == KEY_ENTER)
+	else if (key == DIALOG_KEY_ENTER)
 	{
 		if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DRIVE)
 		{
@@ -443,19 +450,21 @@ static bool dialog_handle_entry_list_key(int key)
 				dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
 			}
 			dos2_get_current_directory(0, dialog_tmp_current_dir);
-			int idx = 0;
 			/* Drive letter */
-			dialog_tmp_tmp[0] = '\0';
-			dialog_tmp_tmp[idx++] = (char)(dos2_get_current_drive() + 'A');
-			dialog_tmp_tmp[idx++] = ':';
-			dialog_tmp_tmp[idx++] = '\\';
-			dialog_tmp_tmp[idx] = '\0';
-			if (dialog_tmp_current_dir[0] != '\0')
 			{
-				strncat(dialog_tmp_tmp, dialog_tmp_current_dir, sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
-				strncat(dialog_tmp_tmp, "\\", sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
+				uint8_t pos = 3;
+				dialog_tmp_tmp[0] = (char)(dos2_get_current_drive() + 'A');
+				dialog_tmp_tmp[1] = ':';
+				dialog_tmp_tmp[2] = '\\';
+				dialog_tmp_tmp[3] = '\0';
+				if (dialog_tmp_current_dir[0] != '\0')
+				{
+					dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_current_dir, false);
+					dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, "\\", false);
+				}
+				/* File names are kept exactly as listed (no trimming), as before */
+				dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_selected_name, false);
 			}
-			strncat(dialog_tmp_tmp, dialog_tmp_selected_name, sizeof(dialog_tmp_tmp) - strlen(dialog_tmp_tmp) - 1);
 
 			/* Copy into resident buffer */
       memset(g_dialog_selected_path, 0, sizeof(g_dialog_selected_path));
@@ -472,48 +481,55 @@ static bool dialog_handle_entry_list_key(int key)
 	return false;
 }
 
-bool dialog_handle_key(int key)
+/* ------------------------------------------------------------------ */
+/* dialog_process_key                                                 */
+/*                                                                    */
+/* Processes a single key (non-blocking). The caller decides where    */
+/* the key comes from: the BIOS keyboard buffer when idle (see        */
+/* dialog_poll), or the keyboard matrix while a song is playing.      */
+/* Pass 0 when there is no key; that is a no-op.                      */
+/* ------------------------------------------------------------------ */
+DIALOG_RESULT dialog_process_key(int key)
 {
+	bool selected;
+
 	if (key == 'q' || key == 'Q')
 	{
 		/* Clear the selected path buffer */
 		g_dialog_selected_path[0] = '\0';
-		return true;
+		return DIALOG_RESULT_QUIT;
 	}
 
-	if (key != KEY_UP && key != KEY_DOWN && key != KEY_LEFT &&
-	    key != KEY_RIGHT && key != KEY_HOME && key != KEY_ENTER)
+	if (key != DIALOG_KEY_UP && key != DIALOG_KEY_DOWN && key != DIALOG_KEY_LEFT &&
+	    key != DIALOG_KEY_RIGHT && key != DIALOG_KEY_HOME && key != DIALOG_KEY_ENTER)
 	{
-		return false;
+		return DIALOG_RESULT_NONE;
 	}
 
 	page_mapping_activate_entry_list_page();
-	bool exit = dialog_handle_entry_list_key(key);
+	selected = dialog_handle_entry_list_key(key);
 	page_mapping_restore_application_page_2();
-	return exit;
+
+	return selected ? DIALOG_RESULT_FILE_SELECTED : DIALOG_RESULT_NONE;
 }
 
 /* ------------------------------------------------------------------ */
-/* dialog_control                                                     */
+/* dialog_poll                                                        */
 /*                                                                    */
-/* Handles user input and controls the dialog interactions. This      */
-/* function processes keyboard input to navigate through the file     */
-/* list, select drives, directories, and files, and updates the       */
-/* dialog accordingly.  																							*/
+/* Non-blocking: checks the BIOS keyboard buffer once and handles at  */
+/* most one key. Only usable while the BIOS interrupt (keyboard scan) */
+/* is running, i.e. when no song is playing. Call it from the main    */
+/* loop of the application.                                           */
 /* ------------------------------------------------------------------ */
-void dialog_control(void)
+DIALOG_RESULT dialog_poll(void)
 {
-	bool exit = false;
-	while (!exit)
+	if (varPUTPNT != varGETPNT)
 	{
-		// Check if a key has been pressed
-		if (varPUTPNT != varGETPNT)
-		{
-			char key = dos2_direct_console_io();
-			if (dialog_handle_key((int)key))
-				exit = true;
-		}
+		char key = dos2_direct_console_io();
+		return dialog_process_key((int)key);
 	}
+
+	return DIALOG_RESULT_NONE;
 }
 
 /* ------------------------------------------------------------------ */
