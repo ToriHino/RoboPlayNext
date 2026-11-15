@@ -1,28 +1,79 @@
-; keyboard.s -- MSX keyboard matrix row read via direct PPI I/O.
+; keyboard.z80 -- MSX keyboard matrix scan via direct PPI I/O.
 ; Assemble with sdasz80 as part of an SDCC z80 build; link normally.
 ;
 ; By RoboSoft (c) 2026.  Released under the MIT License.
 ;
 ;   unsigned char kbd_read_row(unsigned char row) __sdcccall(1);
+;   void          kbd_scan(uint8_t *matrix)       __sdcccall(1);
 ;
-; row (0-10) selects a matrix row; returns the 8 column bits for that
-; row, bit N = column N, bit == 0 means that key is pressed.
+; kbd_read_row: row (0-10) selects a matrix row; returns the 8 column bits
+;   for that row, bit N = column N, bit == 0 means that key is pressed.
+; kbd_scan: stores KBD_NUM_ROWS row bytes at matrix[0..KBD_NUM_ROWS-1].
 ;
-; ABI: SDCC calling convention version 1 (__sdcccall(1), the SDCC
-; default since 4.1.12). A single 8-bit parameter is passed directly in
-; register A, and an 8-bit return value is passed back in register A -
-; no stack frame needed. IX must be preserved across the call; all
-; other registers are free to use.
+; PPI port C (0xAA) is shared with other hardware, so only the low nibble
+; (row select) may change:
+;   bits 0-3  keyboard row
+;   bit  4    cassette motor
+;   bit  5    cassette write
+;   bit  6    CAPS LED   (0 = on)
+;   bit  7    key click / sound
+; Writing a bare 0x00-0x0F would clear bit 6 and light the CAPS LED, so the
+; upper nibble is always read back and preserved.
+;
+; ABI: SDCC calling convention version 1 (__sdcccall(1)).
+;   kbd_read_row: row in A, result in A.
+;   kbd_scan:     matrix pointer in HL, no return value.
+; IX must be preserved; all other registers are free to use.
 
     .module keyboard
     .area _CODE
 
-PPI_ROW_SELECT  == 0xAA        ; write: bits 0-3 select the matrix row
-PPI_ROW_READ    == 0xA9        ; read: column bits for the selected row
+PPI_ROW_SELECT  == 0xAA        ; port C: bits 0-3 select the matrix row
+PPI_ROW_READ    == 0xA9        ; port B: column bits for the selected row
+KBD_NUM_ROWS    == 11          ; keep in sync with include/keyboard.h
 
+; ---------------------------------------------------------------------
+; unsigned char kbd_read_row(unsigned char row)
+; ---------------------------------------------------------------------
 _kbd_read_row::
-    and  #0x0F                  ; row arg already in A; clamp to 0-15
+    and  #0x0F                  ; clamp row to 0-15
+    ld   b, a
+    in   a, (PPI_ROW_SELECT)    ; current port C state
+    and  #0xF0                  ; keep CAPS/motor/click bits untouched
+    or   b                      ; merge in new row number
     out  (PPI_ROW_SELECT), a
     nop                         ; let the row-select latch settle
-    in   a, (PPI_ROW_READ)      ; result already ends up in A
+    in   a, (PPI_ROW_READ)
+    ret
+
+; ---------------------------------------------------------------------
+; void kbd_scan(uint8_t *matrix)
+; ---------------------------------------------------------------------
+; Interrupts are disabled during the scan so the BIOS ISR cannot change
+; the row select (or port C's upper bits) between our OUT and IN.
+; The previous interrupt state is restored on exit.
+_kbd_scan::
+    ld   a, i                   ; P/V flag = IFF2 (interrupts enabled?)
+    push af
+    di
+
+    in   a, (PPI_ROW_SELECT)
+    and  #0xF0
+    ld   c, a                   ; C = preserved upper nibble
+    ld   d, #0                  ; D = current row
+    ld   b, #KBD_NUM_ROWS       ; B = rows remaining
+1$:
+    ld   a, c
+    or   d
+    out  (PPI_ROW_SELECT), a
+    nop                         ; settle
+    in   a, (PPI_ROW_READ)
+    ld   (hl), a
+    inc  hl
+    inc  d
+    djnz 1$
+
+    pop  af
+    ret  po                     ; interrupts were off before: leave them off
+    ei
     ret

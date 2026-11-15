@@ -15,7 +15,7 @@
 /* ------------------------------------------------------------------ */
 void psg_write_register(const uint8_t reg, const uint8_t value)
 {
-  if (g_msx_devices_availability.psg_available)
+  if (g_msx_devices_availability.psg_available && reg < 14)
   {
     VIS_PSG(0, reg, value);
     psg_write_register_internal(reg, value);
@@ -40,8 +40,11 @@ uint8_t psg_read_register(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void psg2_write_register(const uint8_t reg, const uint8_t value) 
 {
-  VIS_PSG(1, reg, value);
-  psg2_write_register_internal(reg, value);
+  if(reg < 14)
+  {
+    VIS_PSG(1, reg, value);
+    psg2_write_register_internal(reg, value);
+  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,7 +1,6 @@
 /*
  * player_host_audio_backend.c - Configuration of audio backend to be used
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1

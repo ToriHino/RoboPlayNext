@@ -136,14 +136,6 @@
 #define MSXKEY_INTL_Z           MSXKEY(5, 7)
 
 /*
- * Read one matrix row (0-10) directly from the PPI.
- * Bit N of the result corresponds to column N; bit == 0 means that key
- * is currently pressed, bit == 1 means it is not. Implemented in
- * keyboard.s using the __sdcccall(1) register convention.
- */
-extern uint8_t kbd_read_row(uint8_t row) __sdcccall(1);
-
-/*
  * Scan all KBD_NUM_ROWS rows into caller-supplied buffer (must have room
  * for KBD_NUM_ROWS bytes). Buffer is in raw PPI form (bit=0 -> pressed).
  */

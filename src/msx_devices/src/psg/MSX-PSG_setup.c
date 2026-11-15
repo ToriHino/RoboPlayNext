@@ -38,10 +38,18 @@ bool psg_2_present(void)
 /* ------------------------------------------------------------------ */
 void psg_reset(void)
 {
-  for (uint8_t reg = 0; reg < 16; reg++)
+  // Clear tone, noise, envelope and volume registers (R0-R6, R8-R13)
+  for (uint8_t reg = 0; reg < 14; reg++)
   {
-    psg_write_register_internal(reg, 0x00);
+    if (reg != 7)
+      psg_write_register_internal(reg, 0x00);
   }
+
+  // Mixer: all tone/noise disabled (bits 0-5 = 1),
+  // port A = input (bit 6 = 0), port B = output (bit 7 = 1)
+  psg_write_register_internal(7, 0xBF);
+
+  // R14/R15 intentionally untouched (joystick ports, Kana LED)
 }
 
 /* ------------------------------------------------------------------ */
@@ -49,8 +57,16 @@ void psg_reset(void)
 /* ------------------------------------------------------------------ */
 void psg_2_reset(void)
 {
-  for (uint8_t reg = 0; reg < 16; reg++)
+  // Clear tone, noise, envelope and volume registers (R0-R6, R8-R13)
+  for (uint8_t reg = 0; reg < 14; reg++)
   {
-    psg2_write_register_internal(reg, 0x00);
+    if (reg != 7)
+      psg2_write_register_internal(reg, 0x00);
   }
+
+  // Mixer: all tone/noise disabled (bits 0-5 = 1),
+  // port A = input (bit 6 = 0), port B = output (bit 7 = 1)
+  psg2_write_register_internal(7, 0xBF);
+
+  // R14/R15 intentionally untouched (joystick ports, Kana LED)
 }

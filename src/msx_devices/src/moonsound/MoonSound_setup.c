@@ -16,8 +16,13 @@ bool moonsound_present(void)
   moonsound_fm_reg_array_1 = OPL_REG_MODE;
   moonsound_fm_data_array_1 = OPL_OPL4_ENABLE;
 
+  __asm__("ex (sp), ix");
+  __asm__("ex (sp), ix");
+
   moonsound_wave_reg = OPL_WAVE_DEVICE;
-  return (moonsound_wave_data & OPL_DEVICE_ID_MASK) == OPL4_DEVICE_ID;
+  uint8_t device_id = moonsound_wave_data;
+
+  return (device_id == OPL4_DEVICE_ID) ? true : false;
 }
 
 void moonsound_reset(void)

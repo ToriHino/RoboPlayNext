@@ -1,12 +1,11 @@
 /* 
  * Text UI dialog related functions
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1
+#pragma constseg CODE_PAGE_1
 
-#include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>

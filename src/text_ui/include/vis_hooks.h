@@ -26,7 +26,7 @@
                               ((r) >= 0x30 && (r) <= 0x38))
 #define VIS_F_SCC(r)         ((r) >= 0x8A && (r) < 0xA0 && ((r) & 0x0F) >= 0x0A)          /* 0x9800 page */
 #define VIS_F_SCCP(r)        ((r) >= 0xAA && (r) < 0xC0 && ((r) & 0x0F) >= 0x0A)          /* SCC+ 0xB800 page */
-#define VIS_F_PSG(r)         ((r) >= 7 && (r) <= 13)
+#define VIS_F_PSG(r)         ((r) >= 7)
 #define VIS_F_OPL4W(r)       ((r) >= 0x20 && (r) < 0x80)
 #define VIS_F_SAA(r)         ((r) < 6 || (r) == 0x14 || (r) == 0x15 || (r) == 0x18 || (r) == 0x19 || (r) == 0x1C)
 #define VIS_F_ADPCM(r)       ((r) == 0x07)

@@ -6,7 +6,6 @@
  * The entry list consists of drives, directories, and files, which are
  * displayed in a sorted manner.
  *
- * This code ends up in page 1 and can be swapped out
  */
 
 #pragma codeseg CODE_PAGE_1

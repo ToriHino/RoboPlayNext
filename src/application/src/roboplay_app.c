@@ -5,7 +5,6 @@
 #include "dos2_mapper.h"
 
 #include "keyboard.h"
-#include "page_mapping.h"
 
 #include "dialog.h"
 #include "vis_layout.h"
