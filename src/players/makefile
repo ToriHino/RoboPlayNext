@@ -1,6 +1,7 @@
 include ../../config.env
 
 CFLAGS += \
+  --reserve-regs-iy \
 	-I ./include \
 	-I ../include \
 	-I ../data/include \

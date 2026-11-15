@@ -91,7 +91,7 @@ bool load(const char* file_name)
   /* A module can never fill the whole segment, so this is not an ASC file (or it is truncated) */
   if(bytes_read >= SONG_DATA_SIZE) return false;
 
-  g_player_interface->use_audio_type(AUDIO_TYPE_PSG_DUAL);
+  g_player_interface->use_audio_type(AUDIO_TYPE_PSG);
 
   g_file_size = bytes_read;
 
