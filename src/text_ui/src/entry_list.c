@@ -41,16 +41,25 @@ typedef struct
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-/* Memory layout for entry arrays (ENTRY = 20 bytes each):
- * 
- * g_drives (0x8000):  8 entries ×  20 = 160 bytes  (0x4000 - 0x409F)
- * g_dirs   (0x80A0): 64 entries ×  20 = 1,280 bytes (0x40A0 - 0x459F)
- * g_files  (0x85A0):148 entries ×  20 = 2,960 bytes (0x45A0 - 0x512F)
- * Total: 4,400 bytes (0x8000 - 0x912F)
- */
-static ENTRY * const g_drives = (ENTRY *)0x8000;
-static ENTRY * const g_dirs   = (ENTRY *)0x80A0;
-static ENTRY * const g_files  = (ENTRY *)0x85A0;
+/* The entry arrays live in the entry-list segment, which is mapped on
+ * page 2 (0x8000-0xBFFF) while the dialog works. Everything the
+ * application keeps in its OWN page-2 memory (BSS that overflows past
+ * 0x8000) is hidden behind this segment while it is mapped, and anything
+ * the DOS calls write there lands in the segment instead. The base is the
+ * original 0x8000; if the map file shows application data in that range,
+ * move it up (the compile-time check below keeps the arrays inside page 2).
+ *
+ * The positions are derived from sizeof(ENTRY), so they stay correct
+ * whatever size the compiler gives the enum member. */
+#define ENTRY_ARRAYS_BASE 0x8000u
+
+static ENTRY * const g_drives = (ENTRY *)(ENTRY_ARRAYS_BASE);
+static ENTRY * const g_dirs   = (ENTRY *)(ENTRY_ARRAYS_BASE + (MAX_DRIVES) * sizeof(ENTRY));
+static ENTRY * const g_files  = (ENTRY *)(ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS) * sizeof(ENTRY));
+
+/* Fails to compile (negative array size) if the arrays do not fit in page 2 */
+typedef char entry_arrays_fit_check[
+  (ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS + MAX_FILES) * sizeof(ENTRY) <= 0xC000u) ? 1 : -1];
 
 static uint8_t g_drive_count;
 static uint8_t g_dir_count;
@@ -270,7 +279,7 @@ void entry_list_build(void)
     uint8_t   attr   = g_file_info_block.attribs;
     bool    is_dir = (attr & ATTR_DIRECTORY) != 0;
     const char *name   = g_file_info_block.filename;
-
+    
     /* Skip . (self) but keep .. (parent) */
     if (is_dir && name[0] == '.' && name[1] == '\0')
     {
