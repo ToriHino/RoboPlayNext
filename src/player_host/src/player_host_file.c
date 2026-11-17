@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "dos2_functions.h"
+#include "framework_path.h"
 
 #include "player_interface.h"
 
@@ -67,27 +68,10 @@ void player_host_file_open(const char * const file_name)
 // Open a file from the RoboPlay framework directory for reading
 void player_host_file_open_from_framework(const char * const filename)
 {
-  // Construct the full path to the framework file in the DATA folder
   char full_path[DOS2_MAX_PATH_SIZE];
-  uint16_t path_length;
-  uint16_t framework_path_length;
 
-  full_path[0] = '\0';
-  if(!dos2_get_env("PROGRAM", full_path, sizeof(full_path)) && full_path[0])
+  if (filename && framework_path_build(full_path, "DATA\\", filename))
   {
-    uint8_t found = strlen(full_path) - 1;
-    while(full_path[found] != '\\' && full_path[found] != ':' && found > 0) found--;
-    if(found) full_path[found + 1] = '\0';
-
-    path_length = strlen(full_path);
-    framework_path_length = sizeof("DATA\\") - 1 + strlen(filename);
-    if(path_length + framework_path_length >= sizeof(full_path))
-    {
-      return;
-    }
-
-    strcat(full_path, "DATA\\");
-    strcat(full_path, filename);
     player_host_file_open(full_path);
   }
 }

@@ -8,7 +8,7 @@
 
 #include "dos2_mapper.h"
 #include "dos2_functions.h"
-#include "page_mapping.h"
+#include "../include/page_mapping.h"
 
 static dos2_mapper_handle_t g_application_page_1;
 static dos2_mapper_handle_t g_application_page_2;
