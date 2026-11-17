@@ -126,11 +126,13 @@ static void flush_key_buffer(void)
 /*                                                                    */
 /* Load the selected path and start playing it.                       */
 /* ------------------------------------------------------------------ */
-static void roboplay_app_start_playback(void)
+static bool roboplay_app_start_playback(void)
 {
+  dialog_clear_loading_status();
+
   // Load the selected path into the player host
-  player_host_load_player(g_dialog_selected_path);
-  player_host_load_song(g_dialog_selected_path);
+  if(!player_host_load_player(g_dialog_selected_path)) return false;
+  if(!player_host_load_song(g_dialog_selected_path)) return false;
 
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
@@ -147,6 +149,8 @@ static void roboplay_app_start_playback(void)
 
   // Set initial refresh rate for the player.
   player_host_init_refresh_rate();
+
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -168,6 +172,11 @@ static void roboplay_app_stop_playback(void)
   dialog_clear_song_description();
 }
 
+/* ------------------------------------------------------------------ */
+/* roboplay_app_play_loop                                             */
+/*                                                                    */
+/* Handle the play loop of a song                                     */
+/* ------------------------------------------------------------------ */
 static void roboplay_app_play_loop(void)
 {
   // Keep playing until ESC; rewind whenever the player reports the song ended.
@@ -215,19 +224,21 @@ void roboplay_app_main_loop(void)
     else if(result == DIALOG_RESULT_FILE_SELECTED)
     {
       // Play the selected path
-      roboplay_app_start_playback();
-      roboplay_app_play_loop();
-      roboplay_app_stop_playback();
+      if(roboplay_app_start_playback())
+      {
+        roboplay_app_play_loop();
+        roboplay_app_stop_playback();
 
-      // Reset the player host after playback to ensure a clean state for the next selection
-      player_host_reset();
+        // Reset the player host after playback to ensure a clean state for the next selection
+        player_host_reset();
 
-      // Refresh file list after playback
-      dialog_clear_player_info();
-      dialog_reset_used_devices();
+        // Refresh file list after playback
+        dialog_clear_player_info();
+        dialog_reset_used_devices();
 
-      // Redraw memory info after playback
-      roboplay_app_draw_memory_info();
+        // Redraw memory info after playback
+        roboplay_app_draw_memory_info();
+      }
     }
   }
 }

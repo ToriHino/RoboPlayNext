@@ -177,10 +177,12 @@ bool player_host_update(void)
   return updated;
 }
 
-void player_host_load_player(const char* const song_name)
+bool player_host_load_player(const char* const song_name)
 {
+  bool result = true;
+
   find_player_name(song_name);
-  dialog_show_loading_status("Loading player: ", g_player_name);
+  dialog_start_loading_status("Loading player: ", g_player_name);
 
   // Map player pages while loading and configuring the player
   page_mapping_activate_player_pages();
@@ -189,36 +191,48 @@ void player_host_load_player(const char* const song_name)
   uint16_t bytes_read;
   if(dos2_open(0, g_player_name) || dos2_read(PLAYER_BASE, MAX_PLAYER_SIZE, &bytes_read) || dos2_close())
   {
-    dos2_terminate(_INTER);
+    result = false;
   }
 
   // Check the signature of the loaded player binary
-  if(memcmp(PLAYER_BASE, PLAYER_SIGNATURE, sizeof(PLAYER_SIGNATURE) - 1))
+  if(result && memcmp(PLAYER_BASE, PLAYER_SIGNATURE, sizeof(PLAYER_SIGNATURE) - 1))
   {
-    dos2_terminate(_INTER);
+    result = false;
   }
 
   page_mapping_restore_application_pages();
-  dialog_mark_loading_status_done();
-  page_mapping_activate_player_pages();
+  dialog_finish_loading_status(result);
 
   // Bind the player interface to the RoboPlay framework
-  player_host_memory_bind_player_interface();
-  player_host_audio_bind_player_interface();
-  player_host_file_bind_player_interface();
-  player_host_stream_bind_player_interface();
+  if(result)
+  { 
+    page_mapping_activate_player_pages();
 
-  g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
-  page_mapping_restore_application_pages();
+    player_host_memory_bind_player_interface();
+    player_host_audio_bind_player_interface();
+    player_host_file_bind_player_interface();
+    player_host_stream_bind_player_interface();
+
+    g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
+
+    page_mapping_restore_application_pages();
+  }
+
+  return result;
 }
 
-void player_host_load_song(const char* const song_name)
+bool player_host_load_song(const char* const song_name)
 {
   // First ask the player to load the song
   page_mapping_activate_player_pages();
-  g_player_interface->load(song_name);
+  bool result = g_player_interface->load(song_name);
   page_mapping_restore_application_pages();
 
-  // Show the used audio devices as requested by the player
-  player_host_audio_show_used_devices();
+  if(result)
+  {
+    // Show the used audio devices as requested by the player
+    player_host_audio_show_used_devices();
+  }
+
+  return result;
 }

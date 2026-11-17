@@ -48,11 +48,11 @@ void dialog_draw_memory_info(uint16_t total_ram_in_kb, uint16_t used_ram_in_kb);
 void dialog_clear_player_info(void);
 void dialog_draw_player_info(const char *player, const char *title, const char *author);
 void dialog_draw_song_description(const char *description);
-void dialog_show_loading_status(const char *prefix, const char *filename);
-void dialog_mark_loading_status_done(void);
+void dialog_start_loading_status(const char *prefix, const char *filename);
+void dialog_finish_loading_status(bool success);
 void dialog_clear_loading_status(void);
 void dialog_clear_song_description(void);
-void dialog_show_message(const char *format, ...);
+void dialog_show_message(const char *message);
 void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selection);
 void dialog_reset_used_devices(void);
 

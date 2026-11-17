@@ -35,7 +35,6 @@ void player_host_file_open(const char * const file_name)
     dos2_close();
     g_file_open = false;
     page_mapping_restore_application_pages();
-    dialog_mark_loading_status_done();
     page_mapping_activate_player_pages();
   }
 
@@ -50,7 +49,7 @@ void player_host_file_open(const char * const file_name)
   g_loading_filename[filename_length] = '\0';
 
   page_mapping_restore_application_pages();
-  dialog_show_loading_status("Loading: ", g_loading_filename);
+  dialog_start_loading_status("Loading: ", g_loading_filename);
   page_mapping_activate_player_pages();
 
   if (dos2_open(O_RDONLY, file_name) == _OK)
@@ -58,6 +57,10 @@ void player_host_file_open(const char * const file_name)
     g_file_open = true;
     g_file_position = 0;
     g_file_size = g_file_info_block.filesize;
+  }
+  else
+  {
+    dialog_finish_loading_status(false);
   }
 }
 
@@ -115,7 +118,7 @@ void player_host_file_close(void)
     dos2_close();
     g_file_open = false;
     page_mapping_restore_application_pages();
-    dialog_mark_loading_status_done();
+    dialog_finish_loading_status(true);
     page_mapping_activate_player_pages();
   }
 }

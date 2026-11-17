@@ -739,11 +739,11 @@ void dialog_draw_song_description(const char *description)
 }
 
 /* ------------------------------------------------------------------ */
-/* dialog_show_loading_status                                         */
+/* dialog_tart_loading_status                                         */
 /*                                                                    */
-/* Displays a loading message below the visualizer.                  */
+/* Displays the begin of a loading message below the visualizer.      */
 /* ------------------------------------------------------------------ */
-void dialog_show_loading_status(const char *prefix, const char *filename)
+void dialog_start_loading_status(const char *prefix, const char *filename)
 {
 	uint8_t column = DIALOG_LOADING_STATUS_COLUMN;
 	uint8_t row;
@@ -786,35 +786,29 @@ void dialog_show_loading_status(const char *prefix, const char *filename)
 }
 
 /* ------------------------------------------------------------------ */
-/* dialog_mark_loading_status_done                                    */
+/* dialog_finish_loading_status                                       */
 /*                                                                    */
-/* Appends a completion marker to the most recently displayed file.  */
+/* Appends " ...Done" or " ...Failed" to the most recently displayed  */
+/* loading status line.                                               */
 /* ------------------------------------------------------------------ */
-void dialog_mark_loading_status_done(void)
+void dialog_finish_loading_status(bool success)
 {
 	static const char done_text[] = " ...Done";
-	uint8_t i;
+	static const char failed_text[] = " ...Failed";
+	const char *suffix = success ? done_text : failed_text;
+	uint8_t suffix_length = success ? sizeof(done_text) - 1 : sizeof(failed_text) - 1;
+	uint8_t row = dialog_loading_status_active_row;
 	uint8_t length = dialog_loading_status_length;
-	uint8_t column = DIALOG_LOADING_STATUS_COLUMN;
 
-	if (dialog_loading_status_active_row == DIALOG_LOADING_STATUS_NO_ACTIVE_ROW)
+	if (row == DIALOG_LOADING_STATUS_NO_ACTIVE_ROW)
 		return;
 
-	if (length > DIALOG_LOADING_STATUS_WIDTH - (sizeof(done_text) - 1))
-		length = DIALOG_LOADING_STATUS_WIDTH - (sizeof(done_text) - 1);
+	if (length > DIALOG_LOADING_STATUS_WIDTH - suffix_length)
+		length = DIALOG_LOADING_STATUS_WIDTH - suffix_length;
 
-	VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, dialog_loading_status_active_row,
-	             DIALOG_LOADING_STATUS_WIDTH, ' ');
-	for (i = 0; i < length; i++)
-	{
-		vdp_locate(column++, dialog_loading_status_active_row);
-		vdp_putch(dialog_loading_status_text[i]);
-	}
-	for (i = 0; i < sizeof(done_text) - 1; i++)
-	{
-		vdp_locate(column++, dialog_loading_status_active_row);
-		vdp_putch(done_text[i]);
-	}
+	VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
+	VDP_PRINT_AT(DIALOG_LOADING_STATUS_COLUMN, row, length, dialog_loading_status_text);
+	VDP_PRINT_AT(DIALOG_LOADING_STATUS_COLUMN + length, row, suffix_length, suffix);
 
 	dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
 }
