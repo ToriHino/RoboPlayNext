@@ -172,23 +172,16 @@ static const HOST_OPL_OPS g_opl_ops_moonsound =
  * OPL2 -> dual OPL2 (OPL4 in OPL3 mode, array 0 = left, array 1 = right)
  * ---------------------------------------------------------------------- */
 
-#define OPL_REG_CHANNEL_FIRST  0xC0   /* feedback/connection + pan, per channel */
-#define OPL_REG_CHANNEL_LAST   0xC8
-#define OPL_REG_RHYTHM         0xBD
-#define OPL_PAN_LEFT           0x10
-#define OPL_PAN_RIGHT          0x20
-#define OPL_PAN_MASK           0x30
-
 static void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
 {
-  if (reg >= OPL_REG_CHANNEL_FIRST && reg <= OPL_REG_CHANNEL_LAST)
+  if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_2_FM_CHANNELS))
   {
     /* In OPL3 mode the channel is silent unless a pan bit is set, so the
      * pan bits are forced here instead of trusting the OPL2 player's value */
-    const uint8_t base = (uint8_t)(value & ~OPL_PAN_MASK);
+    const uint8_t base = (uint8_t)(value & ~OPL_STEREO_BITS);
 
-    moonsound_write_fm_register_array_0(reg, (uint8_t)(base | OPL_PAN_LEFT));
-    moonsound_write_fm_register_array_1(reg, (uint8_t)(base | OPL_PAN_RIGHT));
+    moonsound_write_fm_register_array_0(reg, (uint8_t)(base | OPL_VOICE_TO_LEFT));
+    moonsound_write_fm_register_array_1(reg, (uint8_t)(base | OPL_VOICE_TO_RIGHT));
     return;
   }
 
@@ -197,7 +190,7 @@ static void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
   /* Registers below 0x20 (timers, test, CSM) are chip-global. On array 1 they
    * would hit OPL3 registers such as the 4-op connection select, so they
    * are not mirrored. The rhythm register only exists once in OPL3. */
-  if (reg >= OPL_REG_AM_VIB && reg != OPL_REG_RHYTHM)
+  if (reg >= OPL_REG_AM_VIB && reg != OPL_REG_PERCUSSION)
   {
     moonsound_write_fm_register_array_1(reg, value);
   }

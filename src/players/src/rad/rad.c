@@ -85,8 +85,6 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char* file_name)
 {    
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
-
   g_player_interface->file_open(file_name);
   g_file_data = SONG_BASE;
   
@@ -131,12 +129,16 @@ bool load(const char* file_name)
 
   if(g_header->version == RAD_VERSION_1)
   {
+    g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
+
     g_version = 1;
     return load_v1();
   }
 
   if(g_header->version == RAD_VERSION_2)
   {
+    g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+
     g_version = 2;
     return load_v2();
   }
@@ -240,13 +242,6 @@ void opl_write(uint16_t reg, uint8_t value)
     OPL_2_WRITE((uint8_t)reg, value);
   else
     OPL_1_WRITE((uint8_t)reg, value);
-}
-
-/* Write the same value to both register sets */
-void opl_write_both(uint8_t reg, uint8_t value)
-{
-  OPL_1_WRITE(reg, value);
-  OPL_2_WRITE(reg, value);
 }
 
 /* Silence the chip and put it in the state both RAD versions expect */
@@ -553,7 +548,7 @@ void v1_write_pitch(uint8_t channel)
   OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, chan->old_A0);
   OPL_2_WRITE(OPL_REG_FNUM_LOW + channel, chan->old_A0 + 1);
 
-  opl_write_both(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
+  OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
 }
 
 /* File offset of the given V1 instrument (1..31), 0 if the tune does not have it */
@@ -679,7 +674,7 @@ void play_note(uint8_t channel)
     {
       /* Key off old note */
       chan->old_B0 &= (uint8_t)~OPL_KEYON_BIT;
-      opl_write_both(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
+      OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, chan->old_B0);
 
       /* Load instrument (if any) */
       if(note->instrument_number)
@@ -753,21 +748,21 @@ void load_instrument(uint8_t channel)
   uint8_t offset = 0;
   for(uint8_t i = 0; i < 4; i++)
   {
-    opl_write_both(reg, instrument.data[offset + 1]);
+    OPL_1_WRITE(reg, instrument.data[offset + 1]);
     reg += 0x03;
-    opl_write_both(reg, instrument.data[offset]);
+    OPL_1_WRITE(reg, instrument.data[offset]);
     reg += OPL_REG_AM_VIB - 0x03;
 
     offset += 2;
   }
 
   reg += OPL_REG_KSL_LEVEL;
-  opl_write_both(reg, instrument.data[offset + 2]);
+  OPL_1_WRITE(reg, instrument.data[offset + 2]);
   reg += 0x03;
-  opl_write_both(reg, instrument.data[offset + 1]);
+  OPL_1_WRITE(reg, instrument.data[offset + 1]);
 
-  OPL_1_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_LEFT);
-  OPL_2_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + PAN_SETTING_RIGHT);
+  OPL_1_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + OPL_VOICE_TO_LEFT);
+  OPL_2_WRITE(OPL_REG_FEEDBACK_CONNECTION + channel, instrument.data[offset] + OPL_VOICE_TO_RIGHT);
 }
 
 void load_instrument_volume(uint8_t channel)
@@ -780,7 +775,7 @@ void load_instrument_volume(uint8_t channel)
   /* The carrier level register is the 3rd byte of the instrument */
   chan->old_43 = peek_byte(pos + 2);
 
-  opl_write_both(g_channel_offsets[channel] + OPL_REG_AM_VIB + 3, chan->old_43);
+  OPL_1_WRITE(g_channel_offsets[channel] + OPL_REG_AM_VIB + 3, chan->old_43);
 }
 
 void set_volume(uint8_t channel, uint8_t volume)
@@ -790,7 +785,7 @@ void set_volume(uint8_t channel, uint8_t volume)
   if(volume > OPL_TOTAL_LEVEL_MASK) volume = OPL_TOTAL_LEVEL_MASK;
   chan->old_43 = level_reg_value(chan->old_43, volume);
 
-  opl_write_both(g_channel_offsets[channel] + OPL_REG_AM_VIB + 3, chan->old_43);
+  OPL_1_WRITE(g_channel_offsets[channel] + OPL_REG_AM_VIB + 3, chan->old_43);
 }
 
 /* Starts a tone slide from the current note to the target note. A speed of 0 keeps the previous speed. */

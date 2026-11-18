@@ -27,10 +27,6 @@
 #define INSTRUMENT_DATA_SIZE     11
 #define INSTRUMENT_ARPEGGIO_SIZE 4
 
-#define PAN_SETTING_LEFT  0x10
-#define PAN_SETTING_MID   0x30
-#define PAN_SETTING_RIGHT 0x20
-
 #define SAT_CHORUS 0x01
 
 #define FX_ARPEGGIO              0x00

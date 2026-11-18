@@ -49,10 +49,6 @@
 #define VOLUME_CHANGE     0x80
 #define BRIGHTNESS_CHANGE 0xC0
 
-#define PAN_SETTING_LEFT  0x10
-#define PAN_SETTING_MID   0x30
-#define PAN_SETTING_RIGHT 0x20
-
 #define DEVICE_AUDIO  0x00
 #define DEVICE_MUSIC  0x01
 

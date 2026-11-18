@@ -8,10 +8,6 @@
 #define MAX_NR_OF_CHANNELS 9
 #define NR_OF_REGS         10
 
-#define PAN_SETTING_LEFT  0x10
-#define PAN_SETTING_MID   0x30
-#define PAN_SETTING_RIGHT 0x20
-
 typedef struct
 {
   uint8_t  segment;

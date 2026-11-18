@@ -59,10 +59,6 @@
 #define CMD_EXT_SLIDE_VOL_UP_FINE   0x04
 #define CMD_EXT_SLIDE_VOL_DOWN_FINE 0x05
 
-#define PAN_SETTING_LEFT  0x10
-#define PAN_SETTING_MID   0x30
-#define PAN_SETTING_RIGHT 0x20
-
 // Volume table mapping 0-63 volume levels to OPL register values
 const uint8_t g_volume_table[] =
 {

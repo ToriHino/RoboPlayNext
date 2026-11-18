@@ -8,8 +8,10 @@
 #include <string.h>
 
 #include "player_interface.h"
+
 #include "opl.h"
 #include "opll.h"
+
 #include "mus.h"
 
 /* =========================================================
@@ -189,7 +191,7 @@ void rewind(int8_t subsong)
       {
         OPL_1_WRITE(g_instrument_registers[i][j], g_mus_header->voice_data_audio[i][j]);
       }
-      OPL_1_WRITE(g_instrument_registers[i][INSTRUMENT_DATA_SIZE - 1], g_mus_header->voice_data_audio[i][INSTRUMENT_DATA_SIZE - 1] | PAN_SETTING_LEFT);
+      OPL_1_WRITE(g_instrument_registers[i][INSTRUMENT_DATA_SIZE - 1], g_mus_header->voice_data_audio[i][INSTRUMENT_DATA_SIZE - 1] | OPL_VOICE_TO_LEFT);
     }
     else if(i < FIRST_DRUM_CHANNEL)           
     {

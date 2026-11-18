@@ -87,7 +87,7 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(char *const file_name)
 {  
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
 
   g_player_interface->file_open(file_name);
 
@@ -588,25 +588,19 @@ bool update(void)
  void set_volume(uint8_t channel)
 {
   OPL_1_WRITE(0x40 + g_op_table[channel], 63 - g_channel_data[channel].vol2 + (g_sat_header.instruments[g_channel_data[channel].inst].data[9] & 192));
-  OPL_2_WRITE(0x40 + g_op_table[channel], 63 - g_channel_data[channel].vol2 + (g_sat_header.instruments[g_channel_data[channel].inst].data[9] & 192));
-
   OPL_1_WRITE(0x43 + g_op_table[channel], 63 - g_channel_data[channel].vol1 + (g_sat_header.instruments[g_channel_data[channel].inst].data[10] & 192));
-  OPL_2_WRITE(0x43 + g_op_table[channel], 63 - g_channel_data[channel].vol1 + (g_sat_header.instruments[g_channel_data[channel].inst].data[10] & 192));
 }
 
 void set_frequency(uint8_t channel)
 {
   OPL_1_WRITE(0xA0 + channel, g_channel_data[channel].freq & 0xff);
-  OPL_2_WRITE(0xA0 + channel, (g_channel_data[channel].freq + SAT_CHORUS) & 0xff);
   if(g_channel_data[channel].key)
   {
     OPL_1_WRITE(0xB0 + channel, ((g_channel_data[channel].freq & 0x300) >> 8) + (g_channel_data[channel].oct << 2) + 0x20);
-    OPL_2_WRITE(0xB0 + channel, (((g_channel_data[channel].freq + SAT_CHORUS) & 0x300) >> 8) + (g_channel_data[channel].oct << 2) + 0x20);
   }
   else
   {
     OPL_1_WRITE(0xB0 + channel, ((g_channel_data[channel].freq & 0x300) >> 8) + (g_channel_data[channel].oct << 2));
-    OPL_2_WRITE(0xB0 + channel, (((g_channel_data[channel].freq + SAT_CHORUS) & 0x300) >> 8) + (g_channel_data[channel].oct << 2));
   }
 }
 
@@ -631,7 +625,6 @@ void play_note(uint8_t channel)
 {
   /* Stop old note */
   OPL_1_WRITE(0xB0 + channel, 0x00);
-  OPL_2_WRITE(0xB0 + channel, 0x00);
 
   SAT_INSTRUMENT *instrument = &g_sat_header.instruments[g_channel_data[channel].inst];
   uint8_t         op         = g_op_table[channel];
@@ -644,17 +637,7 @@ void play_note(uint8_t channel)
   OPL_1_WRITE(0x83 + op, instrument->data[6]);
   OPL_1_WRITE(0xe0 + op, instrument->data[7]);   /* Bits 0..1 = waveform select */
   OPL_1_WRITE(0xe3 + op, instrument->data[8]);
-  OPL_1_WRITE(0xc0 + channel, instrument->data[0] | PAN_SETTING_LEFT);
-
-  OPL_2_WRITE(0x20 + op, instrument->data[1]);   /* Modulator */
-  OPL_2_WRITE(0x23 + op, instrument->data[2]);   /* Carrier */
-  OPL_2_WRITE(0x60 + op, instrument->data[3]);   /* Bits 0..3 = decay, 4..7 = attack */
-  OPL_2_WRITE(0x63 + op, instrument->data[4]);
-  OPL_2_WRITE(0x80 + op, instrument->data[5]);   /* Bits 0..3 = release, 4..7 = sustain */
-  OPL_2_WRITE(0x83 + op, instrument->data[6]);
-  OPL_2_WRITE(0xe0 + op, instrument->data[7]);   /* Bits 0..1 = waveform select */
-  OPL_2_WRITE(0xe3 + op, instrument->data[8]);
-  OPL_2_WRITE(0xc0 + channel, instrument->data[0] | PAN_SETTING_RIGHT);
+  OPL_1_WRITE(0xc0 + channel, instrument->data[0]);
 
   g_channel_data[channel].key = true;
   set_frequency(channel);

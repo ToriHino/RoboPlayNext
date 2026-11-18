@@ -96,8 +96,8 @@ bool load(const char* file_name)
     return false;
   }
 
-  // Set used audio to OPL3
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+  // Set used audio to OPL2
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
 
   strncpy(g_song_name, g_amd_header.title, NAME_SIZE);
   g_song_name[NAME_SIZE] = '\0';
@@ -443,7 +443,6 @@ void channel_set_volume(const uint8_t channel)
 
   uint8_t carrier_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel] + 3;
   OPL_1_WRITE(carrier_level_reg, volume | (instrument->data[6] & 0xC0));
-  OPL_2_WRITE(carrier_level_reg, volume | (instrument->data[6] & 0xC0));
 
   if(instrument->data[10] & 1)
   {
@@ -452,7 +451,6 @@ void channel_set_volume(const uint8_t channel)
 
     uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
     OPL_1_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
-    OPL_2_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
   }
   else
   {
@@ -460,7 +458,6 @@ void channel_set_volume(const uint8_t channel)
 
     uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
     OPL_1_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
-    OPL_2_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
   }
 }
 
@@ -470,7 +467,6 @@ void channel_play_note(const uint8_t channel)
       return;
 
     OPL_1_WRITE(0xB0 + channel, 0x00);
-    OPL_2_WRITE(0xB0 + channel, 0x00);
 
     AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_last_events[channel].instrument - 1];
 
@@ -485,26 +481,22 @@ void channel_play_note(const uint8_t channel)
     for(uint8_t i = 0; i < 4; i++)
     {
         OPL_1_WRITE(reg, instrument->data[offset]);
-        OPL_2_WRITE(reg, instrument->data[offset]);
         reg += 0x03;
         OPL_1_WRITE(reg, instrument->data[offset + 5]);
-        OPL_2_WRITE(reg, instrument->data[offset + 5]);
         reg += 0x20 - 0x03;
         offset++;
     }
 
     reg += 0x40;
     OPL_1_WRITE(reg, instrument->data[offset]);
-    OPL_2_WRITE(reg, instrument->data[offset]);
     reg += 0x03;
     OPL_1_WRITE(reg, instrument->data[offset + 5]);
-    OPL_2_WRITE(reg, instrument->data[offset + 5]);
     offset++;
 
     channel_set_volume(channel);
 
-    OPL_1_WRITE(0xC0 + channel, instrument->data[offset + 5] | PAN_SETTING_LEFT);
-    OPL_2_WRITE(0xC0 + channel, instrument->data[offset + 5] | PAN_SETTING_RIGHT);
+    OPL_1_WRITE(0xC0 + channel, instrument->data[offset + 5]);
+
 
     set_frequency(channel, g_last_events[channel].frequency);
 }
@@ -769,8 +761,6 @@ void set_frequency(const uint8_t channel, const int16_t frequency)
   uint16_t pitch = (frequency % FREQ_RANGE) + FREQ_START;
 
   OPL_1_WRITE(0xA0 + channel, pitch & 0xff);
-  OPL_2_WRITE(0xA0 + channel, (pitch & 0xff) + 1);
 
   OPL_1_WRITE(0xB0 + channel, ((octave << 2) + (pitch >> 8)) | 0x20);
-  OPL_2_WRITE(0xB0 + channel, ((octave << 2) + (pitch >> 8)) | 0x20);
 }

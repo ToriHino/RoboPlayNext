@@ -48,10 +48,6 @@
 #define OCTAVE_START 0x00
 #define OCTAVE_END   0x07
 
-#define PAN_SETTING_LEFT  0x10
-#define PAN_SETTING_MID   0x30
-#define PAN_SETTING_RIGHT 0x20
-
 #define RAD_VERSION_1 0x10
 #define RAD_VERSION_2 0x21
 
@@ -303,7 +299,6 @@ bool     skip_string(uint16_t *pos);
 
 /* OPL access */
 void    opl_write(uint16_t reg, uint8_t value);
-void    opl_write_both(uint8_t reg, uint8_t value);
 void    reset_opl(void);
 uint8_t level_reg_value(uint8_t level_reg, uint8_t volume);
 
