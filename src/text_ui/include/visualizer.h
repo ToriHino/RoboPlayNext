@@ -42,9 +42,10 @@ typedef struct {
 #define VIS_RATE_HOLD  2    /* decay per tick while the key is held: none (the tests also run with 2 so retriggers are visible) */
 #define VIS_RATE_REL   12   /* decay per tick after key-off / silence */
 
-extern uint8_t vis_level[VIS_MAX_CH];
-extern uint8_t vis_rate [VIS_MAX_CH];
-extern uint8_t vis_floor[VIS_MAX_CH];   /* a bar decays down to its floor and holds there (sustain level); 0 = decay to zero */
+extern uint8_t __at(0x9000)                  vis_level[VIS_MAX_CH];
+extern uint8_t __at(0x9000 + VIS_MAX_CH)     vis_rate[VIS_MAX_CH];
+extern uint8_t __at(0x9000 + 2 * VIS_MAX_CH) vis_floor[VIS_MAX_CH];   /* a bar decays down to its floor and holds there (sustain level); 0 = decay to zero */
+
 extern uint8_t vis_idle;       /* 1 = no displayed bar is decaying (all held or zero): vis_tick() may skip the page swap */
 
 /* used by the hooks */

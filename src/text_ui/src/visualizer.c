@@ -19,9 +19,9 @@
 
 #define VIS_TARGET_HZ 50
 
-uint8_t vis_level[VIS_MAX_CH];
-uint8_t vis_rate [VIS_MAX_CH];
-uint8_t vis_floor[VIS_MAX_CH];
+uint8_t __at(0x9000)                  vis_level[VIS_MAX_CH];
+uint8_t __at(0x9000 + VIS_MAX_CH)     vis_rate[VIS_MAX_CH];
+uint8_t __at(0x9000 + 2 * VIS_MAX_CH) vis_floor[VIS_MAX_CH];
 
 static uint8_t col_slot [COLS];   /* vis_level[] index */
 static uint8_t col_gbase[COLS];   /* first glyph code of this column's style */

@@ -13,12 +13,22 @@
 #include "vis_hooks.h"
 
 #include "opl.h"
+#include "config.h"
+
 #include "moonsound/MoonSound.h"
 #include "MoonSound_internal.h"
+
+#define OPL_FNUM_MAX        0x3FF
 
 // Spin-wait until the OPL4 is ready for a new command or memory load
 #define OPL4_WAIT    while(moonsound_status_reg & 0x01);
 #define OPL4_WAIT_LD while(moonsound_status_reg & 0x02);
+
+static int8_t  g_stereo_detune = 0;
+static uint8_t g_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];         /* last A0+n written by the player */
+static uint8_t g_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];        /* last B0+n written by the player */
+static uint8_t g_sent_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];    /* what chip 1 currently holds */
+static uint8_t g_sent_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
@@ -208,6 +218,109 @@ uint8_t moonsound_read_fm_register_array_1(const uint8_t reg)
   OPL4_WAIT
   return moonsound_fm_data_array_1;
 }
+
+/* -------------------------------------------------------------------------
+ * OPL2 -> dual OPL2 (OPL4 in OPL3 mode, array 0 = left, array 1 = right)
+ * ---------------------------------------------------------------------- */
+
+/* Send the detuned frequency of one channel to array 1, skipping
+ * registers whose value did not change. */
+static void moonsound_write_detuned(const uint8_t ch, const bool force_block_key)
+{
+  int16_t fnum = (int16_t)(((uint16_t)(g_block_key[ch] & OPL_FNUM_HIGH_MASK) << 8)
+                           | g_fnum_low[ch]);
+  uint8_t low;
+  uint8_t block_key;
+
+  fnum += g_stereo_detune;
+  if (fnum < 0)
+  {
+    fnum = 0;
+  }
+  else if (fnum > OPL_FNUM_MAX)
+  {
+    fnum = OPL_FNUM_MAX;
+  }
+
+  low = (uint8_t)fnum;
+  block_key = (uint8_t)((g_block_key[ch] & ~OPL_FNUM_HIGH_MASK) | (uint8_t)(fnum >> 8));
+
+  /* A0 before B0, as on a real OPL2 */
+  if (low != g_sent_fnum_low[ch])
+  {
+    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_FNUM_LOW + ch), low);
+    g_sent_fnum_low[ch] = low;
+  }
+  if (force_block_key || block_key != g_sent_block_key[ch])
+  {
+    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_KEYON_BLOCK + ch), block_key);
+    g_sent_block_key[ch] = block_key;
+  }
+}
+
+/* Clear chip 1's frequency/key state when stereo conversion starts */
+void moonsound_stereo_init(void)
+{
+  uint8_t ch;
+
+  g_stereo_detune = g_config.stereo_detune;
+
+  for (ch = 0; ch < OPL_4_FM_CHANNELS_PER_ARRAY; ch++)
+  {
+    g_fnum_low[ch] = 0;
+    g_block_key[ch] = 0;
+    g_sent_fnum_low[ch] = 0;
+    g_sent_block_key[ch] = 0;
+    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_FNUM_LOW + ch), 0);
+    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_KEYON_BLOCK + ch), 0);
+  }
+}
+
+void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
+{
+  if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
+  {
+    /* In OPL3 mode the channel is silent unless a pan bit is set, so the
+     * pan bits are forced here instead of trusting the OPL2 player's value */
+    const uint8_t base = (uint8_t)(value & ~OPL_STEREO_BITS);
+
+    moonsound_write_fm_register_array_0(reg, (uint8_t)(base | OPL_VOICE_TO_LEFT));
+    moonsound_write_fm_register_array_1(reg, (uint8_t)(base | OPL_VOICE_TO_RIGHT));
+    return;
+  }
+
+  if (g_stereo_detune)
+  {
+    if (reg >= OPL_REG_FNUM_LOW && reg < (OPL_REG_FNUM_LOW + OPL_4_FM_CHANNELS_PER_ARRAY))
+    {
+      const uint8_t ch = (uint8_t)(reg - OPL_REG_FNUM_LOW);
+      g_fnum_low[ch] = value;
+      moonsound_write_fm_register_array_0(reg, value);
+      moonsound_write_detuned(ch, false);
+      return;
+    }
+
+    if (reg >= OPL_REG_KEYON_BLOCK && reg < (OPL_REG_KEYON_BLOCK + OPL_4_FM_CHANNELS_PER_ARRAY))
+    {
+      const uint8_t ch = (uint8_t)(reg - OPL_REG_KEYON_BLOCK);
+      g_block_key[ch] = value;
+      moonsound_write_fm_register_array_0(reg, value);
+      moonsound_write_detuned(ch, true);
+      return;
+    }
+  }    
+
+  moonsound_write_fm_register_array_0(reg, value);
+
+  /* Registers below 0x20 (timers, test, CSM) are chip-global. On array 1 they
+   * would hit OPL3 registers such as the 4-op connection select, so they
+   * are not mirrored. The rhythm register only exists once in OPL3. */
+  if (reg >= OPL_REG_AM_VIB && reg != OPL_REG_PERCUSSION)
+  {
+    moonsound_write_fm_register_array_1(reg, value);
+  }
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Write to a Wave register.                                          */
