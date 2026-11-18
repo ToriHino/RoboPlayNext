@@ -1,6 +1,7 @@
 /* vis.c - renderer */
 
 #pragma codeseg CODE_PAGE_1
+#pragma constseg CODE_PAGE_1
 
  #include "vdp_text80.h"
 

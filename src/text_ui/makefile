@@ -4,6 +4,7 @@ EXTRA_CFLAGS += -I ../platform/dos2_functions/include
 EXTRA_CFLAGS += -I ../platform/dos2_mapper/include
 EXTRA_CFLAGS += -I ../platform/vdp_text80/include
 EXTRA_CFLAGS += -I ../support/include
+EXTRA_CFLAGS += -I ../support/page_mapping/include
 EXTRA_CFLAGS += -I ../msx_devices/include
 EXTRA_CFLAGS += -I ../player_host/include
 EXTRA_CFLAGS += -I ../players/include

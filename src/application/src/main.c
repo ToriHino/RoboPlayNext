@@ -3,9 +3,10 @@
  */
 
 #include "dos2_functions.h"
+#include "vdp_text80.h"
 
 #include "page_mapping.h"
-#include "vdp_text80.h"
+#include "config.h"
 
 #include "roboplay_app.h"
 
@@ -37,6 +38,10 @@ int main(char **argv, int argc)
 
   // Set up the abort and exit routine.
   dos2_define_abort_exit_routine(app_bootstrap_abort_exit);
+
+  // Read configuration options
+  if (!config_load())
+    config_defaults();
 
   // Initialize the RoboPlay application
   roboplay_app_init();

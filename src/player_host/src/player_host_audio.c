@@ -15,10 +15,12 @@
 
 #include "opl.h"
 
+#include "config.h"
+#include "page_mapping.h"
+
 #include "dialog.h"
 #include "msx_devices_availability.h"
 
-#include "page_mapping.h"
 #include "player_host_audio_backend.h"
 #include "player_host_audio.h"
 
@@ -35,6 +37,9 @@
 PLAYER_HOST_AUDIO_SELECTION g_audio_selection;
 
 static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
+
+/* Set when the current OPL2 player is being converted to dual OPL2 */
+static bool g_opl_stereo_active = false;
 
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
@@ -163,6 +168,54 @@ static const HOST_OPL_OPS g_opl_ops_moonsound =
   moonsound_wait_for_wave_load
 };
 
+/* -------------------------------------------------------------------------
+ * OPL2 -> dual OPL2 (OPL4 in OPL3 mode, array 0 = left, array 1 = right)
+ * ---------------------------------------------------------------------- */
+
+#define OPL_REG_CHANNEL_FIRST  0xC0   /* feedback/connection + pan, per channel */
+#define OPL_REG_CHANNEL_LAST   0xC8
+#define OPL_REG_RHYTHM         0xBD
+#define OPL_PAN_LEFT           0x10
+#define OPL_PAN_RIGHT          0x20
+#define OPL_PAN_MASK           0x30
+
+static void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
+{
+  if (reg >= OPL_REG_CHANNEL_FIRST && reg <= OPL_REG_CHANNEL_LAST)
+  {
+    /* In OPL3 mode the channel is silent unless a pan bit is set, so the
+     * pan bits are forced here instead of trusting the OPL2 player's value */
+    const uint8_t base = (uint8_t)(value & ~OPL_PAN_MASK);
+
+    moonsound_write_fm_register_array_0(reg, (uint8_t)(base | OPL_PAN_LEFT));
+    moonsound_write_fm_register_array_1(reg, (uint8_t)(base | OPL_PAN_RIGHT));
+    return;
+  }
+
+  moonsound_write_fm_register_array_0(reg, value);
+
+  /* Registers below 0x20 (timers, test, CSM) are chip-global. On array 1 they
+   * would hit OPL3 registers such as the 4-op connection select, so they
+   * are not mirrored. The rhythm register only exists once in OPL3. */
+  if (reg >= OPL_REG_AM_VIB && reg != OPL_REG_RHYTHM)
+  {
+    moonsound_write_fm_register_array_1(reg, value);
+  }
+}
+
+static const HOST_OPL_OPS g_opl_ops_moonsound_stereo =
+{
+  moonsound_write_fm_stereo,
+  moonsound_read_fm_register_array_0,
+  stub_write_register,                 /* an OPL2 player never uses chip 2 directly */
+  stub_read_register,
+  moonsound_read_status_register,
+  moonsound_write_wave_register,
+  moonsound_read_wave_register,
+  moonsound_write_wave_data,
+  moonsound_wait_for_wave_load
+};
+
 static void player_host_bind_opl(const OPL_BACKEND backend)
 {
   const HOST_OPL_OPS *ops;
@@ -173,7 +226,7 @@ static void player_host_bind_opl(const OPL_BACKEND backend)
       ops = &g_opl_ops_msx_audio;
       break;
     case OPL_BACKEND_MOONSOUND:
-      ops = &g_opl_ops_moonsound;
+      ops = g_opl_stereo_active ? &g_opl_ops_moonsound_stereo : &g_opl_ops_moonsound;    
       break;
     default:
       ops = &g_opl_ops_none;
@@ -441,6 +494,8 @@ void player_host_audio_reset(void)
   g_audio_selection.set_opl_mode = false;
   g_audio_selection.expected_devices = 0;
   g_audio_selection.declared_types = 0;
+
+  g_opl_stereo_active = false;
 }
 
 /*
@@ -448,9 +503,17 @@ void player_host_audio_reset(void)
  * supports). Selects the backend for that type and binds it immediately.
  * For a device class declared more than once, the last declaration wins.
  */
-static void player_host_use_audio_type(const AUDIO_TYPE type)
+static void player_host_use_audio_type(AUDIO_TYPE type)
 {
   page_mapping_restore_application_pages();
+
+  g_opl_stereo_active = g_config.convert_to_stereo && (type == AUDIO_TYPE_OPL2);
+
+  if(g_opl_stereo_active)
+  {
+    type = AUDIO_TYPE_OPL2_DUAL;
+  }
+
   if ((uint8_t)type <= AUDIO_TYPE_SID)
     g_audio_selection.declared_types |= (uint16_t)1 << type;
 
