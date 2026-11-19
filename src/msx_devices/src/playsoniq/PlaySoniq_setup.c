@@ -16,13 +16,17 @@
 bool playsoniq_present(void)
 {
   playsoniq_sid_write_register_internal(SID_REG_VOICE1_FREQ_LO, 0xff);
-
   if (playsoniq_sid_read_register_internal(SID_REG_VOICE1_FREQ_LO) != 0xff)
   {
     return false;
   }
 
   playsoniq_sid_write_register_internal(SID_REG_VOICE1_FREQ_LO, 0x00);
+  if (playsoniq_sid_read_register_internal(SID_REG_VOICE1_FREQ_LO) != 0x00)
+  {
+    return false;
+  }
+
   return true;
 }
 
