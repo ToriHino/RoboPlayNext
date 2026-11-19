@@ -290,11 +290,13 @@ bool update(void)
   if(g_delay == 0)
     g_delay = g_speed;
 
-  /* Effects run on every timer tick, including the row-processing tick. */
-  handle_fx();
-
   g_delay--;
-  if(!g_delay)
+  if(g_delay != 0)
+  {
+    /* Effects run on every timer tick, including the row-processing tick. */
+    handle_fx();
+  }
+  else
   {
     /* Segment lookup and pattern addressing is done in channel_next_event() */
     for(uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
@@ -545,10 +547,12 @@ void arpeggio(const uint8_t channel)
     switch(g_last_events[channel].arpeggio)
     {
       case 1:
-        pitch += g_last_events[channel].parameters / 10;
+        if(g_delay > 1)
+          pitch += g_last_events[channel].parameters / 10;
         break;
       case 2:
-        pitch += g_last_events[channel].parameters % 10;
+        if(g_delay > 2)
+          pitch += g_last_events[channel].parameters % 10;
         break;
     }
 
