@@ -9,8 +9,8 @@ and 2 are used by RoboPlay.
 * **Page 0** — the resident part of the application. It is never swapped: it
   holds the main loop, the player host glue, the audio device write
   wrappers, the VDP text-80 helpers, and the visualizer's register-write log
-  (`vis_log.c`: `vis_log_push`, `vis_log_mask`, `vis_log_buf`,
-  `vis_log_wp`, `vis_idle`, `vis_log_end`, `vis_f_sid_tab`).
+  (`vis_log.c`: `vis_log_push`, `vis_log_mask`, `g_vis_log_buf`,
+  `g_vis_log_wp`, `g_vis_idle`, `g_vis_log_end`, `g_vis_f_sid_tab`).
   Anything that must stay mapped while the player runs lives here.
 * **Pages 1 and 2** — the non-resident part of the application. All of it is
   compiled with `#pragma codeseg CODE_PAGE_1`, which places it in the
@@ -53,16 +53,16 @@ page_mapping_restore_application_pages(); // back to application P1/P2
 While the player runs it writes to the audio chips through the device
 wrappers in `src/msx_devices`. Those wrappers are resident (page 0) and call
 the `VIS_*` macros, which append the interesting registers to a small RAM log
-(`vis_log_buf`) instead of running the visualizer hooks immediately.
+(`g_vis_log_buf`) instead of running the visualizer hooks immediately.
 
 ## Visualizer flow
 
 1. **Layout** — `vis_build_layout()` (in `src/text_ui/src/vis_layout.c`) maps
    the player's declared audio types to `vis_group_t` entries (slot ranges,
    channel counts, bar styles, labels) and ORs the matching chip bits into
-   `vis_log_mask` so only the chips that are on screen get logged.
+   `g_vis_log_mask` so only the chips that are on screen get logged.
 2. **Init** — `vis_init()` (page 1) draws the blank bars and resets
-   `vis_log_wp`; `vis_log_mask` is already set by `vis_build_layout()`.
+   `g_vis_log_wp`; `g_vis_log_mask` is already set by `vis_build_layout()`.
 3. **Per tick** — `vis_tick()` (page 1) checks the log; if there is something
    to replay it calls `vis_replay()` (page 1) to run the chip hooks and then
    decays the levels and redraws. All of this runs while the application
@@ -70,14 +70,14 @@ the `VIS_*` macros, which append the interesting registers to a small RAM log
 4. **Off** — `vis_off()` (page 1) blanks the area and disables logging.
 
 The page swap in step 2/3 is the whole point of the log: instead of one swap
-per register write there is at most one per tick, and `vis_idle` lets the tick
+per register write there is at most one per tick, and `g_vis_idle` lets the tick
 skip the swap entirely when nothing is decaying and nothing was logged.
 
 ## Resident vs. swapped
 
 * **Resident** (page 0, never swapped): `vis_log.c` — `vis_log_push`,
-  `vis_log_mask`, `vis_log_buf`, `vis_log_wp`, `vis_idle`, `vis_log_end`,
-  `vis_f_sid_tab`. `vis_log_push` is called from the device wrappers while
+  `g_vis_log_mask`, `g_vis_log_buf`, `g_vis_log_wp`, `g_vis_idle`, `g_vis_log_end`,
+  `g_vis_f_sid_tab`. `vis_log_push` is called from the device wrappers while
   the player is mapped, so it must be resident. This is the only resident
   part of the visualizer; `vis_ctl.c` has been removed.
 * **Non-resident** (`#pragma codeseg CODE_PAGE_1`, page 1/2, swapped out

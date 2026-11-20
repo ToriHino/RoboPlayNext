@@ -32,7 +32,7 @@
 #define VIS_F_ADPCM(r)       ((r) == 0x07)
 /* SID players write all 25 registers every frame, so this one is a table lookup (constant, cheap) instead of a
    chain of compares: relevant = control, AD, SR of the 3 voices (4..6, 11..13, 18..20), filter routing, mode/volume. */
-#define VIS_F_SID(r)         ((r) <= 0x18 && vis_f_sid_tab[(r)])
+#define VIS_F_SID(r)         ((r) <= 0x18 && g_vis_f_sid_tab[(r)])
 
 /* ---- the hooks (page 1) ---- */
 void vis_opl  (uint8_t array, uint8_t reg, uint8_t val);   /* OPL2/OPL3/OPL4 FM, array 0 or 1 */
@@ -46,28 +46,28 @@ void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) 
 void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
 
 /* ---- the macros for the resident driver wrappers ---- */
-#define VIS_OPL0(reg, val)         do { if ((vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
+#define VIS_OPL0(reg, val)         do { if ((g_vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPL0, val)); } while (0)
-#define VIS_OPL1(reg, val)         do { if ((vis_log_mask & VIS_M_OPL) && VIS_F_OPL1(reg)) \
+#define VIS_OPL1(reg, val)         do { if ((g_vis_log_mask & VIS_M_OPL) && VIS_F_OPL1(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPL1, val)); } while (0)
-#define VIS_OPM(reg, val)          do { if ((vis_log_mask & VIS_M_OPM) && VIS_F_OPM(reg)) \
+#define VIS_OPM(reg, val)          do { if ((g_vis_log_mask & VIS_M_OPM) && VIS_F_OPM(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPM, val)); } while (0)
-#define VIS_OPLL(reg, val)         do { if ((vis_log_mask & VIS_M_OPLL) && VIS_F_OPLL(reg)) \
+#define VIS_OPLL(reg, val)         do { if ((g_vis_log_mask & VIS_M_OPLL) && VIS_F_OPLL(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPLL, val)); } while (0)
-#define VIS_SCC(reg, val)          do { if ((vis_log_mask & VIS_M_SCC) && VIS_F_SCC(reg)) \
+#define VIS_SCC(reg, val)          do { if ((g_vis_log_mask & VIS_M_SCC) && VIS_F_SCC(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_SCC, val)); } while (0)
 /* SCC+ (0xB800 page): registers live at 0xA0..0xBF, logged as SCC offsets */
-#define VIS_SCCP(reg, val)         do { if ((vis_log_mask & VIS_M_SCC) && VIS_F_SCCP(reg)) \
+#define VIS_SCCP(reg, val)         do { if ((g_vis_log_mask & VIS_M_SCC) && VIS_F_SCCP(reg)) \
                                         vis_log_push((uint8_t)((reg) - 0x20), VIS_TV(VIS_T_SCC, val)); } while (0)
-#define VIS_PSG(chip, reg, val)    do { if ((vis_log_mask & VIS_M_PSG) && VIS_F_PSG(reg)) \
+#define VIS_PSG(chip, reg, val)    do { if ((g_vis_log_mask & VIS_M_PSG) && VIS_F_PSG(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_PSG0 + (chip), val)); } while (0)
-#define VIS_OPL4W(reg, val)        do { if ((vis_log_mask & VIS_M_OPL4W) && VIS_F_OPL4W(reg)) \
+#define VIS_OPL4W(reg, val)        do { if ((g_vis_log_mask & VIS_M_OPL4W) && VIS_F_OPL4W(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPL4W, val)); } while (0)
-#define VIS_SAA(chip, reg, val)    do { if ((vis_log_mask & VIS_M_SAA) && VIS_F_SAA(reg)) \
+#define VIS_SAA(chip, reg, val)    do { if ((g_vis_log_mask & VIS_M_SAA) && VIS_F_SAA(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_SAA0 + (chip), val)); } while (0)
-#define VIS_SID(reg, val)          do { if ((vis_log_mask & VIS_M_SID) && VIS_F_SID(reg)) \
+#define VIS_SID(reg, val)          do { if ((g_vis_log_mask & VIS_M_SID) && VIS_F_SID(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_SID, val)); } while (0)
-#define VIS_ADPCM(reg, val)        do { if ((vis_log_mask & VIS_M_ADPCM) && VIS_F_ADPCM(reg)) \
+#define VIS_ADPCM(reg, val)        do { if ((g_vis_log_mask & VIS_M_ADPCM) && VIS_F_ADPCM(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_ADPCM, val)); } while (0)
 
 /* per-chip state resets, called from vis_hook_reset() (page 1) */

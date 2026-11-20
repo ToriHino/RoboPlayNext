@@ -46,10 +46,10 @@ extern uint8_t __at(0x9000)                  vis_level[VIS_MAX_CH];
 extern uint8_t __at(0x9000 + VIS_MAX_CH)     vis_rate[VIS_MAX_CH];
 extern uint8_t __at(0x9000 + 2 * VIS_MAX_CH) vis_floor[VIS_MAX_CH];   /* a bar decays down to its floor and holds there (sustain level); 0 = decay to zero */
 
-extern uint8_t vis_idle;       /* 1 = no displayed bar is decaying (all held or zero): vis_tick() may skip the page swap */
+extern uint8_t g_vis_idle;       /* 1 = no displayed bar is decaying (all held or zero): vis_tick() may skip the page swap */
 
 /* used by the hooks */
-#define vis_trigger(slot, lv)  do { vis_level[slot] = (lv); vis_rate[slot] = VIS_RATE_HOLD; vis_floor[slot] = 0; vis_idle = 0; } while (0)
+#define vis_trigger(slot, lv)  do { vis_level[slot] = (lv); vis_rate[slot] = VIS_RATE_HOLD; vis_floor[slot] = 0; g_vis_idle = 0; } while (0)
 #define vis_release(slot)      do { vis_rate[slot] = VIS_RATE_REL; vis_floor[slot] = 0; } while (0)
 
 /* Public API */

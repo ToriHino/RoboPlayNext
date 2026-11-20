@@ -11,9 +11,10 @@
 #define CFG_FILENAME "ROBOPLAY.INI"
 #define CFG_MAX_SIZE 512            /* bytes of INI that are read; the rest is ignored */
 
-rp_config_t g_config;
+/* Scratch buffer in the free area at 0xC000-0xCFFF; only used during config_load() */
+static __at(0xC000) char cfg_buf[CFG_MAX_SIZE + 1];
 
-static char cfg_buf[CFG_MAX_SIZE + 1];
+rp_config_t g_config;
 
 /* ---- helpers ---------------------------------------------------- */
 
@@ -126,9 +127,6 @@ void config_defaults(void)
 bool config_load(void)
 {
     char path[DOS2_MAX_PATH_SIZE];
-    uint16_t n = 0;
-    uint8_t err;
-    char *eof_mark;
 
     config_defaults();
 
@@ -138,17 +136,20 @@ bool config_load(void)
     if (dos2_open(O_RDONLY, path) != _OK)
         return false;
 
-    err = dos2_read((uint8_t *)cfg_buf, CFG_MAX_SIZE, &n);
+    uint16_t n = 0;
+    uint8_t err = dos2_read((uint8_t *)cfg_buf, CFG_MAX_SIZE, &n);
     dos2_close();
 
     /* _EOF just means the file was shorter than CFG_MAX_SIZE */
     if (err != _OK && err != _EOF)
         return false;
 
-    cfg_buf[n] = '\0';
-    eof_mark = memchr(cfg_buf, 0x1A, n);   /* optional ^Z text terminator */
-    if (eof_mark) *eof_mark = '\0';
-
+    cfg_buf[n] = 0x1A;
+    char *p = cfg_buf;
+    while (*p != 0x1A)
+        p++;
+    *p = '\0';
     parse_buffer(cfg_buf);
+
     return true;
 }

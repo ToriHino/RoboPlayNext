@@ -25,14 +25,23 @@
 char * g_player_name = 0xD000;
 const char * g_extension;
 
-#define PLAYER_HOST_INFO_SIZE 128
-
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
 
-static char g_player_info[PLAYER_HOST_INFO_SIZE];
-static char g_song_title[PLAYER_HOST_INFO_SIZE];
-static char g_song_author[PLAYER_HOST_INFO_SIZE];
-static char g_song_description[PLAYER_HOST_INFO_SIZE];
+#define PLAYER_HOST_INFO_SIZE 128
+
+/* Fixed buffers in the free 0xC000-0xCFFF area (always visible in page 3) */
+#define PLAYER_HOST_BUF_BASE  0xC000
+
+#define PLAYER_HOST_INFO_ADDR         (PLAYER_HOST_BUF_BASE)
+#define PLAYER_HOST_TITLE_ADDR        (PLAYER_HOST_INFO_ADDR   + PLAYER_HOST_INFO_SIZE)
+#define PLAYER_HOST_AUTHOR_ADDR       (PLAYER_HOST_TITLE_ADDR  + PLAYER_HOST_INFO_SIZE)
+#define PLAYER_HOST_DESCRIPTION_ADDR  (PLAYER_HOST_AUTHOR_ADDR + PLAYER_HOST_INFO_SIZE)
+#define PLAYER_HOST_BUF_END           (PLAYER_HOST_DESCRIPTION_ADDR + PLAYER_HOST_INFO_SIZE)
+
+static __at(PLAYER_HOST_INFO_ADDR)        char g_player_info[PLAYER_HOST_INFO_SIZE];
+static __at(PLAYER_HOST_TITLE_ADDR)       char g_song_title[PLAYER_HOST_INFO_SIZE];
+static __at(PLAYER_HOST_AUTHOR_ADDR)      char g_song_author[PLAYER_HOST_INFO_SIZE];
+static __at(PLAYER_HOST_DESCRIPTION_ADDR) char g_song_description[PLAYER_HOST_INFO_SIZE];
 
 void player_host_init(void)
 {

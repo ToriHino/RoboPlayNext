@@ -21,7 +21,7 @@ static void vis_add_group(vis_group_t *layout, uint8_t *count,
   layout[*count].count  = channels;
   layout[*count].style  = style;
   layout[*count].label  = label;
-  vis_log_mask |= (uint16_t)(1U << chip_bit);
+  g_vis_log_mask |= (uint16_t)(1U << chip_bit);
   (*count)++;
 }
 
@@ -30,7 +30,7 @@ uint8_t vis_build_layout(vis_group_t *layout)
   const uint16_t declared_types = g_audio_selection.declared_types;
   uint8_t count = 0;
 
-  vis_log_mask = 0;   /* rebuild the mask from scratch: only chips that are on screen get logged */
+  g_vis_log_mask = 0;   /* rebuild the mask from scratch: only chips that are on screen get logged */
 
   if (g_audio_selection.opl_backend != OPL_BACKEND_NONE &&
       (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_OPL1) |

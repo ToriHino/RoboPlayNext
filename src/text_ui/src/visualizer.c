@@ -113,7 +113,7 @@ void vis_tick(void)
   if(--vis_cnt != 0) return;                              /* limit updates to target rate */
   vis_cnt = vis_div;
 
-  if (vis_log_wp == vis_log_buf && vis_idle) return;      /* nothing logged, nothing moving: no page swap */
+  if (g_vis_log_wp == g_vis_log_buf && g_vis_idle) return;      /* nothing logged, nothing moving: no page swap */
   vis_replay();                                           /* replay the log, empty it */
 
   uint8_t i, s, busy = 0;
@@ -124,7 +124,7 @@ void vis_tick(void)
     if (vis_rate[s] && vis_level[s] > vis_floor[s]) busy = 1;   /* still falling: the next tick will change something */
   }
   if (dirty) flush(left, width);
-  vis_idle = !busy;                                 /* held (rate 0) or zero bars: ticks without new writes need no page swap */
+  g_vis_idle = !busy;                                 /* held (rate 0) or zero bars: ticks without new writes need no page swap */
 }
 
 void vis_reset(void)
@@ -142,16 +142,16 @@ void vis_reset(void)
   vis_sid_reset();
 
   /* Bars may still be on screen: let the next tick clear them */
-  vis_idle = 0;
+  g_vis_idle = 0;
 }
 
 uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
 {
   uint8_t i, c, x, len, voice, w = 0;
 
-  vis_log_wp = vis_log_buf;                               /* pending writes belong to the new song */
+  g_vis_log_wp = g_vis_log_buf;                               /* pending writes belong to the new song */
   for (i = 0; i < n; i++) w += g[i].count + (i ? 1 : 0);
-  if (w > VIS_WIDTH) { vis_log_mask = 0; return 0; }
+  if (w > VIS_WIDTH) { g_vis_log_mask = 0; return 0; }
 
   top = top_row; width = w; clear_width = w; left = VIS_LEFT + ((VIS_WIDTH - w) >> 1);
   clear_shadow();
@@ -185,14 +185,14 @@ uint8_t vis_init(const vis_group_t *g, uint8_t n, uint8_t top_row)
   dirty = ALL_ROWS;
   flush(left, width);
   active = 1;
-  vis_idle = 1;                                 /* blank bars drawn, nothing to do until a write arrives */
+  g_vis_idle = 1;                                 /* blank bars drawn, nothing to do until a write arrives */
   return w;
 }
 
 void vis_off(void)
 {
-  vis_log_mask = 0;
-  vis_log_wp   = vis_log_buf;
+  g_vis_log_mask = 0;
+  g_vis_log_wp   = g_vis_log_buf;
 
   if (active)
   {
@@ -205,32 +205,34 @@ void vis_off(void)
     active = 0;
   }
   ncols = 0;
-  vis_idle = 1;
+  g_vis_idle = 1;
 }
 
 void vis_replay(void)
 {
-    const uint8_t *p   = vis_log_buf;
-    const uint8_t *end = vis_log_wp;
-    uint8_t tag, reg, val;
+  const uint8_t *p   = g_vis_log_buf;
+  const uint8_t *end = g_vis_log_wp;
+  uint8_t tag, reg, val;
 
-    while (p != end) {                          /* strictly in write order: key-off/key-on pairs stay intact */
-        tag = *p++; reg = *p++; val = *p++;
-        switch (tag) {
-        case VIS_T_OPL0:  vis_opl  (0, reg, val); break;
-        case VIS_T_OPL1:  vis_opl  (1, reg, val); break;
-        case VIS_T_OPLL:  vis_opll (reg, val);    break;
-        case VIS_T_OPM:   vis_opm  (reg, val);    break;
-        case VIS_T_OPL4W: vis_opl4w(reg, val);    break;
-        case VIS_T_PSG0:  vis_psg  (0, reg, val); break;
-        case VIS_T_PSG1:  vis_psg  (1, reg, val); break;
-        case VIS_T_SCC:   vis_scc  (reg, val);    break;   /* reg already in SCC offsets (SCC+ is converted when logged) */
-        case VIS_T_SAA0:  vis_saa  (0, reg, val); break;
-        case VIS_T_SAA1:  vis_saa  (1, reg, val); break;
-        case VIS_T_SID:   vis_sid  (reg, val);       break;
-        case VIS_T_ADPCM: vis_adpcm(reg, val);       break;
-        default: break;
-        }
+  while (p != end)
+  {                          /* strictly in write order: key-off/key-on pairs stay intact */
+    tag = *p++; reg = *p++; val = *p++;
+    switch (tag)
+    {
+      case VIS_T_OPL0:  vis_opl  (0, reg, val); break;
+      case VIS_T_OPL1:  vis_opl  (1, reg, val); break;
+      case VIS_T_OPLL:  vis_opll (reg, val);    break;
+      case VIS_T_OPM:   vis_opm  (reg, val);    break;
+      case VIS_T_OPL4W: vis_opl4w(reg, val);    break;
+      case VIS_T_PSG0:  vis_psg  (0, reg, val); break;
+      case VIS_T_PSG1:  vis_psg  (1, reg, val); break;
+      case VIS_T_SCC:   vis_scc  (reg, val);    break;   /* reg already in SCC offsets (SCC+ is converted when logged) */
+      case VIS_T_SAA0:  vis_saa  (0, reg, val); break;
+      case VIS_T_SAA1:  vis_saa  (1, reg, val); break;
+      case VIS_T_SID:   vis_sid  (reg, val);    break;
+      case VIS_T_ADPCM: vis_adpcm(reg, val);    break;
+      default: break;
     }
-    vis_log_wp = vis_log_buf;
+  }
+  g_vis_log_wp = g_vis_log_buf;
 }
