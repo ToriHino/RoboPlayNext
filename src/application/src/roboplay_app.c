@@ -17,23 +17,12 @@
 static uint8_t keys[KBD_NUM_ROWS];
 
 // Resident buffer for the dialog-selected path
-char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE] = { 0 };
+char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
 /* Visualizer state for the song that is playing */
 static vis_group_t g_vis_layout[9];
 static uint8_t g_vis_group_count;
  
-
-typedef struct
-{
-  char player[PLAYER_DIALOG_TEXT_SIZE];
-  char title[PLAYER_DIALOG_TEXT_SIZE];
-  char author[PLAYER_DIALOG_TEXT_SIZE];
-  char description[PLAYER_DIALOG_DESCRIPTION_SIZE];
-} ROBOPLAY_APP_PLAYER_INFO;
-
-static ROBOPLAY_APP_PLAYER_INFO g_player_dialog_info;
-
 /* ------------------------------------------------------------------ */
 /* roboplay_app_draw_memory_info                                      */
 /*                                                                    */
@@ -46,25 +35,20 @@ static void roboplay_app_draw_memory_info(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* roboplay_app_copy_dialog_text                                      */
+/* roboplay_app_dialog_text                                           */
 /*                                                                    */
-/* Copy a string into a dialog text buffer, ensuring it is            */
-/* null-terminated.                                                   */
+/* Clip a string returned by player_host to the dialog field width.   */
 /* ------------------------------------------------------------------ */
-static void roboplay_app_copy_dialog_text(char *destination, uint8_t destination_size, const char *source)
+static char *roboplay_app_dialog_text(char *text, uint8_t size)
 {
-  uint8_t copied = 0;
+  uint8_t n = 0;
 
-  if (source && destination_size)
-  {
-    while (copied < destination_size - 1 && source[copied])
-    {
-      destination[copied] = source[copied];
-      copied++;
-    }
-  }
+  if (!text)
+    return "";
 
-  destination[copied] = '\0';
+  while (n < size - 1 && text[n]) n++;
+  text[n] = '\0';
+  return text;
 }
 
 /* ------------------------------------------------------------------ */
@@ -74,15 +58,14 @@ static void roboplay_app_copy_dialog_text(char *destination, uint8_t destination
 /* ------------------------------------------------------------------ */
 static void roboplay_app_show_player_info(void)
 {
-  // Copy player information into the dialog buffers
-  roboplay_app_copy_dialog_text(g_player_dialog_info.player, sizeof(g_player_dialog_info.player), player_host_get_player_info());
-  roboplay_app_copy_dialog_text(g_player_dialog_info.title, sizeof(g_player_dialog_info.title), player_host_get_song_title());
-  roboplay_app_copy_dialog_text(g_player_dialog_info.author, sizeof(g_player_dialog_info.author), player_host_get_song_author());
-  roboplay_app_copy_dialog_text(g_player_dialog_info.description, sizeof(g_player_dialog_info.description), player_host_get_song_description());
+  const char *player      = roboplay_app_dialog_text(player_host_get_player_info(),      PLAYER_DIALOG_TEXT_SIZE);
+  const char *title       = roboplay_app_dialog_text(player_host_get_song_title(),       PLAYER_DIALOG_TEXT_SIZE);
+  const char *author      = roboplay_app_dialog_text(player_host_get_song_author(),      PLAYER_DIALOG_TEXT_SIZE);
+  const char *description = roboplay_app_dialog_text(player_host_get_song_description(), PLAYER_DIALOG_DESCRIPTION_SIZE);
 
   // Draw the player information in the dialog
-  dialog_draw_player_info(g_player_dialog_info.player, g_player_dialog_info.title, g_player_dialog_info.author);
-  dialog_draw_song_description(g_player_dialog_info.description);
+  dialog_draw_player_info(player, title, author);
+  dialog_draw_song_description(description);
 
   // Update memory info after loading a new song
   roboplay_app_draw_memory_info();
@@ -95,6 +78,9 @@ static void roboplay_app_show_player_info(void)
 /* ------------------------------------------------------------------ */
 void roboplay_app_init(void)
 {
+  // Initialize dialog path
+  g_dialog_selected_path[0] = '\0';
+
   // Initialize the players host
   player_host_init();
 

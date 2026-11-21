@@ -20,5 +20,5 @@ void opl_timer_config(const uint16_t deci_hz, uint8_t *reg, uint8_t *value, uint
     *control = OPL_TIMER1_MASK | OPL_TIMER2_START;
   }
 
-  *value = (uint8_t)(255 - count);
+  *value = (uint8_t)(256 - count);
 }
