@@ -49,7 +49,7 @@ bool moonsound_present(void);
 
 void moonsound_reset(void);
 void moonsound_reset_timer_flag(void);
-void moonsound_set_timer(const float frequency);
+void moonsound_set_timer(const uint16_t deci_hz);
 void moonsound_stop_timer(void);
 
 void moonsound_set_opl_mode(const OPL_MODE mode);

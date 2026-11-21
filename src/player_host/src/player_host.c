@@ -22,7 +22,8 @@
 #include "page_mapping.h"
 #include "dialog.h"
 
-char * g_player_name = 0xD000;
+#define g_player_name ((char *)0xC000)
+
 const char * g_extension;
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
@@ -95,19 +96,38 @@ static void find_player_name(const char* const song_name)
   strcat(g_player_name, ".PLY");
 }
 
-static void player_host_set_refresh_rate(float rate)
+/* float refresh rate -> 0.1 Hz units, without the float library.
+   Returns 0 for <= 0, NaN, Inf or < 1 Hz; clamps at 65535. */
+static uint16_t rate_to_deci_hz(float rate)
 {
-  /* Configure timers to the player's requested refresh */
-  if(rate <= 0.0f || rate != rate)
-    rate = 50.0f;
+  union { float f; uint32_t u; } v;
+  uint32_t m;
+  uint8_t ex, shift;
 
-  timers_set_refresh(rate);
-  vis_set_rate(rate);
+  v.f = rate;
+  if (v.u >> 31) return 0;                    /* negative */
+  ex = (uint8_t)(v.u >> 23);                  /* biased exponent */
+  if (ex < 127 || ex == 255) return 0;        /* < 1 Hz, Inf, NaN */
+  if (ex >= 127 + 13) return 0xFFFF;          /* >= 8192 Hz */
+
+  shift = 23 + 127 - ex;                      /* 23 - (ex - 127), 11..23 */
+  m = (v.u & 0x7FFFFFUL) | 0x800000UL;        /* 1.mantissa */
+  m = (m << 3) + (m << 1);                    /* * 10, fits in 28 bits */
+  m += 1UL << (shift - 1);                    /* round */
+  while (shift--) m >>= 1;
+  return (m > 0xFFFF) ? 0xFFFF : (uint16_t)m;
+}
+
+static void player_host_set_refresh_rate(uint16_t deci_hz)
+{
+  if (deci_hz == 0) deci_hz = 500;            /* default 50 Hz */
+  timers_set_refresh(deci_hz);
+  vis_set_rate(deci_hz);
 }
 
 static void player_host_update_refresh_rate(void)
 {
-  float rate = g_player_interface->get_refresh_rate();
+  uint16_t rate = rate_to_deci_hz(g_player_interface->get_refresh_rate());
   page_mapping_restore_application_pages();
   player_host_set_refresh_rate(rate);
   page_mapping_activate_player_pages();
@@ -116,9 +136,8 @@ static void player_host_update_refresh_rate(void)
 void player_host_init_refresh_rate(void)
 {
   page_mapping_activate_player_pages();
-  float rate = g_player_interface->get_refresh_rate();
+  uint16_t rate = rate_to_deci_hz(g_player_interface->get_refresh_rate());
   page_mapping_restore_application_pages();
-
   player_host_set_refresh_rate(rate);
 }
 

@@ -32,10 +32,9 @@ static uint8_t ncols, top, left, width, clear_width, dirty, active;   /* active:
 
 static uint8_t vis_div = 1, vis_cnt = 1;
 
-void vis_set_rate(float refresh_hz)
+void vis_set_rate(uint16_t deci_hz)
 {
-  uint16_t hz = (uint16_t)refresh_hz;        /* one float->int conversion per rate change */
-  vis_div = (hz >= 2 * VIS_TARGET_HZ) ? (uint8_t)(hz / VIS_TARGET_HZ) : 1;
+  vis_div = (deci_hz >= 2 * VIS_TARGET_HZ * 10) ? (uint8_t)(deci_hz / (VIS_TARGET_HZ * 10)) : 1;
   vis_cnt = 1;
 }
 

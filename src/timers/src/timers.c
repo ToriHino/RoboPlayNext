@@ -38,18 +38,17 @@ static uint8_t timers_read_status(void)
 }
 
 /* Configure timer to fire at the given refresh rate in Hz. */
-void timers_set_refresh(float refresh_rate)
+void timers_set_refresh(uint16_t deci_hz)
 {
-  if (refresh_rate <= 0.0f || refresh_rate != refresh_rate)
-    return;
+  if (deci_hz == 0) return;
 
   switch (timers_select_backend())
   {
     case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_set_timer(refresh_rate);
+      msx_audio_set_timer(deci_hz);
       break;
     case TIMER_BACKEND_MOONSOUND:
-      moonsound_set_timer(refresh_rate);
+      moonsound_set_timer(deci_hz);
       break;
     default:
       break;

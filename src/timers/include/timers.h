@@ -18,7 +18,7 @@ typedef enum
 } TIMER_BACKEND;
 
 /* Configure timer to fire at the given refresh rate in Hz. */
-void timers_set_refresh(float refresh_rate);
+void timers_set_refresh(uint16_t deci_hz);
 
 // Start the hardware timers to begin generating refresh ticks. */
 void timers_start(void);

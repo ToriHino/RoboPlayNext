@@ -13,6 +13,7 @@
 #include "vis_hooks.h"
 
 #include "opl.h"
+#include "opl_timer.h"
 #include "config.h"
 
 #include "moonsound/MoonSound.h"
@@ -85,29 +86,24 @@ void moonsound_reset_timer_flag(void)
 /* Configure OPL4 timer registers to generate an IRQ at the given     */ 
 /* frequency (Hz).                                                    */
 /* ------------------------------------------------------------------ */
-void moonsound_set_timer(const float frequency)
+void moonsound_set_timer(const uint16_t deci_hz)
 {
+  uint8_t reg, value, control;
+
   if (!g_msx_devices_availability.moonsound_available)
   {
     return;
   }
 
-  if (frequency <= 0.0f)
+  if (deci_hz == 0)
   {
     moonsound_stop_timer();
     return;
   }
 
-  if(frequency > 50.0)
-  {
-    moonsound_write_register_array_0_internal(OPL_REG_TIMER1, 255 - (uint8_t)((1000.0 / frequency) / 0.08));
-    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, OPL_TIMER2_MASK | OPL_TIMER1_START);
-  }
-  else
-  {
-    moonsound_write_register_array_0_internal(OPL_REG_TIMER2, 255 - (uint8_t)((1000.0 / frequency) / 0.320));
-    moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, OPL_TIMER1_MASK | OPL_TIMER2_START);
-  }
+  opl_timer_config(deci_hz, &reg, &value, &control);
+  moonsound_write_register_array_0_internal(reg, value);
+  moonsound_write_register_array_0_internal(OPL_REG_TIMER_CONTROL, control);
 
   moonsound_reset_timer_flag();
 }

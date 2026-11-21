@@ -7,6 +7,8 @@
 #include "msx_devices_availability.h"
 
 #include "opl.h"
+#include "opl_timer.h"
+
 #include "vis_hooks.h"
 
 #include "msx_audio/MSX-AUDIO.h"
@@ -41,9 +43,26 @@ void msx_audio_reset_timer_flag(void)
 /* ------------------------------------------------------------------ */
 /* Configure the MSX-AUDIO timer to fire at the given frequency.      */
 /* ------------------------------------------------------------------ */
-void msx_audio_set_timer(float refresh_rate)
+void msx_audio_set_timer(const uint16_t deci_hz)
 {
-  refresh_rate;
+  uint8_t reg, value, control;
+
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return;
+  }
+
+  if (deci_hz == 0)
+  {
+    msx_audio_stop_timer();
+    return;
+  }
+
+  opl_timer_config(deci_hz, &reg, &value, &control);
+  msx_audio_write_register_internal(reg, value);
+  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, control);
+
+  msx_audio_reset_timer_flag();
 }
 
 /* ------------------------------------------------------------------ */

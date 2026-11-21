@@ -53,13 +53,13 @@ extern uint8_t g_vis_idle;       /* 1 = no displayed bar is decaying (all held o
 #define vis_release(slot)      do { vis_rate[slot] = VIS_RATE_REL; vis_floor[slot] = 0; } while (0)
 
 /* Public API */
-void    vis_set_rate(float refresh_hz);
+void    vis_set_rate(uint16_t deci_hz);
 uint8_t vis_init (const vis_group_t *g, uint8_t n, uint8_t top_row); /* 0 = layout does not fit in the visible area */
-void    vis_reset(void);       /* song change: zero levels, all hook shadows and the pending log */
-void    vis_tick (void);       /* once per frame, after the player update: replays the log, decays, draws */
-void    vis_off  (void);       /* blank the area and stop logging */
-void    vis_replay(void);      /* replay + empty the log */
+void    vis_reset(void);                                             /* song change: zero levels, all hook shadows and the pending log */
+void    vis_tick (void);                                             /* once per frame, after the player update: replays the log, decays, draws */
+void    vis_off  (void);                                             /* blank the area and stop logging */
+void    vis_replay(void);                                            /* replay + empty the log */
 
-void    vis_hook_reset(void);  /* resets every chip hook */
+void    vis_hook_reset(void);                                        /* resets every chip hook */
 
 #endif

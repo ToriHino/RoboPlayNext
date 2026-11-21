@@ -27,7 +27,8 @@ bool msx_audio_present(void);
 
 void msx_audio_reset(void);
 void msx_audio_reset_timer_flag(void);
-void msx_audio_set_timer(float refresh_rate);
+void msx_audio_set_timer(const uint16_t deci_hz);
+
 void msx_audio_stop_timer(void);
 uint8_t msx_audio_read_status(void);
 
