@@ -4,9 +4,6 @@
 
 #include <string.h>
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 #include "player_interface.h"
 #include "imf.h"
 
@@ -109,48 +106,34 @@ bool load(const char *file_name)
   g_imf_type = (g_imf_data_size == 0x0) ? IMF_TYPE_0 : IMF_TYPE_1;
 
   g_segment_index = 0;
-  g_segment_list[g_segment_index++] = g_player_interface->memory_get_initial_segment();
+  g_segment_list[g_segment_index] = g_player_interface->memory_get_initial_segment();
 
-  uint32_t data_size = g_imf_data_size;
-  uint16_t page_left = SONG_DATA_SIZE;
-  uint8_t* destination = SONG_BASE;
+  uint16_t offset = 0;
 
   if(g_imf_type == IMF_TYPE_0)
   {
-      *destination++ = 0;
-      *destination++ = 0;
-      page_left -= 2;
+    /* Type 0 files have no length header, so the two bytes we already
+       consumed as the length field are restored as zeros. */
+    SONG_BASE[offset++] = 0;
+    SONG_BASE[offset++] = 0;
   }
 
-  uint16_t read_size = 0;
-  uint16_t bytes_read = 0;
-  while(data_size > 0 || g_imf_type == IMF_TYPE_0)
+  for(;;)
   {
-    if(g_imf_type == IMF_TYPE_0) data_size = READ_BUFFER_SIZE;
+    const uint16_t request = SONG_DATA_SIZE - offset;
 
-    read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
-    read_size = (read_size < page_left) ? read_size : page_left;
+    uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
 
-    /* It's not possible to read directly to non-primary mapper memory segments,
-       so use a buffer inbetween. */
-    bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
+    if(g_imf_type == IMF_TYPE_0)
+      g_imf_data_size += bytes_read;
 
-    if(!bytes_read) break;
+    /* A short read means end of file, so loading is finished */
+    if(bytes_read < request) break;
 
-    if(g_imf_type == IMF_TYPE_0) g_imf_data_size += bytes_read;
-    memcpy(destination, (void*)READ_BUFFER, bytes_read);
-
-    data_size -= bytes_read;
-    destination += bytes_read;
-    page_left -= bytes_read;
-    if(page_left == 0)
-    {
-      g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
-      g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
-
-      page_left = SONG_DATA_SIZE;
-      destination = SONG_BASE;
-    }
+    g_segment_index++;
+    g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[g_segment_index]);
+    offset = 0;
   }
 
   g_player_interface->file_close();
@@ -219,7 +202,7 @@ uint8_t get_next_data_byte(void)
     if(g_song_data == (void*)(SONG_BASE_ADDRESS + SONG_DATA_SIZE))
     {
         g_song_data = SONG_BASE;
-        g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
+        g_player_interface->memory_activate_segment(g_segment_list[++g_segment_index]);
     }
 
     return value;

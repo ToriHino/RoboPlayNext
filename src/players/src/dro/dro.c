@@ -7,9 +7,6 @@
 #include "player_interface.h"
 #include "dro.h"
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
@@ -135,77 +132,71 @@ bool load(const char* const file_name)
   g_segment_list[g_segment_index++] = g_player_interface->memory_get_initial_segment();
 
   uint32_t data_size = 0;
-  uint16_t page_left = SONG_DATA_SIZE;
-  uint8_t* destination = SONG_BASE;
+  uint16_t offset = 0;
 
   if(g_dro_type == DRO_TYPE_0_1)
   {
-      g_player_interface->file_read(&g_dro1_header, sizeof(DRO1_HEADER));
+    g_player_interface->file_read(&g_dro1_header, sizeof(DRO1_HEADER));
 
-      data_size = g_dro1_header.length_bytes;
-      if(g_dro1_header.hardware_extra[0] != 0x00 || g_dro1_header.hardware_extra[1] != 0x00 || g_dro1_header.hardware_extra[2] != 0x00)
-      {
-          // Early version of DRO 0.1 only used single uint8_t for hardware_type
-          *destination++ = g_dro1_header.hardware_extra[0];
-          *destination++ = g_dro1_header.hardware_extra[1];
-          *destination++ = g_dro1_header.hardware_extra[2];
+    data_size = g_dro1_header.length_bytes;
+    if(g_dro1_header.hardware_extra[0] != 0x00 || g_dro1_header.hardware_extra[1] != 0x00 || g_dro1_header.hardware_extra[2] != 0x00)
+    {
+      // Early version of DRO 0.1 only used single uint8_t for hardware_type
+      SONG_BASE[offset++] = g_dro1_header.hardware_extra[0];
+      SONG_BASE[offset++] = g_dro1_header.hardware_extra[1];
+      SONG_BASE[offset++] = g_dro1_header.hardware_extra[2];
 
-          data_size -= 3;
-          page_left -= 3;
-      }
+      data_size -= 3;
+    }
 
-      // Indicate which audio types are used
-      switch(g_dro1_header.hardware_type)
-      {
-        case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
-        case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
-        case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
-      }      
+    // Indicate which audio types are used
+    switch(g_dro1_header.hardware_type)
+    {
+      case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
+      case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
+      case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
+    }      
   }
   else
   {
-      g_player_interface->file_read(&g_dro2_header, sizeof(DRO2_HEADER));
-      g_player_interface->file_read(g_code_map, g_dro2_header.code_map_length);
+    g_player_interface->file_read(&g_dro2_header, sizeof(DRO2_HEADER));
+    g_player_interface->file_read(g_code_map, g_dro2_header.code_map_length);
 
-      data_size = g_dro2_header.length_pairs * 2;
+    data_size = g_dro2_header.length_pairs * 2;
 
-      // Indicate which audio types are used
-      switch(g_dro2_header.hardware_type)
-      {
-        case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
-        case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
-        case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
-      }
+    // Indicate which audio types are used
+    switch(g_dro2_header.hardware_type)
+    {
+      case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
+      case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
+      case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
+    }
   }
 
-  uint16_t read_size = 0;
-  uint16_t bytes_read = 0;
   while(data_size > 0)
   {
-      read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
-      read_size = (read_size < page_left) ? read_size : page_left;
+      /* Request the rest of the segment, but never more than the stream holds */
+      const uint16_t space = SONG_DATA_SIZE - offset;
+      const uint16_t request = (data_size < space) ? (uint16_t)data_size : space;
 
-      /* It's not possible to read directly to non-primary mapper memory segments,
-          so use a buffer inbetween. */
-      bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
-      memcpy(destination, (void*)READ_BUFFER, bytes_read);
+      const uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
+
+      /* Truncated file: stop instead of looping forever */
+      if(!bytes_read) break;
 
       data_size -= bytes_read;
-      destination += bytes_read;
-      page_left -= bytes_read;
-      if(page_left == 0)
+      offset += bytes_read;
+
+      if(offset == SONG_DATA_SIZE)
       {
           g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
           g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
-
-          page_left = SONG_DATA_SIZE;
-          destination = SONG_BASE;
+          offset = 0;
       }
   }
 
   g_player_interface->file_close();
-
-  return true;
+  return true;  
 }
 
 /* =========================================================

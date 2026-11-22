@@ -10,6 +10,9 @@
 #include "page_mapping.h"
 #include "dialog.h"
 
+#define READ_BUFFER       ((uint8_t*)0xC000)
+#define READ_BUFFER_SIZE  0x1000
+
 static bool g_file_open = false;
 static uint32_t g_file_position = 0;
 static uint32_t g_file_size = 0;
@@ -162,16 +165,61 @@ uint16_t player_host_file_read(void * const destination, const uint16_t length)
   return 0;
 }
 
+// Read file data into the currently active song data segment at SONG_BASE + offset.
+// On the primary segment this reads directly. On other mapper segments the data
+// goes through READ_BUFFER first, since DOS2 can't read into non-primary segments.
+// The length is clamped to the end of the segment. Returns the bytes read.
 uint16_t player_host_file_read_to_segment(const uint16_t offset, const uint16_t length)
 {
+  uint16_t total = 0;
+  uint16_t remaining = length;
   uint16_t bytes_read = 0;
 
-  // TODO: read buffered when not on primary mapper
+  if (!g_file_open || !length || offset >= SONG_DATA_SIZE)
+  {
+    return 0;
+  }
 
-  if(dos2_read(SONG_BASE + offset, length, &bytes_read) == _OK)
-    return bytes_read;
+  // Never write past the end of the segment
+  if (remaining > SONG_DATA_SIZE - offset)
+  {
+    remaining = SONG_DATA_SIZE - offset;
+  }
 
-  return 0;
+  if (player_host_memory_is_primary_segment_active())
+  {
+    if (dos2_read(SONG_BASE + offset, remaining, &bytes_read) == _OK)
+    {
+      g_file_position += bytes_read;
+      return bytes_read;
+    }
+    return 0;
+  }
+
+  while (remaining > 0)
+  {
+    const uint16_t chunk = (remaining < READ_BUFFER_SIZE) ? remaining : READ_BUFFER_SIZE;
+
+    bytes_read = 0;
+    if (dos2_read(READ_BUFFER, chunk, &bytes_read) != _OK || bytes_read == 0)
+    {
+      break;
+    }
+
+    memcpy(SONG_BASE + offset + total, READ_BUFFER, bytes_read);
+
+    g_file_position += bytes_read;
+    total += bytes_read;
+    remaining -= bytes_read;
+
+    // Short read means end of file
+    if (bytes_read < chunk)
+    {
+      break;
+    }
+  }
+
+  return total;
 }
 
 // Bind the player interface functions to the global player interface structure

@@ -8,6 +8,7 @@ static uint16_t g_total_segments = 0;
 static uint8_t g_player_memory_active = 0;
 static uint8_t g_next_segment_index = 1;
 static uint8_t g_allocated_segment_count = 0;
+static uint8_t g_active_segment = 0;
 static dos2_mapper_handle_t g_segments[MAPPER_MAX_SEGMENTS];
 
 uint16_t player_host_total_segment_count(void)
@@ -36,7 +37,13 @@ uint8_t player_host_memory_allocate_segment(void)
 
 void player_host_memory_activate_segment(const uint8_t index)
 { 
-  dos2_mapper_put_p2(g_segments[index]);
+  g_active_segment = index;
+  dos2_mapper_put_p2(g_segments[g_active_segment]);
+}
+
+bool player_host_memory_is_primary_segment_active(void)
+{
+  return MAPPER_SLOT(g_segments[g_active_segment]) == dos2_mapper_get_primary_slot();
 }
 
 void player_host_memory_free_segments(void)
