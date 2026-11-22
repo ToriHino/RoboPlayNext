@@ -9,11 +9,12 @@
 #include "opll.h"
 #include "vis_hooks.h"
 
+#include "moonsound/MoonSound.h"
 #include "msx_music/MSX-MUSIC.h"
 #include "MSX-MUSIC_internal.h"
 
 /* ------------------------------------------------------------------ */
-/* Write to a MSX-MUSIC register.                                     */
+/* Write direct to a MSX-MUSIC register.                              */
 /* ------------------------------------------------------------------ */
 void msx_music_write_register_internal(const uint8_t reg, const uint8_t value)
 {
@@ -29,11 +30,28 @@ void msx_music_write_register_internal(const uint8_t reg, const uint8_t value)
   __endasm;
 }
 
+/* ------------------------------------------------------------------ */
+/* Write a MSX-MUSIC register.                                        */
+/* ------------------------------------------------------------------ */
 void msx_music_write_register(const uint8_t reg, const uint8_t value)
 {
-  if (g_msx_devices_availability.msx_music_available)
+  VIS_OPLL(reg, value);
+  msx_music_write_register_internal(reg, value);
+}
+
+/* ------------------------------------------------------------------ */
+/* Write to a MSX-MUSIC register, redirect percussion to OPL4 WAVE    */
+/* ------------------------------------------------------------------ */
+void msx_music_write_register_with_wave(const uint8_t reg, const uint8_t value)
+{
+  VIS_OPLL(reg, value);
+
+  if (reg == OPLL_REG_RHYTHM_MODE)
   {
-    VIS_OPLL(reg, value);
+    moonsound_write_percussion_to_wave(value);
+  }
+  else
+  {
     msx_music_write_register_internal(reg, value);
   }
 }

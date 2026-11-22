@@ -79,7 +79,7 @@ void msx_audio_stop_timer(void)
 /* ------------------------------------------------------------------ */
 /* Read the MSX-AUDIO status register.                                */
 /* ------------------------------------------------------------------ */
-uint8_t msx_audio_read_status(void)
+uint8_t msx_audio_read_status_register(void)
 {
   if (!g_msx_devices_availability.msx_audio_available)
   {
@@ -101,9 +101,9 @@ void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value)
     return;
   }
 
-  VIS_OPL0(reg, value);
-
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
+
+  VIS_OPL0(reg, value);
 
   msx_audio_write_register_internal(reg, value);
 }
@@ -146,7 +146,7 @@ void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK);
   for(uint16_t i = 0; i < size; i++)
   {
-    while(!(msx_audio_read_status() & OPL_STATUS_BUF_RDY_BIT));
+    while(!(msx_audio_read_status_register() & OPL_STATUS_BUF_RDY_BIT));
     msx_audio_write_register_internal(OPL_ADPCM_DATA, data[i]);
   }
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_MASK_EDS_BIT | OPL_TIMER2_MASK | OPL_TIMER1_MASK | OPL_MASKBUF_RDY);

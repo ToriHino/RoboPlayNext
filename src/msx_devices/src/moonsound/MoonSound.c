@@ -12,6 +12,8 @@
 
 #include "vis_hooks.h"
 
+#include "yrw801.h"
+
 #include "opl.h"
 #include "opl_timer.h"
 #include "config.h"
@@ -25,16 +27,44 @@
 #define OPL4_WAIT    while(moonsound_status_reg & 0x01);
 #define OPL4_WAIT_LD while(moonsound_status_reg & 0x02);
 
-static int8_t  g_stereo_detune = 0;
-static uint8_t g_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];         /* last A0+n written by the player */
-static uint8_t g_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];        /* last B0+n written by the player */
-static uint8_t g_sent_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];    /* what chip 1 currently holds */
-static uint8_t g_sent_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];
+#define OPL_WAVE_DRUM_VOLUME  8
+#define NR_OF_PERCUSSION_TO_WAVE_DRUMS  5
+
+static uint8_t g_prev_drums;
+static uint8_t g_drum_att[NR_OF_PERCUSSION_TO_WAVE_DRUMS]; /* OPLL attenuation 0-15 */
+
+/* ------------------------------------------------------------------ */
+/* FM Percussion to WAVE presets                                      */
+/* ------------------------------------------------------------------ */
+
+const YRW801_REGION_DATA fm_to_wave_drums[NR_OF_PERCUSSION_TO_WAVE_DRUMS] =
+{
+  /* BASE DRUM */
+  {0x23, 0x23, {0x011,4098,100, 0,0,0x00,0xea,0x00,0xf0,0x16,0x06,0x0}},    // YRW801: Accoustic Bass Drum
+
+  /* SNARE DRUM*/
+  {0x26, 0x26, {0x0d1,4298,100, 0,0,0x00,0xd6,0x00,0xf0,0x05,0x05,0x0}},    // YRW801: Accoustic Snare
+
+  /* TOM_TOM */
+  {0x2f, 0x2f, {0x0c7,5185,100, 2,0,0x00,0xe0,0x00,0xf6,0x17,0x07,0x0}},    // YRW801: LoW-Mid Tom
+
+  /* TOP_CYMBAL */
+  {0x34, 0x34, {0x07a,3009,100,-2,0,0x00,0xea,0x00,0xf2,0x15,0x05,0x0}},    // YRW801: Chinese Cymbal
+
+  /* HIGH HAT */
+  {0x2a, 0x2a, {0x079,6160,100, 2,0,0x00,0xe0,0x00,0xf5,0x19,0x09,0x0}},    // YRW801: Closed Hi Hat
+};
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
 OPL_MODE g_opl_mode = OPL_MODE_OPL4;
+
+static int8_t  g_stereo_detune = 0;
+static uint8_t g_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];         /* last A0+n written by the player */
+static uint8_t g_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];        /* last B0+n written by the player */
+static uint8_t g_sent_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];    /* what chip 1 currently holds */
+static uint8_t g_sent_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];
 
 /* ------------------------------------------------------------------ */
 /* Internal helper function to write directly to an OPL4 register in  */
@@ -157,9 +187,9 @@ void moonsound_write_fm_register_array_0(const uint8_t reg, const uint8_t value)
     return;
   }
 
-  VIS_OPL0(reg, value);
-
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
+
+  VIS_OPL0(reg, value);
 
   moonsound_write_register_array_0_internal(reg, value);
 }
@@ -192,9 +222,9 @@ void moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value)
     return;
   }
 
-  if (reg < OPL_REG_AM_VIB && reg != OPL_REG_CONNECTION_SELECT) return;
-
   VIS_OPL1(reg, value);
+
+  if (reg < OPL_REG_AM_VIB && reg != OPL_REG_CONNECTION_SELECT) return;
 
   moonsound_write_register_array_1_internal(reg, value);
 }
@@ -213,6 +243,54 @@ uint8_t moonsound_read_fm_register_array_1(const uint8_t reg)
 
   OPL4_WAIT
   return moonsound_fm_data_array_1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Write to a Wave register.                                          */
+/* ------------------------------------------------------------------ */
+void moonsound_write_wave_register(const uint8_t reg, const uint8_t value)
+{
+  if (g_msx_devices_availability.moonsound_available)
+  {
+    VIS_OPL4W(reg, value);
+    moonsound_write_wave_register_internal(reg, value);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Read from a Wave register.                                         */
+/* ------------------------------------------------------------------ */
+uint8_t moonsound_read_wave_register(const uint8_t reg)
+{
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return 0;
+  }
+
+  moonsound_wave_reg = reg;
+
+  OPL4_WAIT
+  return moonsound_wave_data;
+}
+
+/* ------------------------------------------------------------------ */
+/* Stream 'size' bytes of sample data into OPL4 wave memory starting  */ 
+/* at the current address pointer.                                    */
+/* ------------------------------------------------------------------ */
+void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size)
+{
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return;
+  }
+
+  moonsound_wave_reg = OPL_WAVE_MEMORY_DATA;
+
+  OPL4_WAIT;
+  for (uint16_t i = 0; i < size; i++)
+  {
+    moonsound_wave_data = data[i];
+  }
 }
 
 /* -------------------------------------------------------------------------
@@ -317,51 +395,66 @@ void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
   }
 }
 
+/* -------------------------------------------------------------------------
+ * FM Percussion to OPL4 WAVE
+ * ---------------------------------------------------------------------- */
 
-/* ------------------------------------------------------------------ */
-/* Write to a Wave register.                                          */
-/* ------------------------------------------------------------------ */
-void moonsound_write_wave_register(const uint8_t reg, const uint8_t value)
+static void moonsound_drum_apply_volume(const uint8_t ch)
 {
-  if (g_msx_devices_availability.moonsound_available)
+  uint16_t tl = OPL_WAVE_DRUM_VOLUME + ((uint16_t)g_drum_att[ch] << 3);
+  if (tl > 127) tl = 127;
+  moonsound_write_wave_register(0x50 + ch, (uint8_t)((tl << 1) | 0x01));
+}
+
+/* Call from msx_music_write_register for OPLL regs 0x36-0x38 */
+void moonsound_percussion_to_wave_volume(const uint8_t reg, const uint8_t value)
+{
+  switch (reg)
   {
-    VIS_OPL4W(reg, value);
-    moonsound_write_wave_register_internal(reg, value);
+    case 0x36: g_drum_att[0] = value & 0x0F;                                   /* BD  */
+               moonsound_drum_apply_volume(0); break;
+    case 0x37: g_drum_att[4] = value >> 4;   g_drum_att[1] = value & 0x0F;     /* HH, SD */
+               moonsound_drum_apply_volume(4); moonsound_drum_apply_volume(1); break;
+    case 0x38: g_drum_att[2] = value >> 4;   g_drum_att[3] = value & 0x0F;     /* TOM, TCY */
+               moonsound_drum_apply_volume(2); moonsound_drum_apply_volume(3); break;
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Read from a Wave register.                                         */
-/* ------------------------------------------------------------------ */
-uint8_t moonsound_read_wave_register(const uint8_t reg)
+void moonsound_percussion_to_wave_init(void)
 {
-  if (!g_msx_devices_availability.moonsound_available)
+  g_prev_drums = 0;
+  for (uint8_t ch = 0; ch < NR_OF_PERCUSSION_TO_WAVE_DRUMS; ch++)
   {
-    return 0;
+    g_drum_att[ch] = 0;
+    moonsound_write_wave_register(0x68 + ch, 0);                      /* key off */
+    moonsound_write_wave_register(0x20 + ch, fm_to_wave_drums[ch].wave_data.tone >> 8);
+    moonsound_write_wave_register(0x08 + ch, fm_to_wave_drums[ch].wave_data.tone & 0xff);
+    OPL4_WAIT_LD
+    moonsound_write_wave_register(0x38 + ch, 0);                      /* octave 0, fnum 0 */
+    moonsound_drum_apply_volume(ch);
+    moonsound_write_wave_register(0x98 + ch, fm_to_wave_drums[ch].wave_data.reg_attack_decay1);
+    moonsound_write_wave_register(0xB0 + ch, fm_to_wave_drums[ch].wave_data.reg_level_decay2);
+    moonsound_write_wave_register(0xC8 + ch, fm_to_wave_drums[ch].wave_data.reg_release_correction);
+    moonsound_write_wave_register(0xE0 + ch, fm_to_wave_drums[ch].wave_data.reg_tremolo);
   }
-
-  moonsound_wave_reg = reg;
-
-  OPL4_WAIT
-  return moonsound_wave_data;
 }
 
-/* ------------------------------------------------------------------ */
-/* Stream 'size' bytes of sample data into OPL4 wave memory starting  */ 
-/* at the current address pointer.                                    */
-/* ------------------------------------------------------------------ */
-void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size)
+void moonsound_write_percussion_to_wave(const uint8_t value)
 {
-  if (!g_msx_devices_availability.moonsound_available)
-  {
-    return;
-  }
+  static const uint8_t opl_drum_bits[NR_OF_PERCUSSION_TO_WAVE_DRUMS] = { 0x10, 0x08, 0x04, 0x02, 0x01 };
 
-  moonsound_wave_reg = OPL_WAVE_MEMORY_DATA;
+  const uint8_t drums     = (value & 0x20) ? (value & 0x1F) : 0;  /* rhythm mode gates the bits */
+  const uint8_t triggered = drums & (uint8_t)~g_prev_drums;       /* rising edges only */
+  g_prev_drums = drums;
 
-  OPL4_WAIT;
-  for (uint16_t i = 0; i < size; i++)
+  if (!triggered) return;
+
+  for (uint8_t ch = 0; ch < NR_OF_PERCUSSION_TO_WAVE_DRUMS; ch++)
   {
-    moonsound_wave_data = data[i];
+    if (triggered & opl_drum_bits[ch])
+    {
+      moonsound_write_wave_register(0x68 + ch, 0);      /* restart the sample */
+      moonsound_write_wave_register(0x68 + ch, 0x80);   /* key on, pan centre */
+    }
   }
 }

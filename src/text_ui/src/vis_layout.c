@@ -11,6 +11,8 @@
 #include "vis_layout.h"
 #include "vis_log.h"
 
+#include "config.h"
+
 #define AUDIO_TYPE_BIT(type)   ((uint16_t)1 << (type))
 
 static void vis_add_group(vis_group_t *layout, uint8_t *count,
@@ -60,7 +62,7 @@ uint8_t vis_build_layout(vis_group_t *layout)
 
   if (g_audio_selection.opll_backend != OPLL_BACKEND_NONE &&
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPLL)))
-    vis_add_group(layout, &count, VIS_OPLL_BASE, 14, VIS_DITHER, "OPLL", VIS_LBL_OPLL);
+    vis_add_group(layout, &count, VIS_OPLL_BASE, 14, VIS_DITHER, g_config.percussion_to_wave? "OPLL+OPL4 WAVE" : "OPLL", VIS_LBL_OPLL);
 
   if (g_audio_selection.opm_backend != OPM_BACKEND_NONE &&
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPM)))

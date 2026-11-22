@@ -9,6 +9,14 @@
 #include "player_interface.h"
 #include "pro.h"
 
+#define SONG_END (SONG_BASE + SONG_DATA_SIZE)
+
+#define NR_OF_CUSTOM_INSTRUMENTS \
+  (sizeof(g_pro_header.original_instruments) / sizeof(g_pro_header.original_instruments[0]))
+ 
+#define NR_OF_INSTRUMENT_VOLUMES \
+  (sizeof(g_pro_header.instrument_volumes) / sizeof(g_pro_header.instrument_volumes[0]))
+
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
@@ -20,7 +28,7 @@
  * ========================================================= */
 const char* get_player_info(void)
 {
-  return "Pro-Tracker player V1.0 by RoboSoft";
+  return "Pro-Tracker player V1.1 by RoboSoft";
 }
 
 /* =========================================================
@@ -82,8 +90,11 @@ float get_refresh_rate(void)
  * Loads the specified PRO file.
  * Returns true on success, false on failure.
  * ========================================================= */
-bool load(const char* const file_name)
+bool load(const char* file_name)
 {
+  // Set used audio to OPLL
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPLL);
+
   g_player_interface->file_open(file_name);
 
   // First read and check the header
@@ -94,29 +105,26 @@ bool load(const char* const file_name)
     return false;
   }
 
-  // Set used audio to OPLL
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPLL);
-
+  if(g_pro_header.song_length == 0 || g_pro_header.song_length > MAX_SONG_LENGTH)
+  {
+    g_player_interface->file_close();
+    return false;
+  }
+ 
   // Read pattern list
   g_player_interface->file_read(g_pattern_list, g_pro_header.song_length);
-
   // Read rest of the song data
-  bool result = g_player_interface->stream_read_from_file(0);
-
+    g_player_interface->file_read(SONG_BASE, SONG_DATA_SIZE);
   g_player_interface->file_close();
 
   // Update song name and author
-  if(result)
-  {
-    strncpy(g_song_name, g_pro_header.song_name, SONG_NAME_LENGTH);
-    g_song_name[SONG_NAME_LENGTH] = '\0';
+  strncpy(g_song_name, g_pro_header.song_name, SONG_NAME_LENGTH);
+  g_song_name[SONG_NAME_LENGTH] = '\0';
 
-    strncpy(g_author, g_pro_header.author, AUTHOR_LENGTH);
-    g_author[AUTHOR_LENGTH] = '\0';
-  }
+  strncpy(g_author, g_pro_header.author, AUTHOR_LENGTH);
+  g_author[AUTHOR_LENGTH] = '\0';
 
-  return result;
-
+  return true;
 }
 
 /* =========================================================
@@ -129,8 +137,10 @@ void rewind(const uint8_t subsong)
   // No subsongs supported for this format
   subsong;
 
-  g_speed = g_pro_header.speed;
+  g_speed = g_pro_header.speed ? g_pro_header.speed : 1;
   g_speed_count = g_speed;
+
+  g_song_ended = false;
 
   g_transpose = 0;
 
@@ -141,13 +151,15 @@ void rewind(const uint8_t subsong)
   // Set initial instruments on all channels
   for(uint8_t i = 0; i < NR_OF_FM_CHANNELS; i++)
   {
-      set_instrument_data(i, g_pro_header.start_instruments[i]);
-      g_channel_data[i].slide_data.type = SLIDE_TYPE_OFF;
+    set_instrument_data(i, g_pro_header.start_instruments[i]);
+    g_channel_data[i].slide_data.value = 0;
+    g_channel_data[i].slide_data.remainder = 0;
+    g_channel_data[i].slide_data.type = SLIDE_TYPE_OFF;
 
-      g_channel_data[i].flip_data.counter = 0;
-      g_channel_data[i].flip_data.value = 0;
+    g_channel_data[i].flip_data.counter = 0;
+    g_channel_data[i].flip_data.value = 0;
 
-      g_channel_data[i].pitch_value = 0;
+    g_channel_data[i].pitch_value = 0;
   }
 
   // Update for  initial instruments and frequencies
@@ -176,6 +188,9 @@ void rewind(const uint8_t subsong)
   {
     g_speed_count = 0;
 
+    // The last line has now been played for its full duration
+    if(g_song_ended) return false;
+
     // Stop all slides
     for(uint8_t i = 0; i < NR_OF_FM_CHANNELS; i++)
       g_channel_data[i].slide_data.type = SLIDE_TYPE_OFF;
@@ -186,8 +201,8 @@ void rewind(const uint8_t subsong)
     g_line_count++;
     if(g_line_count >= NR_OF_LINES)
     {
-      // Did we reach the end of the song?
-      if(!next_pattern()) return false;
+      // End of the song: play this last line, then stop at the next line
+      if(!next_pattern()) g_song_ended = true;
     }
 
     // Play new pattern line for all cahnnels
@@ -202,32 +217,45 @@ void rewind(const uint8_t subsong)
 
     // Handle the command on this line
     uint8_t value = g_line_buffer[7];
-    switch(command)
+   switch(command)
     {
       case 0x0F:
         set_speed(value);
         break;
-      case 0x0E:  
+      case 0x0E:
         // Timer byte
         break;
       case 0x0D:
         set_drum_volumes(value);
         break;
-      case 0x0C:  
+      case 0x0C:
         // CAPS led
         break;
       case 0x0B:
         g_pattern_index = value - 1;
-        next_pattern();
+        g_song_ended = !next_pattern();
         break;
       case 0x0A:
-        next_pattern();
+        // Note: when this is on the last line of a pattern, the line counter
+        // has already advanced to the next pattern, so this skips one
+        // pattern. This matches the original player. To avoid it, use
+        // "if(g_line_count && !next_pattern()) return false;" instead.
+         if(!next_pattern()) g_song_ended = true;
         break;
       case 0x09:
         if(value > 0x0F)
           g_transpose = ~(value & 0x0F) + 1;
         else
-          g_transpose = value &0x0F;
+          g_transpose = value & 0x0F;
+        break;
+      default:
+        // Commands 0x01 - 0x08 set a byte of the custom instrument.
+        // Command 0 means "no command" and must not touch anything.
+        if(command >= 1 && command <= INSTRUMENT_LENGTH)
+        {
+          g_original_instrument[command - 1] = value;
+          flag_custom_instrument_update();
+        }
         break;
     }
 
@@ -245,7 +273,7 @@ void rewind(const uint8_t subsong)
 /* =========================================================
  * Support functions
  * ========================================================= */
-
+ 
 /*
  * Advances to the next pattern
  */
@@ -255,20 +283,18 @@ bool next_pattern(void)
   if(g_pattern_index >= g_pro_header.song_length) 
     return false;
 
-  g_player_interface->stream_seek(0);
-  uint16_t pattern_data = 0;
-
+  g_pattern_data = SONG_BASE;
   for(uint8_t i = 0; i < g_pattern_list[g_pattern_index]; i++)
   {
-    uint16_t pattern_size = g_player_interface->stream_read_u16();
+    uint16_t offset = *g_pattern_data++;
+    offset += 256 * (uint16_t)*g_pattern_data++;
 
-    pattern_data = pattern_data + pattern_size + PATTERN_SIZE_BYTES;
-    g_player_interface->stream_seek(pattern_data);
+    g_pattern_data += offset;
+    if(g_pattern_data + PATTERN_SIZE_BYTES > SONG_END) return false;
   }
 
   /* Skip pattern size bytes */
-  pattern_data += PATTERN_SIZE_BYTES;
-  g_player_interface->stream_seek(pattern_data);
+  g_pattern_data += PATTERN_SIZE_BYTES;
 
   g_toggle = false;
   g_count = 0;
@@ -282,29 +308,24 @@ bool next_pattern(void)
  */
 void unpack_line(void)
 {
-  memset(g_line_buffer, 0x00, LINE_SIZE);
-
   uint8_t index = 0;
-  while(index < LINE_SIZE)
+  do
   {
-    if(g_player_interface->stream_at_end())
-      break;
-
     if(!g_count)
     {
       g_toggle = !g_toggle;
-      g_count = g_player_interface->stream_read_u8();
+      g_count = *g_pattern_data++;
     }
 
     if(g_count)
     {
       if(g_toggle)
       {
-        // Data bytes
+        /* Data bytes */
         do
         {
-          g_line_buffer[index++] = g_player_interface->stream_read_u8();
-          g_count--;
+            g_line_buffer[index++] = *g_pattern_data++;
+            g_count--;
         } while(g_count && (index < LINE_SIZE));
       }
       else
@@ -317,7 +338,7 @@ void unpack_line(void)
         } while(g_count && (index < LINE_SIZE));
       }
     }
-  }
+  } while(index < LINE_SIZE);
 }
 
 /*
@@ -462,20 +483,31 @@ void activate_instrument(uint8_t channel)
  */
 void set_instrument_data(uint8_t channel, uint8_t instrument)
 {
+  if(instrument == 0 || instrument > NR_OF_INSTRUMENT_VOLUMES)
+    return;
+ 
+  // Custom instruments follow the built in voice patches
+  if(instrument > NR_OF_VOICE_PATCHES &&
+     (uint8_t)(instrument - (NR_OF_VOICE_PATCHES + 1)) >= NR_OF_CUSTOM_INSTRUMENTS)
+    return;
+ 
   g_channel_data[channel].instrument_data.update = true;
   note_off(channel);
-
-  uint8_t volume = g_pro_header.instrument_volumes[instrument - 1];
-  g_channel_data[channel].instrument_data.volume = volume;
-
-  // If this is a custom instrument, set all the user tone values
+ 
+  g_channel_data[channel].instrument_data.volume =
+    g_pro_header.instrument_volumes[instrument - 1] & 0x0F;
+ 
   if(instrument > NR_OF_VOICE_PATCHES)
   {
+    // Custom instrument: copy the user tone definition
     g_channel_data[channel].instrument_data.instrument = 0;
-
+ 
     instrument -= (NR_OF_VOICE_PATCHES + 1);
     for(uint8_t i = 0; i < INSTRUMENT_LENGTH; i++)
       g_original_instrument[i] = g_pro_header.original_instruments[instrument][i];
+ 
+    // The user tone is shared, so refresh every channel that uses it
+    flag_custom_instrument_update();
   }
   else
   {
@@ -484,12 +516,27 @@ void set_instrument_data(uint8_t channel, uint8_t instrument)
 }
 
 /*
+* The OPLL has a single user tone, so when its definition changes, all
+* channels that use it must have their registers rewritten.
+*/
+void flag_custom_instrument_update(void)
+{
+  for(uint8_t i = 0; i < NR_OF_FM_CHANNELS; i++)
+  {
+    if(g_channel_data[i].instrument_data.instrument == 0)
+      g_channel_data[i].instrument_data.update = true;
+  }
+}
+
+/*
  * Updates the FM drums volumes.
  */
 void set_drum_volumes(uint8_t volume)
 {
+  volume &= 0x0F;
+ 
   OPLL_WRITE(OPLL_REG_RHYTHM_MODE, 0x00);
-
+ 
   uint8_t value = ~(((volume << 4) & 0xF0) | volume);
   OPLL_WRITE(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_BASSDRUM), value);
   OPLL_WRITE(OPLL_REG_INST_VOLUME(OPLL_RHYTHM_SNARE_TOMTOM), value);
@@ -556,20 +603,19 @@ void stop_note(uint8_t channel)
 void note_on(uint8_t channel, uint8_t note)
 {
   stop_note(channel);
-  
-  note--;
-  note += g_transpose;
-
-  while(note > NOTE_ON) note -= NOTE_ON;
-
+ 
+  int16_t n = (int16_t)(note - 1) + (int8_t)g_transpose;
+ 
+  while(n < 0)         n += 12;
+  while(n >= NOTE_ON)  n -= 12;
+ 
+  note = (uint8_t)n;
+ 
   g_channel_data[channel].note = note;
   g_channel_data[channel].frequency.low = g_frequency_table[note].low;
   g_channel_data[channel].frequency.high = g_frequency_table[note].high | OPLL_KEYON_BIT;
 }
 
-/*
- * Sets note to off on a channel.
- */
 void note_off(uint8_t channel)
 {
   g_channel_data[channel].frequency.high &= OPLL_KEYOFF_MASK;

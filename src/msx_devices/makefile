@@ -1,4 +1,5 @@
 LIB := msx_devices.lib
+EXTRA_CFLAGS += -I ../data/include
 EXTRA_CFLAGS += -I ../support/include
 EXTRA_CFLAGS += -I ../support/config/include
 EXTRA_CFLAGS += -I ../platform/slot-detection/include

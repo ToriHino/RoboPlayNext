@@ -1,8 +1,11 @@
 #include "timers.h"
 
 #include "opl.h"
-#include "msx_audio/MSX-AUDIO.h"
+#include "opm.h"
 #include "moonsound/MoonSound.h"
+#include "msx_audio/MSX-AUDIO.h"
+#include "sfg/SFG-0x.h"
+
 
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
@@ -11,30 +14,15 @@
 static TIMER_BACKEND timers_select_backend(void)
 {
   if (g_msx_devices_availability.moonsound_available)
-  {
     return TIMER_BACKEND_MOONSOUND;
-  }
 
   if (g_msx_devices_availability.msx_audio_available)
-  {
     return TIMER_BACKEND_MSX_AUDIO;
-  }
+
+   if (g_msx_devices_availability.sfg_available)
+    return TIMER_BACKEND_SFG;
 
   return TIMER_BACKEND_NONE;
-}
-
-/* Read the underlying OPL status register (backend-specific). */
-static uint8_t timers_read_status(void)
-{
-  switch (timers_select_backend())
-  {
-    case TIMER_BACKEND_MSX_AUDIO:
-      return msx_audio_read_status();
-    case TIMER_BACKEND_MOONSOUND:
-      return moonsound_read_status_register();
-    default:
-      return 0x00;
-  }
 }
 
 /* Configure timer to fire at the given refresh rate in Hz. */
@@ -44,12 +32,14 @@ void timers_set_refresh(uint16_t deci_hz)
 
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_set_timer(deci_hz);
-      break;
     case TIMER_BACKEND_MOONSOUND:
       moonsound_set_timer(deci_hz);
       break;
+    case TIMER_BACKEND_MSX_AUDIO:
+      msx_audio_set_timer(deci_hz);
+      break;
+    case TIMER_BACKEND_SFG:
+      sfg_set_timer(deci_hz);
     default:
       break;
   }
@@ -69,10 +59,12 @@ bool timers_next_tick_occurred(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MSX_AUDIO:
-      return (msx_audio_read_status() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
     case TIMER_BACKEND_MOONSOUND:
       return (moonsound_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
+    case TIMER_BACKEND_MSX_AUDIO:
+      return (sfg_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
+    case TIMER_BACKEND_SFG:
+      return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
     default:
       return false;
   }
@@ -83,12 +75,14 @@ bool timers_next_tick_occurred(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_reset_timer_flag();
-      break;
     case TIMER_BACKEND_MOONSOUND:
       moonsound_reset_timer_flag();
       break;
+    case TIMER_BACKEND_MSX_AUDIO:
+      msx_audio_reset_timer_flag();
+      break;
+    case TIMER_BACKEND_SFG:
+      sfg_reset_timer_flag();
     default:
       break;
   }
@@ -99,12 +93,14 @@ void timers_stop(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_stop_timer();
-      break;
     case TIMER_BACKEND_MOONSOUND:
       moonsound_stop_timer();
       break;
+    case TIMER_BACKEND_MSX_AUDIO:
+      msx_audio_stop_timer();
+      break;
+    case TIMER_BACKEND_SFG:
+      sfg_stop_timer();
     default:
       break;
   }

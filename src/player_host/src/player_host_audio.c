@@ -148,7 +148,7 @@ static const HOST_OPL_OPS g_opl_ops_msx_audio =
   msx_audio_read_fm_register,
   stub_write_register,
   stub_read_register,
-  msx_audio_read_status,
+  msx_audio_read_status_register,
   stub_write_register,
   stub_read_register,
   stub_write_data,
@@ -281,7 +281,10 @@ static void player_host_bind_opll(const OPLL_BACKEND backend)
 {
   if (backend == OPLL_BACKEND_MSX_MUSIC)
   {
-    g_player_interface->write_opll_fm_register = msx_music_write_register;
+    if(g_config.percussion_to_wave && g_msx_devices_availability.moonsound_available)
+      g_player_interface->write_opll_fm_register = msx_music_write_register_with_wave;
+    else
+      g_player_interface->write_opll_fm_register = msx_music_write_register;
   }
   else
   {
@@ -481,6 +484,9 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
     moonsound_write_fm_register_array_1(OPL_REG_CONNECTION_SELECT, 0);
     moonsound_stereo_init();
   }
+
+  if(g_config.percussion_to_wave)
+    moonsound_percussion_to_wave_init();
 
   if ((uint8_t)type <= AUDIO_TYPE_SID)
     g_audio_selection.declared_types |= (uint16_t)1 << type;

@@ -5,8 +5,8 @@
 #ifndef __PRO_H
 #define __PRO_H
 
- #include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* =========================================================
  * Constants
@@ -153,12 +153,14 @@ typedef struct
  * Player Globals
  * ========================================================= */
 
- PRO_HEADER g_pro_header;
+PRO_HEADER g_pro_header;
 
 char g_song_name[SONG_NAME_LENGTH + 1];
 char g_author[AUTHOR_LENGTH + 1];
 
 uint8_t g_pattern_list[MAX_SONG_LENGTH];
+
+bool g_song_ended;
 
 uint8_t g_speed;
 uint8_t g_speed_count;
@@ -192,6 +194,7 @@ void update_registers(void);
 void activate_instrument(uint8_t channel);
 
 void set_instrument_data(uint8_t channel, uint8_t instrument_number);
+void flag_custom_instrument_update(void);
 
 void set_drum_volumes(uint8_t volume);
 void set_drum_frequencies(void);

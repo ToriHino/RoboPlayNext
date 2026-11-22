@@ -28,10 +28,9 @@ bool msx_audio_present(void);
 void msx_audio_reset(void);
 void msx_audio_reset_timer_flag(void);
 void msx_audio_set_timer(const uint16_t deci_hz);
-
 void msx_audio_stop_timer(void);
-uint8_t msx_audio_read_status(void);
 
+uint8_t msx_audio_read_status_register(void);
 void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value);
 uint8_t msx_audio_read_fm_register(const uint8_t reg);
 

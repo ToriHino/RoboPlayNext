@@ -65,32 +65,32 @@ void sfg_reset(void)
 
   /* Key off first so later envelope and level writes cannot retrigger voices. */
   for (ch = 0; ch < OPM_FM_CHANNELS; ch++)
-    sfg_write_register(OPM_REG_KEY_ON, ch);
+    sfg_write_register_internal(OPM_REG_KEY_ON, ch);
 
   /* Disable routing and silence every operator before clearing its state. */
   for (ch = 0; ch < OPM_FM_CHANNELS; ch++)
-    sfg_write_register(OPM_REG_FEEDBACK_CONNECTION + ch, 0x00);
+    sfg_write_register_internal(OPM_REG_FEEDBACK_CONNECTION + ch, 0x00);
 
   for (slot = 0; slot < OPM_OPERATOR_SLOTS; slot++)
-    sfg_write_register(OPM_REG_TOTAL_LEVEL + slot, OPM_TOTAL_LEVEL_MAX);
+    sfg_write_register_internal(OPM_REG_TOTAL_LEVEL + slot, OPM_TOTAL_LEVEL_MAX);
 
-  sfg_write_register(OPM_REG_TEST, OPM_TEST_LFO_PHASE_RESET);
-  sfg_write_register(OPM_REG_TEST, 0x00);
+  sfg_write_register_internal(OPM_REG_TEST, OPM_TEST_LFO_PHASE_RESET);
+  sfg_write_register_internal(OPM_REG_TEST, 0x00);
 
-  sfg_write_register(OPM_REG_LFO_FREQUENCY, 0x00);
-  sfg_write_register(OPM_REG_PMD_AMD, OPM_PMD_AMD_AMD_RESET);
-  sfg_write_register(OPM_REG_PMD_AMD, OPM_PMD_AMD_PMD_RESET);
-  sfg_write_register(OPM_REG_CONTROL_LFO_WAVEFORM, 0x00);
+  sfg_write_register_internal(OPM_REG_LFO_FREQUENCY, 0x00);
+  sfg_write_register_internal(OPM_REG_PMD_AMD, OPM_PMD_AMD_AMD_RESET);
+  sfg_write_register_internal(OPM_REG_PMD_AMD, OPM_PMD_AMD_PMD_RESET);
+  sfg_write_register_internal(OPM_REG_CONTROL_LFO_WAVEFORM, 0x00);
 
-  sfg_write_register(OPM_REG_NOISE, 0x00);
+  sfg_write_register_internal(OPM_REG_NOISE, 0x00);
 
   /* Clear per-operator envelope and pitch state for deterministic reset. */
   for (slot = 0; slot < OPM_OPERATOR_SLOTS; slot++)
   {
-    sfg_write_register(OPM_REG_DETUNE_MULTIPLE + slot, 0x00);
-    sfg_write_register(OPM_REG_KEY_SCALE_ATTACK_RATE + slot, 0x00);
-    sfg_write_register(OPM_REG_AMS_DECAY1_RATE + slot, 0x00);
-    sfg_write_register(OPM_REG_DETUNE2_DECAY2_RATE + slot, 0x00);
-    sfg_write_register(OPM_REG_DECAY1_LEVEL_RELEASE_RATE + slot, 0x00);
+    sfg_write_register_internal(OPM_REG_DETUNE_MULTIPLE + slot, 0x00);
+    sfg_write_register_internal(OPM_REG_KEY_SCALE_ATTACK_RATE + slot, 0x00);
+    sfg_write_register_internal(OPM_REG_AMS_DECAY1_RATE + slot, 0x00);
+    sfg_write_register_internal(OPM_REG_DETUNE2_DECAY2_RATE + slot, 0x00);
+    sfg_write_register_internal(OPM_REG_DECAY1_LEVEL_RELEASE_RATE + slot, 0x00);
   }
 }

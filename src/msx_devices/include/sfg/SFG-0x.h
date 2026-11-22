@@ -22,6 +22,9 @@
 bool sfg_present(void);
 
 void sfg_reset(void);
+void sfg_reset_timer_flag(void);
+void sfg_set_timer(const uint16_t deci_hz);
+void sfg_stop_timer(void);
 
 uint8_t sfg_read_status_register(void);
 void sfg_write_register(const uint8_t reg, const uint8_t value);

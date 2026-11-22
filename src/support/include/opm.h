@@ -19,6 +19,22 @@
 #define OPM_REG_PMD_AMD                      0x19
 #define OPM_REG_CONTROL_LFO_WAVEFORM         0x1B
 
+/* Timer registers*/
+#define OPM_REG_CLKA1   0x10
+#define OPM_REG_CLKA2   0x11
+#define OPM_REG_CLKB    0x12
+#define OPM_REG_TIMER   0x14
+
+/* Timer masks */
+#define OPM_LOAD_A        0x01
+#define OPM_LOAD_B        0x02
+#define OPM_IRQEN_A       0x04
+#define OPM_IRQEN_B       0x08
+#define OPM_RESET_A       0x10
+#define OPM_RESET_B       0x20
+#define OPM_STATUS_MASK   0x03            /* timer A | timer B flags */
+
+
 /* Channel registers; add the channel number. */
 #define OPM_REG_FEEDBACK_CONNECTION          0x20
 #define OPM_REG_KEY_CODE                     0x28
