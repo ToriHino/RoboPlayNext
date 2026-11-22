@@ -26,7 +26,7 @@ bool player_host_file_exists(const char * const file_name)
   return dos2_find_first(ATTR_NONE, file_name) == _OK;
 }
 
-// Open a file for reading and initialize the stream state
+// Open a file for reading
 void player_host_file_open(const char * const file_name)
 {
   uint8_t filename_length = 0;

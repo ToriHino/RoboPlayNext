@@ -17,7 +17,6 @@
 #include "player_host_audio.h"
 #include "player_host_memory.h"
 #include "player_host_file.h"
-#include "player_host_stream.h"
 
 #include "page_mapping.h"
 #include "dialog.h"
@@ -58,7 +57,6 @@ void player_host_init(void)
 
 void player_host_reset(void)
 {
-  player_host_stream_reset();
   msx_devices_reset(&g_msx_devices_availability);
 
   page_mapping_reset_player_data_page();
@@ -239,7 +237,6 @@ bool player_host_load_player(const char* const song_name)
     player_host_memory_bind_player_interface();
     player_host_audio_bind_player_interface();
     player_host_file_bind_player_interface();
-    player_host_stream_bind_player_interface();
 
     g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
 

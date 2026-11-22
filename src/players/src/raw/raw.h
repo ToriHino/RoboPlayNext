@@ -39,12 +39,24 @@ typedef struct
   uint16_t clock;
 } RAW_HEADER;
 
+typedef struct 
+{
+  uint8_t parameter;
+  uint8_t command;
+} RAW_DATA;
+
 /* =========================================================
  * Player Globals
  * ========================================================= */
 
  static RAW_HEADER    g_raw_header;
 static RAW_OPL_TYPE  g_opl_type;
+
+uint8_t g_segment_list[256];
+uint8_t g_segment_index;
+
+RAW_DATA* g_song_data;
+uint16_t g_position;
 
 static uint16_t      g_delay_counter;
 static uint16_t      g_speed;
@@ -53,6 +65,8 @@ static bool          g_second_opl_selected;
 /* =========================================================
  * Function declarations
  * ========================================================= */
+
+void next_position(void);
 
 static RAW_OPL_TYPE  raw_detect_opl_type(void);
 

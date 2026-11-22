@@ -4,6 +4,9 @@
 
 #include <string.h>
 
+#define READ_BUFFER       0xC000
+#define READ_BUFFER_SIZE  0x1000
+
 #include "player_interface.h"
 #include "raw.h"
 
@@ -94,18 +97,47 @@ bool load(const char* const file_name)
   if(strncmp(g_raw_header.signature, "RAWADATA", sizeof(g_raw_header.signature)))
   {
     g_player_interface->file_close();
-    return false; /* Invalid file signature */
+    return false; // Invalid file signature
   }
 
-  /* Load the remainder of the file into the stream (length 0 = until EOF) */
-  bool result = g_player_interface->stream_read_from_file(0);
+  // The first segment is the one the host already activated for us
+  g_segment_index = 0;
+  g_segment_list[g_segment_index++] = g_player_interface->memory_get_initial_segment();
+
+  // Page the song data into mapper segments. Reading directly into a
+  // non-primary segment isn't possible, so go through a buffer.
+  uint8_t* destination = SONG_BASE;
+  uint16_t bytes_read;
+  do
+  {
+    bytes_read = g_player_interface->file_read((void*)READ_BUFFER, READ_BUFFER_SIZE);
+    if(!bytes_read) break;
+
+    // Start a new segment when this chunk would not fit
+    if(destination + bytes_read > SONG_BASE + SONG_DATA_SIZE)
+    {
+      g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
+      g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
+      destination = SONG_BASE;
+    }
+
+    memcpy(destination, (void*)READ_BUFFER, bytes_read);
+    destination += bytes_read;
+  } while(true);
+
+  // Terminate the stream with an end record (0xff 0xff)
+  if(destination + sizeof(RAW_DATA) > SONG_BASE + SONG_DATA_SIZE)
+  {
+    g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
+    destination = SONG_BASE;
+  }
+  *destination++ = 0xff;
+  *destination   = 0xff;
 
   g_player_interface->file_close();
 
-  if(!result) return false;
-
   g_speed = g_raw_header.clock;
-
   g_opl_type = raw_detect_opl_type();
 
   switch(g_opl_type)
@@ -128,7 +160,11 @@ void rewind(const uint8_t subsong)
   /* No subsongs supported for this format */
   subsong;
 
-  g_player_interface->stream_seek(0);
+  g_segment_index = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[g_segment_index]);
+  g_song_data = SONG_BASE;
+
+  g_position = 0;
 
   g_delay_counter = 0;
   g_speed = g_raw_header.clock;
@@ -144,56 +180,56 @@ void rewind(const uint8_t subsong)
  * ========================================================= */
 bool update(void)
 {
-  if(g_delay_counter) g_delay_counter--;
+  bool set_speed = false;
 
-  while(!g_delay_counter)
+  if(g_delay_counter)
   {
-    /* A record is 2 bytes: parameter (low byte), command (high byte) */
-    uint16_t record = g_player_interface->stream_read_u16();
+      g_delay_counter--;
+      return true;
+  }
 
-    /* stream_at_end() is true once we've read past the real data */
-    if(g_player_interface->stream_at_end()) return false;
-
-    uint8_t parameter = (uint8_t)record;
-    uint8_t command   = (uint8_t)(record >> 8);
-
-    switch(command)
+  do
+  {
+    set_speed = false;
+    switch(g_song_data[g_position].command)
     {
       case RAW_DELAY:
-        g_delay_counter = parameter;
+        g_delay_counter = g_song_data[g_position].parameter - 1;
         break;
 
       case RAW_CONTROL:
-        if(parameter == RAW_CONTROL_TYPE_CLOCK)
+        if(g_song_data[g_position].parameter == RAW_CONTROL_TYPE_CLOCK)
         {
-          /* The next record holds the new clock value */
-          g_speed = g_player_interface->stream_read_u16();
-          if(g_player_interface->stream_at_end()) return false;
+          set_speed = true;
+          next_position();
 
+          g_speed = g_song_data[g_position].parameter + ((uint16_t)g_song_data[g_position].command << 8);
           g_player_interface->update_refresh_rate();
         }
         else
         {
-          g_second_opl_selected = (parameter == RAW_CONTROL_TYPE_SECOND_OPL);
+          g_second_opl_selected = (g_song_data[g_position].parameter == RAW_CONTROL_TYPE_SECOND_OPL);
         }
         break;
 
       case RAW_END:
-        if(parameter == 0xff) return false;
+        if(g_song_data[g_position].parameter == 0xff) return false;
         break;
 
       default:
         if(g_second_opl_selected)
         {
-          if(command > 3) OPL_2_WRITE(command, parameter);
+          if(g_song_data[g_position].command > 3)
+            OPL_2_WRITE(g_song_data[g_position].command, g_song_data[g_position].parameter);
         }
         else
         {
-          if(command > 4) OPL_1_WRITE(command, parameter);
+          if(g_song_data[g_position].command > 4)
+            OPL_1_WRITE(g_song_data[g_position].command, g_song_data[g_position].parameter);
         }
-        break;
     }
-  }
+    next_position();
+  } while (g_song_data[g_position].command || set_speed);
 
   return true;
 }
@@ -203,10 +239,25 @@ bool update(void)
  * ========================================================= */
 
 /* ========================================================
+ * next_position
+ *
+ * Go to next position within the RAW stream
+ * ======================================================== */
+void next_position(void)
+{
+  g_position++;
+  if(g_position >= SONG_DATA_SIZE/2)
+  {
+    g_position = 0;
+    g_player_interface->memory_activate_segment(g_segment_list[++g_segment_index]);
+  }
+}
+
+/* ========================================================
  * raw_detect_opl_type
  *
- * Scan the start of the stream and return the most likely
- * hardware type. Leaves the stream rewound to the start.
+ * Scan the start of the song data and return the most likely
+ * hardware type. Leaves the player rewound to the start.
  * ======================================================== */
 static RAW_OPL_TYPE raw_detect_opl_type(void)
 {
@@ -215,15 +266,16 @@ static RAW_OPL_TYPE raw_detect_opl_type(void)
   bool second_seen = false;
   bool opl3_hint = false;
 
-  g_player_interface->stream_seek(0);
+  // Start at the first record of the first segment
+  g_segment_index = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[g_segment_index]);
+  g_song_data = SONG_BASE;
+  g_position = 0;
 
   while(examined++ < RAW_DETECT_MAX_RECORDS)
   {
-    uint16_t record = g_player_interface->stream_read_u16();
-    if(g_player_interface->stream_at_end()) break;
-
-    uint8_t parameter = (uint8_t)record;
-    uint8_t command   = (uint8_t)(record >> 8);
+    uint8_t parameter = g_song_data[g_position].parameter;
+    uint8_t command   = g_song_data[g_position].command;
 
     if(command == RAW_END && parameter == 0xff) break;
 
@@ -231,9 +283,8 @@ static RAW_OPL_TYPE raw_detect_opl_type(void)
     {
       if(parameter == RAW_CONTROL_TYPE_CLOCK)
       {
-        /* Skip the clock value record, it isn't a command */
-        g_player_interface->stream_read_u16();
-        if(g_player_interface->stream_at_end()) break;
+        // Skip the clock value record, it isn't a command
+        next_position();
       }
       else
       {
@@ -243,14 +294,20 @@ static RAW_OPL_TYPE raw_detect_opl_type(void)
     }
     else if(command != RAW_DELAY)
     {
-      /* OPL3 enable: bit 0 of register 0x05 in the second register bank (0x105) */
+      // OPL3 enable: bit 0 of register 0x05 in the second register bank (0x105)
       if(second_selected && command == 0x05 && (parameter & 0x01)) opl3_hint = true;
     }
+
+    next_position();
   }
 
-  g_player_interface->stream_seek(0);
+  // Leave the player in its rewound state
+  g_segment_index = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[g_segment_index]);
+  g_song_data = SONG_BASE;
+  g_position = 0;
 
-  if(opl3_hint)    return RAW_OPL_TYPE_OPL3;
-  if(second_seen)  return RAW_OPL_TYPE_DUAL_OPL2;
+  if(opl3_hint)   return RAW_OPL_TYPE_OPL3;
+  if(second_seen) return RAW_OPL_TYPE_DUAL_OPL2;
   return RAW_OPL_TYPE_OPL2;
 }

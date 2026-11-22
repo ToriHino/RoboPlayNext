@@ -68,14 +68,21 @@ static DRO2_HEADER g_dro2_header;
 
 static uint8_t g_code_map[256];
 
+static uint8_t g_segment_list[256];
+static uint8_t g_segment_index;
+
 static uint16_t g_delay_counter;
 static uint32_t g_index_pointer;
+
+static uint8_t *g_song_data;
 
 static bool g_high_opl_chip;
 
 /* =========================================================
  * Function declarations
  * ========================================================= */
+
+uint8_t get_next_data_byte(void);
 
 void handle_dro_1_update(void);
 void handle_dro_2_update(void);

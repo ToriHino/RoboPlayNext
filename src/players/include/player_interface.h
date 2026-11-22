@@ -191,51 +191,6 @@ typedef struct
   uint16_t (*file_read_to_segment)(uint16_t offset, const uint16_t length);
 
   /* -------------------------------------------------------------------------
-   * Stream handling — RoboPlay framework callbacks
-   * ---------------------------------------------------------------------- */
-
-   /*
-   * Reads bytes to a memory stream from the currently open file.
-   * 
-   * The player can use this read sequentially from the file to a memory stream. The data
-   * will become accesible as a stream of bytes in memory, hiding the underlying mechanism
-   * used by the framework to cache and access the data.
-   */
-  bool (*stream_read_from_file)(const uint32_t length);
-
-  /*
-   * Seek to a specific location in the byte stream
-   */
-  void (*stream_seek)(uint32_t position);
-
-  /*
-   * Read a byte from the stream at current location, location advances to next
-   */
-  uint8_t (*stream_read_u8)(void);
-
-  /*
-   * Read two byte from the stream at current location, location advances to next
-   */
-  uint16_t (*stream_read_u16)(void);
-
-  /*
-   * Peek byte from the stream at current location, location remains unchanged
-   */
-  uint8_t (*stream_peek_u8)(void);
-
-  /*
-   * Peek two bytes from the stream at current location, location remains unchanged
-   */
-  uint16_t (*stream_peek_u16)(void);
-
-  /*
-   * Returns true once the stream has been read past its actual end,
-   * i.e. stream_read_u8()/stream_read_u16() would return synthetic
-   * zero bytes rather than real file data from this point on.
-   */
-  bool (*stream_at_end)(void);
-
-  /* -------------------------------------------------------------------------
    * Direct memory handling — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
 
