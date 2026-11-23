@@ -10,7 +10,6 @@
 #include "mdx.h"
 
 #define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
 
 /* =========================================================
  * RoboPlay player interface
@@ -99,9 +98,10 @@ bool load(char *const file_name)
   g_pdx_filename  = g_empty_str;
 
   g_player_interface->file_open(file_name);
-  if (!load_file_data()) {
-      g_player_interface->file_close();
-      return false;
+  if (!load_file_data())
+  {
+    g_player_interface->file_close();
+    return false;
   }
   g_player_interface->file_close();
 
@@ -112,9 +112,10 @@ bool load(char *const file_name)
     * PCM channel simply stays unused (channels_init() checks
     * g_pdx_loaded to decide whether to activate it), exactly as
     * if the song had no PCM channel at all. */
-  if (g_pdx_filename[0] != '\0') {
-      ensure_pdx_extension(g_pdx_filename);
-      pdx_load(g_pdx_filename);
+  if (g_pdx_filename[0] != '\0')
+  {
+    ensure_pdx_extension(g_pdx_filename);
+    pdx_load(g_pdx_filename);
   }
 
   return true;
@@ -135,8 +136,8 @@ void rewind(const int8_t subsong)
   channels_init();
 
   /* Default Timer B value: 216, matching bpm_tempo=120 default 
-    * (256 - 78125/(16*120) = 216), until the song's own 0xFF tempo 
-    * command overrides it -- which MDX files do almost immediately. */
+   * (256 - 78125/(16*120) = 216), until the song's own 0xFF tempo 
+   * command overrides it -- which MDX files do almost immediately. */
   g_timer_b = 216u;
   g_player_interface->update_refresh_rate();
 }
@@ -228,9 +229,9 @@ static void update_effects_active(MDX_CHANNEL *ch)
 
 static void memory_activate_segment(uint8_t seg_index)
 {
-    if (g_current_segment == seg_index) return;
-    g_current_segment = seg_index;
-    g_player_interface->memory_activate_segment(g_segment_list[seg_index]);
+  if (g_current_segment == seg_index) return;
+  g_current_segment = seg_index;
+  g_player_interface->memory_activate_segment(g_segment_list[seg_index]);
 }
 
 /* =========================================================
@@ -240,102 +241,102 @@ static void memory_activate_segment(uint8_t seg_index)
 /* Read the byte at ptr without advancing it. */
 static uint8_t peek_byte(const MDX_PTR *ptr)
 {
-    memory_activate_segment(ptr->seg);
-    return *((uint8_t *)SONG_BASE_ADDRESS + ptr->ofs);
+  memory_activate_segment(ptr->seg);
+  return *((uint8_t *)SONG_BASE_ADDRESS + ptr->ofs);
 }
 
 /* Read the byte at ptr and advance it by one. */
 static uint8_t fetch_byte(MDX_PTR *ptr)
 {
-    uint8_t value = peek_byte(ptr);
-    ptr->ofs++;
-    if (ptr->ofs >= SONG_DATA_SIZE) {
-        ptr->ofs = 0;
-        ptr->seg++;
-    }
-    return value;
+  uint8_t value = peek_byte(ptr);
+  ptr->ofs++;
+  if (ptr->ofs >= SONG_DATA_SIZE)
+  {
+    ptr->ofs = 0;
+    ptr->seg++;
+  }
+  return value;
 }
 
 /* Read a big-endian 16-bit value, advancing ptr by 2 bytes. */
 static uint16_t fetch_uint16_local(MDX_PTR *ptr)
 {
-    uint16_t hi = fetch_byte(ptr);
-    uint16_t lo = fetch_byte(ptr);
-    return (uint16_t)((hi << 8) | lo);
+  uint16_t hi = fetch_byte(ptr);
+  uint16_t lo = fetch_byte(ptr);
+  return (uint16_t)((hi << 8) | lo);
 }
 
 /* Write a byte at ptr without advancing it */
 static void poke_byte(const MDX_PTR *ptr, uint8_t value)
 {
-    memory_activate_segment(ptr->seg);
-    *((uint8_t *)SONG_BASE_ADDRESS + ptr->ofs) = value;
+  memory_activate_segment(ptr->seg);
+  *((uint8_t *)SONG_BASE_ADDRESS + ptr->ofs) = value;
 }
 
 static void ptr_offset(const MDX_PTR *ptr, int32_t delta, MDX_PTR *out)
 {
-    int32_t abs_ofs = ((int32_t)ptr->seg << 14)                 /* seg * 0x4000 */
-                    + (int32_t)ptr->ofs
-                    + delta;
-    out->seg = (uint8_t)(abs_ofs >> 14);                        /* / 0x4000 */
-    out->ofs = (uint16_t)(abs_ofs & (SONG_DATA_SIZE - 1u));  /* % 0x4000 */
+  int32_t abs_ofs = ((int32_t)ptr->seg << 14)                 /* seg * 0x4000 */
+                  + (int32_t)ptr->ofs
+                  + delta;
+  out->seg = (uint8_t)(abs_ofs >> 14);                        /* / 0x4000 */
+  out->ofs = (uint16_t)(abs_ofs & (SONG_DATA_SIZE - 1u));     /* % 0x4000 */
 }
 
 static void ptr_advance(MDX_PTR *ptr, int32_t delta)
 {
-    MDX_PTR result;
-    ptr_offset(ptr, delta, &result);
-    ptr->seg = result.seg;
-    ptr->ofs = result.ofs;
+  MDX_PTR result;
+  ptr_offset(ptr, delta, &result);
+  ptr->seg = result.seg;
+  ptr->ofs = result.ofs;
 }
-
  
 bool pdx_note_on(uint8_t opl4_channel, uint8_t note)
 {
-    uint16_t wave_num_lo;
- 
-    if (note >= PDX_NUM_SAMPLES) return false;
-    wave_num_lo = g_pdx_header_slot[note];
-    if (wave_num_lo == 0xFFFFu) return false;
- 
-    /* wave_num_lo is the low 8 bits of the wave/instrument number
-     * assigned to this sample at load time (0x80-0xFF, since sample
-     * numbers start just past the YRW801 ROM bank). The high bit
-     * (always 1 for any RAM sample) is asserted separately as a
-     * hardcoded constant in the register 0x20 write below, so the
-     * full 9-bit wave number is never assembled here. */
- 
-    /* Required write order per OPL4 wave-channel programming:
-     * 1) octave + F-number high bits  (0x38+channel)
-     * 2) F-number low bits + wave-number MSB (0x20+channel)
-     * 3) wave-number low byte (0x08+channel) -- this write triggers
-     *    the actual instrument load, so it must come last. */
-    OPL_WAVE_WRITE(
-        (uint8_t)(0x38u + opl4_channel), PDX_REG_0x38);
- 
-    /* Bit 0 here is wave-number bit 8, which is always 1 for every
-     * valid PDX wave number (any RAM sample, 384-511, falls above the
-     * 256 boundary where that bit turns on) -- hardcoded rather than
-     * computed per note-on, matching mod.c's own set_sample_number()
-     * convention, which makes the same assumption for its own (also
-     * always-RAM-range) sample numbers. */
-    OPL_WAVE_WRITE(
-        (uint8_t)(0x20u + opl4_channel),
-        (uint8_t)(0x01u | ((PDX_FN << 1) & 0xFEu)));
- 
-    OPL_WAVE_WRITE(
-        (uint8_t)(0x08u + opl4_channel),
-        (uint8_t)(wave_num_lo & 0xFFu));
- 
-    g_player_interface->wait_for_opl_wave_load();
- 
-    OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x80u);
- 
-    return true;
+  uint16_t wave_num_lo;
+
+  if (note >= PDX_NUM_SAMPLES) return false;
+  wave_num_lo = g_pdx_header_slot[note];
+  if (wave_num_lo == 0xFFFFu) return false;
+
+  /* wave_num_lo is the low 8 bits of the wave/instrument number
+    * assigned to this sample at load time (0x80-0xFF, since sample
+    * numbers start just past the YRW801 ROM bank). The high bit
+    * (always 1 for any RAM sample) is asserted separately as a
+    * hardcoded constant in the register 0x20 write below, so the
+    * full 9-bit wave number is never assembled here. */
+
+  /* Required write order per OPL4 wave-channel programming:
+    * 1) octave + F-number high bits  (0x38+channel)
+    * 2) F-number low bits + wave-number MSB (0x20+channel)
+    * 3) wave-number low byte (0x08+channel) -- this write triggers
+    *    the actual instrument load, so it must come last. */
+  OPL_WAVE_WRITE(
+      (uint8_t)(0x38u + opl4_channel), PDX_REG_0x38);
+
+  /* Bit 0 here is wave-number bit 8, which is always 1 for every
+    * valid PDX wave number (any RAM sample, 384-511, falls above the
+    * 256 boundary where that bit turns on) -- hardcoded rather than
+    * computed per note-on, matching mod.c's own set_sample_number()
+    * convention, which makes the same assumption for its own (also
+    * always-RAM-range) sample numbers. */
+  OPL_WAVE_WRITE(
+      (uint8_t)(0x20u + opl4_channel),
+      (uint8_t)(0x01u | ((PDX_FN << 1) & 0xFEu)));
+
+  OPL_WAVE_WRITE(
+      (uint8_t)(0x08u + opl4_channel),
+      (uint8_t)(wave_num_lo & 0xFFu));
+
+  g_player_interface->wait_for_opl_wave_load();
+
+  OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x80u);
+
+  return true;
 }
  
 void pdx_note_off(uint8_t opl4_channel)
 {
-    OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x00u);
+  OPL_WAVE_WRITE((uint8_t)(0x68u + opl4_channel), 0x00u);
 }
  
 /* =========================================================
@@ -347,9 +348,9 @@ void pdx_note_off(uint8_t opl4_channel)
  * rather than risking an out-of-bounds read. */
 static uint8_t mdx_note_to_opm(int16_t note)
 {
-    if (note < 0) note = 0;
-    if (note >= (int16_t)NOTE_TABLE_SIZE) note = (int16_t)NOTE_TABLE_SIZE - 1;
-    return g_note_to_kc[note];
+  if (note < 0) note = 0;
+  if (note >= (int16_t)NOTE_TABLE_SIZE) note = (int16_t)NOTE_TABLE_SIZE - 1;
+  return g_note_to_kc[note];
 }
 
 /* Write KC and KF registers from a fixed-point pitch value.
@@ -574,51 +575,30 @@ static void channel_end(uint8_t ci)
 
 static bool load_file_data(void)
 {
-    uint8_t  *destination = (uint8_t *)SONG_BASE_ADDRESS;
-    uint16_t  page_left   = SONG_DATA_SIZE;
-    uint16_t  bytes_read;
+  uint16_t bytes_read;
 
-    g_num_segments = 0;
-    g_file_size    = 0;
-    g_segment_list[g_num_segments] = g_player_interface->memory_get_initial_segment();
+  g_num_segments = 0;
+  g_file_size    = 0;
+  g_segment_list[g_num_segments++] = g_player_interface->memory_get_initial_segment();
+  g_player_interface->memory_activate_segment(g_segment_list[0]);
+
+  for (;;) 
+  {
+    bytes_read = g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
+    g_file_size += bytes_read;
+
+    /* A short read means end of file, so loading is finished */
+    if (bytes_read < SONG_DATA_SIZE) break;
+
+    if (g_num_segments >= MAX_SEGMENTS) return false;
+    g_segment_list[g_num_segments] = g_player_interface->memory_allocate_segment();
     g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
     g_num_segments++;
+  }
 
-    do {
-        bytes_read = g_player_interface->file_read(
-            (void *)READ_BUFFER, READ_BUFFER_SIZE);
-
-        g_file_size += bytes_read;
-
-        uint16_t remaining = bytes_read;
-        uint8_t *src       = (uint8_t *)READ_BUFFER;
-
-        while (remaining > 0) {
-            uint16_t chunk = (remaining < page_left) ? remaining : page_left;
-            memcpy(destination, src, chunk);
-
-            src         += chunk;
-            destination += chunk;
-            remaining   -= chunk;
-            page_left   -= chunk;
-
-            if (page_left == 0 && remaining > 0) {
-                if (g_num_segments >= MAX_SEGMENTS) return false;
-                g_segment_list[g_num_segments] =
-                    g_player_interface->memory_allocate_segment();
-                g_player_interface->memory_activate_segment(
-                    g_segment_list[g_num_segments]);
-                g_num_segments++;
-
-                destination = (uint8_t *)SONG_BASE_ADDRESS;
-                page_left   = SONG_DATA_SIZE;
-            }
-        }
-    } while (bytes_read == READ_BUFFER_SIZE);
-
-    g_current_segment = 0;
-    g_player_interface->memory_activate_segment(g_segment_list[0]);
-    return true;
+  g_current_segment = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[0]);
+  return true;
 }
 
 /* =========================================================

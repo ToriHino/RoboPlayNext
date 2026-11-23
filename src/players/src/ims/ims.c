@@ -4,9 +4,6 @@
  
 #include <string.h>
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 #include "opl.h"
 
 #include "player_interface.h"
@@ -880,51 +877,25 @@ static void set_rhythm_mode(uint8_t mode)
  * ========================================================= */
 static bool load_file_data(void)
 {
-  uint8_t  *dest;
-  uint16_t  page_left;
-  uint16_t  bytes_read;
-  uint16_t  remaining;
-  uint16_t  chunk;
-  uint8_t  *src;
+  uint16_t bytes_read;
 
-  dest      = SONG_BASE;
-  page_left = SONG_DATA_SIZE;
-
-  g_num_segments    = 0;
   g_current_segment = 0;
-  g_segment_list[g_num_segments] = g_player_interface->memory_get_initial_segment();
-  g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
-  g_num_segments++;
+  g_segment_list[g_current_segment] = g_player_interface->memory_get_initial_segment();
+  g_player_interface->memory_activate_segment(g_segment_list[g_current_segment]);
 
-  do
+  for (;;)
   {
-    bytes_read = g_player_interface->file_read(
-                      (void *)READ_BUFFER, READ_BUFFER_SIZE);
-    remaining  = bytes_read;
-    src        = (uint8_t *)READ_BUFFER;
+    bytes_read = g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
 
-    while (remaining > 0)
-    {
-      chunk = (remaining < page_left) ? remaining : page_left;
-      memcpy(dest, src, chunk);
-      src       += chunk;
-      dest      += chunk;
-      remaining -= chunk;
-      page_left -= chunk;
+    /* A short read means end of file, so loading is finished */
+    if (bytes_read < SONG_DATA_SIZE) break;
 
-      if (page_left == 0 && remaining > 0)
-      {
-        if (g_num_segments >= MAX_SEGMENTS) return false;
-        g_segment_list[g_num_segments] =
-          g_player_interface->memory_allocate_segment();
-        g_player_interface->memory_activate_segment(
-          g_segment_list[g_num_segments]);
-        g_num_segments++;
-        dest      = SONG_BASE;
-        page_left = SONG_DATA_SIZE;
-      }
-    }
-  } while (bytes_read == READ_BUFFER_SIZE);
+    if (g_current_segment >= MAX_SEGMENTS) return false;
+
+    g_current_segment++;
+    g_segment_list[g_current_segment] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[g_current_segment]);
+  }
 
   g_current_segment = 0;
   g_player_interface->memory_activate_segment(g_segment_list[0]);

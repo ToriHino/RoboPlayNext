@@ -10,9 +10,6 @@
 #include "player_interface.h"
 #include "mid.h"
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
@@ -125,7 +122,8 @@ bool load(const char* file_name)
   g_player_interface->file_open(file_name);
 
   /* Load the MIDI file header */
-  uint8_t *file_data = (uint8_t *)READ_BUFFER;
+  uint8_t file_data[MIDI_HEADER_SIZE];
+
   g_player_interface->file_read(file_data, MIDI_HEADER_SIZE);
   if(file_data[0] != 'M' || file_data[1] != 'T' || file_data[2] != 'h' || file_data[3] != 'd' ||
      file_data[4] != 0 || file_data[5] != 0 || file_data[6] != 0 || file_data[7] != 6 )
@@ -278,69 +276,53 @@ bool update(void)
 
 void load_track_data(void)
 {
-  uint8_t  *destination     = SONG_BASE;
-  uint16_t  page_left       = SONG_DATA_SIZE;
-  uint8_t   current_segment = g_player_interface->memory_get_initial_segment();
+  uint16_t offset          = 0;
+  uint8_t  current_segment = g_player_interface->memory_get_initial_segment();
 
   for(uint8_t i = 0; i < g_header.number_of_tracks; i++)
   {
-      g_track_data[i].start_segment = current_segment;
-      g_track_data[i].start_track_data = destination;
+    g_track_data[i].start_segment    = current_segment;
+    g_track_data[i].start_track_data = SONG_BASE + offset;
 
-      uint8_t track_buffer[4];
-      g_player_interface->file_read(track_buffer, 4);  /* MTrk */
-      g_player_interface->file_read(track_buffer, 4);  /* Header Length */
+    uint8_t track_buffer[4];
+    g_player_interface->file_read(track_buffer, 4);  /* MTrk */
+    g_player_interface->file_read(track_buffer, 4);  /* Header Length */
 
-      g_track_data[i].length = BE_DWORD(track_buffer);
+    g_track_data[i].length = BE_DWORD(track_buffer);
 
-      uint32_t data_size = g_track_data[i].length;
-      while(data_size > 0)
+    uint32_t data_size = g_track_data[i].length;
+    while(data_size > 0)
+    {
+      /* Request the rest of the segment, but never more than the track holds */
+      const uint16_t space   = SONG_DATA_SIZE - offset;
+      const uint16_t request = (data_size < space) ? (uint16_t)data_size : space;
+
+      const uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
+
+      /* Truncated file: stop instead of looping forever */
+      if(!bytes_read) break;
+
+      data_size -= bytes_read;
+      offset    += bytes_read;
+
+      if(offset == SONG_DATA_SIZE)
       {
-        uint16_t read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
-        read_size = (read_size < page_left) ? read_size : page_left;
-
-        /* It's not possible to read directly to non-primary mapper memory segments,
-           so use a buffer inbetween. */
-        uint16_t bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
-        memcpy(destination, (void*)READ_BUFFER, bytes_read);
-
-        data_size -= bytes_read;
-        destination += bytes_read;
-        page_left -= bytes_read;
-        if(page_left == 0)
-        {
-          current_segment = g_player_interface->memory_allocate_segment();
-          g_player_interface->memory_activate_segment(current_segment);
-
-          page_left = SONG_DATA_SIZE;
-          destination = SONG_BASE;
-        }
+        current_segment = g_player_interface->memory_allocate_segment();
+        g_player_interface->memory_activate_segment(current_segment);
+        offset = 0;
       }
+    }
   }
 }
 
 void load_yrw_data(void)
 {
-    g_yrw_segment = g_player_interface->memory_allocate_segment();
-    g_player_interface->memory_activate_segment(g_yrw_segment);
+  g_yrw_segment = g_player_interface->memory_allocate_segment();
+  g_player_interface->memory_activate_segment(g_yrw_segment);
 
-    g_player_interface->file_open_from_framework("YRW801.DAT");
-
-    uint8_t *destination = SONG_BASE;
-    uint16_t bytes_read = 0;
-    do
-    {
-        /* It's not possible to read directly to non-primary mapper memory segments,
-           so use a buffer inbetween. */
-        bytes_read = g_player_interface->file_read((void*)READ_BUFFER, READ_BUFFER_SIZE);
-        if(bytes_read)
-        {
-            memcpy(destination, (void*)READ_BUFFER, bytes_read);
-            destination += bytes_read;
-        }
-    } while(bytes_read);
-
-    g_player_interface->file_close();
+  g_player_interface->file_open_from_framework("YRW801.DAT");
+  g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
+  g_player_interface->file_close();
 }
 
 void next_segment(void)

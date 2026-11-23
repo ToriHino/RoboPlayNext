@@ -2,8 +2,6 @@
  * MOD: Amiga MOD player implementation for RoboPlay
  */
 
-#include <string.h>
-
 #include "player_interface.h"
 #include "mod.h"
 
@@ -236,33 +234,26 @@ bool update(void)
 
 void read_patterns(uint8_t nr_of_patterns)
 {
-  uint8_t* file_data = SONG_BASE;
-  uint16_t page_left = SONG_DATA_SIZE;
+  uint16_t offset          = 0;
   uint8_t  current_segment = g_player_interface->memory_get_initial_segment();
 
   g_pattern_size = g_file_formats[g_module_type].nr_of_channels * STEP_DATA_SIZE * (MAX_PATTERN_STEP+1);
 
   for(uint8_t i = 0; i < nr_of_patterns; i++)
   {
-    g_pattern_info[i].segment = current_segment;
-    g_pattern_info[i].address = file_data;
-
-    /* It's not possible to read directly to non-primary mapper memory segments,
-       so use a buffer inbetween. */
-    g_player_interface->file_read((void*)READ_BUFFER, g_pattern_size);
-    memcpy(file_data, (void*)READ_BUFFER, g_pattern_size);
-
-    file_data += g_pattern_size;
-    page_left = (page_left > g_pattern_size) ? page_left - g_pattern_size : 0;
-
-    if(!page_left)
+    /* A pattern is addressed as segment + address, so it must never straddle two segments */
+    if(SONG_DATA_SIZE - offset < g_pattern_size)
     {
       current_segment = g_player_interface->memory_allocate_segment();
       g_player_interface->memory_activate_segment(current_segment);
-
-      page_left = SONG_DATA_SIZE;
-      file_data = SONG_BASE;
+      offset = 0;
     }
+
+    g_pattern_info[i].segment = current_segment;
+    g_pattern_info[i].address = SONG_BASE + offset;
+
+    g_player_interface->file_read_to_segment(offset, g_pattern_size);
+    offset += g_pattern_size;
   }
 }
 

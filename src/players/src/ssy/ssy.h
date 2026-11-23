@@ -1,18 +1,16 @@
 /*
- * SSY: PETSCII Robots Adlib player player implementation for RoboPlay
+ * SSY: PETSCII Robots Adlib player implementation for RoboPlay
  */
 
 #ifndef __SSY_H
 #define __SSY_H
 
+/* =========================================================
+ * Constants
+ * ========================================================= */
+
 #define MAX_NR_OF_CHANNELS 9
 #define NR_OF_REGS         10
-
-typedef struct
-{
-  uint8_t  segment;
-  uint8_t* ptr;
-} SSY_PTR;
 
 const uint8_t SSY_OPL2_OPERATOR_ORDER[9] = 
 {
@@ -31,6 +29,20 @@ const uint8_t SSY_OPL2_INSTRUMENT_REGS[MAX_NR_OF_CHANNELS][NR_OF_REGS] =
 	{0xC7, 0x31, 0x51, 0x71, 0x91, 0xF1, 0x74, 0x94, 0x34, 0xF4},
 	{0xC8, 0x32, 0x52, 0x72, 0x92, 0xF2, 0x75, 0x95, 0x35, 0xF5}
 };
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
+typedef struct
+{
+  uint8_t  segment;
+  uint8_t* ptr;
+} SSY_PTR;
+
+/* =========================================================
+ * Player Globals
+ * ========================================================= */
 
 uint8_t  g_segment_list[256];
 
@@ -51,6 +63,10 @@ uint8_t  g_volopl[MAX_NR_OF_CHANNELS];                      // Volume
 uint8_t  g_keyoff[MAX_NR_OF_CHANNELS];                      // Keyoff flag
 uint8_t  g_opl_regs[MAX_NR_OF_CHANNELS][NR_OF_REGS];
 uint8_t  g_opl_prev[MAX_NR_OF_CHANNELS][NR_OF_REGS];
+
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
 
 void increment_ptr(uint8_t channel);
 

@@ -282,5 +282,18 @@ static ROL_InstrEvent g_instr_events[ROL_MAX_VOICES][ROL_MAX_INSTR_EVENTS];
 static uint8_t        g_instr_event_count[ROL_MAX_VOICES];
 static uint8_t        g_collected_base[ROL_MAX_VOICES];
 
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
+static bool parse_rol(void);
+static void reset_voices(void);
+static void set_rhythm_mode(uint8_t mode);
+static void update_refresh(uint16_t multiplier_q8_8);
+static bool load_file_data(void);
+static void collect_instr_names(void);
+static bool bnk_load_info(void);
+static void resolve_instruments(void);
+static void update_voice(uint8_t voice);
 
 #endif /* __ROL_H */

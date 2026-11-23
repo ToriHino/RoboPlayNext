@@ -4,13 +4,8 @@
  * VERA PSG (16 voices) is emulated on the OPL4 FM section, the YM2151 stream goes to the OPM.
  */
 
-#include <string.h>
-
 #include "player_interface.h"
 #include "zsm.h"
-
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
 
 static uint32_t u24(const uint8_t *p)
 {
@@ -91,14 +86,6 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(char *const file_name)
 {
-  uint32_t data_size;
-  uint32_t loop_offset;
-  uint16_t page_left;
-  uint16_t read_size;
-  uint16_t bytes_read;
-  uint8_t  segment;
-  uint8_t *destination;
-
   g_has_loop = false;
 
   g_player_interface->file_open(file_name);
@@ -116,7 +103,7 @@ bool load(char *const file_name)
   g_refresh = g_header.tick_rate ? (float)g_header.tick_rate : 60.0f;
 
   // The music stream ends where the PCM block starts (or at the end of the file)
-  data_size = u24(g_header.pcm_offset);
+  uint32_t data_size = u24(g_header.pcm_offset);
   if(data_size == 0)
     data_size = 0x400000UL;
   else if(data_size > sizeof(ZSM_HEADER))
@@ -129,22 +116,23 @@ bool load(char *const file_name)
 
   // Segment 0 starts with room for the header, so a file offset maps directly
   // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
+  // Segment 0 starts with room for the header, so a file offset maps directly
+  // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
   g_segment_index = 0;
   g_segment_list[0] = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(g_segment_list[0]);
 
-  page_left = SONG_DATA_SIZE - sizeof(ZSM_HEADER);
-  destination = (uint8_t *)(SONG_BASE_ADDRESS + sizeof(ZSM_HEADER));
+  uint16_t offset = sizeof(ZSM_HEADER);
 
   while(data_size > 0)
   {
-    if(page_left == 0)
+    if(offset == SONG_DATA_SIZE)
     {
       // Out of list space: keep what we have, the stream just ends early
       if(g_segment_index == ZSM_MAX_SEGMENTS - 1)
         break;
 
-      segment = g_player_interface->memory_allocate_segment();
+      uint8_t segment = g_player_interface->memory_allocate_segment();
       if(segment == 0)
       {
         g_player_interface->file_close();
@@ -154,38 +142,35 @@ bool load(char *const file_name)
       g_segment_list[++g_segment_index] = segment;
       g_player_interface->memory_activate_segment(segment);
 
-      page_left = SONG_DATA_SIZE;
-      destination = SONG_BASE;
+      offset = 0;
     }
 
-    read_size = (data_size < READ_BUFFER_SIZE) ? (uint16_t)data_size : READ_BUFFER_SIZE;
-    if(read_size > page_left)
-      read_size = page_left;
+    /* Request the rest of the segment, but never more than the stream holds */
+    uint16_t request = SONG_DATA_SIZE - offset;
+    if(data_size < request)
+      request = (uint16_t)data_size;
 
-    // It's not possible to read directly to non-primary mapper memory segments,
-    // so use a buffer inbetween.
-    bytes_read = g_player_interface->file_read((void *)READ_BUFFER, read_size);
-    if(bytes_read == 0)
+    uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
+
+    data_size -= bytes_read;
+    offset    += bytes_read;
+
+    /* Short read: end of file (the 0x400000 "until EOF" size) or a truncated file */
+    if(bytes_read < request)
       break;
-
-    memcpy(destination, (void *)READ_BUFFER, bytes_read);
-
-    data_size   -= bytes_read;
-    destination += bytes_read;
-    page_left   -= bytes_read;
   }
 
   g_player_interface->file_close();
 
   g_last_segment = g_segment_index;
-  g_data_end = destination;
+  g_data_end = (uint8_t *)(SONG_BASE_ADDRESS + offset);
 
   // Nothing but the header: no stream to play
-  if(g_last_segment == 0 && destination == (uint8_t *)(SONG_BASE_ADDRESS + sizeof(ZSM_HEADER)))
+  if(g_last_segment == 0 && offset == sizeof(ZSM_HEADER))
     return false;
 
   // Loop point: file offset of the stream position to continue from at the end
-  loop_offset = u24(g_header.loop_point);
+  uint32_t loop_offset = u24(g_header.loop_point);
   if(ZSM_LOOP_COUNT > 0 && loop_offset >= sizeof(ZSM_HEADER))
   {
     uint32_t loop_segment = loop_offset / SONG_DATA_SIZE;

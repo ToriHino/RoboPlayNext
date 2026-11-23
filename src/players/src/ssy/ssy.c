@@ -1,5 +1,5 @@
 /*
- * SSY: PETSCII Robots Adlib player player implementation for RoboPlay
+ * SSY: PETSCII Robots Adlib player implementation for RoboPlay
  */
 
 #include <string.h>
@@ -80,7 +80,7 @@ float get_refresh_rate(void)
 /* =========================================================
  * Player interface: load
  *
- * Loads the specified SA2 file.
+ * Loads the specified SSY file.
  * Returns true on success, false on failure.
  * ========================================================= */
 bool load(char *const file_name)
@@ -91,30 +91,14 @@ bool load(char *const file_name)
 
   uint8_t segment_index = 0;
   g_segment_list[segment_index] = g_player_interface->memory_get_initial_segment();
-
-  uint16_t page_left = SONG_DATA_SIZE;
-  uint8_t* destination = SONG_BASE;
-
-  uint16_t bytes_read = 0;
-  do
+  
+  /* A full segment means there may be more data, a short read means end of file */
+  while(g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE) == SONG_DATA_SIZE)
   {
-    /* It's not possible to read directly to non-primary mapper memory segments,
-        so use a buffer inbetween. */
-    bytes_read = g_player_interface->file_read((void*)READ_BUFFER, READ_BUFFER_SIZE);
-    memcpy(destination, (void*)READ_BUFFER, bytes_read);
-
-    destination += bytes_read;
-    page_left -= bytes_read;
-    if(page_left == 0)
-    {
-      segment_index++;
-      g_segment_list[segment_index] = g_player_interface->memory_allocate_segment();
-      g_player_interface->memory_activate_segment(g_segment_list[segment_index]);
-
-      page_left = SONG_DATA_SIZE;
-      destination = SONG_BASE;
-    }
-  } while(bytes_read > 0);
+    segment_index++;
+    g_segment_list[segment_index] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[segment_index]);
+  }
 
   g_player_interface->file_close();
 

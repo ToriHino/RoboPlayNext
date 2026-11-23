@@ -8,7 +8,6 @@
 #include "sa2.h"
 
 #define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
 
 /* =========================================================
  * RoboPlay player interface
@@ -217,8 +216,7 @@ bool load(char *const file_name)
           g_tracks[total_tracks + j].data[i].command = read_buffer[j * 5 + 2];
           g_tracks[total_tracks + j].data[i].param1  = read_buffer[j * 5 + 3];
           g_tracks[total_tracks + j].data[i].param2  = read_buffer[j * 5 + 4];
-          g_tracks[total_tracks + j].data[i].param   = (g_tracks[total_tracks].data[i].param1 << 4) + g_tracks[total_tracks].data[i].param2;
-
+          g_tracks[total_tracks + j].data[i].param   = (g_tracks[total_tracks + j].data[i].param1 << 4) + g_tracks[total_tracks + j].data[i].param2;
         }
 
         bytes_read = g_player_interface->file_read(read_buffer, NUMBER_OF_CHANNELS * 5); 

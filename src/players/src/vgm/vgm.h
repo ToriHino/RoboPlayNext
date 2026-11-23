@@ -1,15 +1,15 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft in 2026
- *
- * vgm.h
- *
- * VGM: Video Game Music player
+ * VGM: Video Game Music player implementation for RoboPlay
  */
 
-#pragma once
+#ifndef __VGM_H
+#define __VGM_H
 
 #include <stdint.h>
+
+/* =========================================================
+ * Constants
+ * ========================================================= */
 
 #define VGM_GZIP_MIN    8           /* minimum size for GZip header */
 #define VGM_HEADER_MIN  84          /* minimum size for header (till YM3812 clock field) */
@@ -51,6 +51,10 @@
 #define SCC_FREQUENCY   0x80
 #define SCC_VOLUME      0x8A
 #define SCC_ON_OFF      0x8F
+
+/* =========================================================
+ * Data structures
+ * ========================================================= */
 
 typedef enum
 {
@@ -158,6 +162,10 @@ typedef struct
     uint8_t  reserved_3;
 } VGM_HEADER;
 
+/* =========================================================
+ * Player Globals
+ * ========================================================= */
+
 uint8_t g_segment_list[256];
 uint8_t g_segment_index;
 
@@ -174,4 +182,10 @@ uint32_t g_clock;
 
 uint8_t* g_song_data;
 
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
+
 uint8_t get_vgm_data(void);
+
+#endif /* __VGM_H */

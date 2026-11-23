@@ -113,8 +113,10 @@ bool load(const char* file_name)
  
   // Read pattern list
   g_player_interface->file_read(g_pattern_list, g_pro_header.song_length);
+  
   // Read rest of the song data
-    g_player_interface->file_read(SONG_BASE, SONG_DATA_SIZE);
+  g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
+  
   g_player_interface->file_close();
 
   // Update song name and author

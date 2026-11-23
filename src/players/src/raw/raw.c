@@ -4,9 +4,6 @@
 
 #include <string.h>
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 #include "player_interface.h"
 #include "raw.h"
 
@@ -104,36 +101,28 @@ bool load(const char* const file_name)
   g_segment_index = 0;
   g_segment_list[g_segment_index++] = g_player_interface->memory_get_initial_segment();
 
-  // Page the song data into mapper segments. Reading directly into a
-  // non-primary segment isn't possible, so go through a buffer.
-  uint8_t* destination = SONG_BASE;
+  // Page the song data into mapper segments, a short read means end of file
   uint16_t bytes_read;
-  do
+  for(;;)
   {
-    bytes_read = g_player_interface->file_read((void*)READ_BUFFER, READ_BUFFER_SIZE);
-    if(!bytes_read) break;
+    bytes_read = g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
+    if(bytes_read < SONG_DATA_SIZE) break;
 
-    // Start a new segment when this chunk would not fit
-    if(destination + bytes_read > SONG_BASE + SONG_DATA_SIZE)
-    {
-      g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
-      g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
-      destination = SONG_BASE;
-    }
-
-    memcpy(destination, (void*)READ_BUFFER, bytes_read);
-    destination += bytes_read;
-  } while(true);
+    g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
+  }
 
   // Terminate the stream with an end record (0xff 0xff)
-  if(destination + sizeof(RAW_DATA) > SONG_BASE + SONG_DATA_SIZE)
+  if(bytes_read + sizeof(RAW_DATA) > SONG_DATA_SIZE)
   {
     g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
     g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
-    destination = SONG_BASE;
+    bytes_read = 0;
   }
-  *destination++ = 0xff;
-  *destination   = 0xff;
+
+  uint8_t* end = SONG_BASE + bytes_read;
+  *end++ = 0xff;
+  *end   = 0xff;
 
   g_player_interface->file_close();
 

@@ -12,21 +12,32 @@
 #include "player_interface.h"
 #include "rol.h"
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
-
 /* Collected instrument name: read from segments before BNK file is opened */
 #define MAX_COLLECTED_INSTRS  (ROL_MAX_VOICES * ROL_MAX_INSTR_EVENTS)
 
 /* g_bnk_names and g_collected_instrs are NOT in static BSS.
  * They use READ_BUFFER (0xC000) as load-time scratch. */
-#define INSTR_SCRATCH  ((CollectedInstr *)READ_BUFFER)
+#define INSTR_SCRATCH  ((CollectedInstr *)0xC000)
 
+/* =========================================================
+ * RoboPlay player interface
+ * ========================================================= */
+
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
 const char *get_player_info(void)
 {
   return "ROL (AdLib Visual Composer) player V1.0 by RoboSoft";
 }
 
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
 const char *get_song_title(void)
 {
   if (g_comment[0] == '\0' ||
@@ -35,33 +46,167 @@ const char *get_song_title(void)
   return g_comment;
 }
 
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
 const char *get_song_author(void)
 {
   return "-";
 }
 
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Returns the description of the currently loaded song.
+ * ========================================================= */
 const char *get_song_description(void)
 {
   return "-";
 }
 
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
   return 0;
 }
 
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   return (float)(g_refresh_q8_8 >> 8);
 }
+
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified ROL file.
+ * Returns true on success, false on failure.
+ * ========================================================= */
+bool load(const char *file_name)
+{
+  g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
+
+  g_comment[0]      = '\0';
+  g_num_instruments = 0;
+  g_num_voices      = 0;
+
+  /* Load ROL into segments */
+  g_player_interface->file_open(file_name);
+  if (!load_file_data())
+  {
+    g_player_interface->file_close();
+    return false;
+  }
+  g_player_interface->file_close();
+
+  /* Parse ROL structure from segments -- no file I/O after this point
+    * until we open the BNK. Sets up voice cursors and instr_ptr_saved. */
+  if (!parse_rol()) return false;
+
+  /* Collect instrument names from segment data into a flat list.
+    * Must be done before opening BNK so segment reads don't interfere
+    * with file I/O (both use page 2 on MSX). */
+  collect_instr_names();
+
+  /* Open BNK, load name table, resolve all instruments, close.
+    * No segment reads (ptr_read_u8 etc.) happen inside this block. */
+//    build_bnk_filename(file_name);
+//    if (!g_player_interface->exists(g_bnk_filename)) return false;       TODO
+
+  g_player_interface->file_open_from_framework("STANDARD.BNK");
+  if (!bnk_load_info()) 
+  {
+    g_player_interface->file_close();
+    return false;
+  }
+  resolve_instruments();
+  g_player_interface->file_close();
+
+  return true;
+}
+
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
+void rewind(const uint8_t subsong)
+{
+  (void)subsong;
+
+  g_curr_tick          = 0;
+  g_next_tempo_event   = 0;
+  g_ended              = false;
+  g_amvib_rhythm_cache = 0;
+  g_rhythm_mode        = 0;
+
+  /* Re-parse to restore all voice cursors to start of each track */
+  parse_rol();
+  reset_voices();
+
+  OPL_1_WRITE(OPL2_WAVE_CTRL, OPL2_ENABLE_WAVEFORM);
+
+  set_rhythm_mode(g_mode ^ 1);
+  update_refresh(0x0100u);   /* multiplier = 1.0 in Q8.8 */
+}
+
+/* ========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
+bool update(void)
+{
+  uint8_t i;
+
+  if (g_ended) return false;
+
+  /* Tempo event */
+  if (g_next_tempo_event < g_num_tempo_events && g_tempo_events[g_next_tempo_event].tick == g_curr_tick)
+  {
+    update_refresh(g_tempo_events[g_next_tempo_event].multiplier_q8_8);
+    g_player_interface->update_refresh_rate();
+    g_next_tempo_event++;
+  }
+
+  for (i = 0; i < g_num_voices; i++)
+    update_voice(i);
+
+  g_curr_tick++;
+
+  if (g_curr_tick > g_time_of_last_note)
+  {
+    g_ended = true;
+    return false;
+  }
+
+  return true;
+}
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 
 /* =========================================================
  * Segment-aware pointer and accessors
  * ========================================================= */
 
-
-static void activate_segment(uint8_t seg_index)
+ static void activate_segment(uint8_t seg_index)
 {
     if (g_current_segment == seg_index) return;
     g_current_segment = seg_index;
@@ -560,15 +705,7 @@ static void set_rhythm_mode(uint8_t mode)
 
 static bool load_file_data(void)
 {
-  uint8_t  *dest;
-  uint16_t  page_left;
-  uint16_t  bytes_read;
-  uint16_t  remaining;
-  uint16_t  chunk;
-  uint8_t  *src;
-
-  dest      = SONG_BASE;
-  page_left = SONG_DATA_SIZE;
+  uint16_t bytes_read;
 
   g_num_segments    = 0;
   g_current_segment = 0;
@@ -576,33 +713,17 @@ static bool load_file_data(void)
   g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
   g_num_segments++;
 
-  do 
-  {
-    bytes_read = g_player_interface->file_read(
-                      (void *)READ_BUFFER, READ_BUFFER_SIZE);
-    remaining  = bytes_read;
-    src        = (uint8_t *)READ_BUFFER;
+  for (;;) {
+    bytes_read = g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
 
-    while (remaining > 0) {
-      chunk = (remaining < page_left) ? remaining : page_left;
-      memcpy(dest, src, chunk);
-      src       += chunk;
-      dest      += chunk;
-      remaining -= chunk;
-      page_left -= chunk;
+    /* A short read means end of file, so loading is finished */
+    if (bytes_read < SONG_DATA_SIZE) break;
 
-      if (page_left == 0 && remaining > 0) {
-        if (g_num_segments >= MAX_SEGMENTS) return false;
-        g_segment_list[g_num_segments] =
-            g_player_interface->memory_allocate_segment();
-        g_player_interface->memory_activate_segment(
-            g_segment_list[g_num_segments]);
-        g_num_segments++;
-        dest      = SONG_BASE;
-        page_left = SONG_DATA_SIZE;
-      }
-    }
-  } while (bytes_read == READ_BUFFER_SIZE);
+    if (g_num_segments >= MAX_SEGMENTS) return false;
+    g_segment_list[g_num_segments] = g_player_interface->memory_allocate_segment();
+    g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
+    g_num_segments++;
+  }
 
   g_current_segment = 0;
   g_player_interface->memory_activate_segment(g_segment_list[0]);
@@ -994,99 +1115,4 @@ static void reset_voices(void)
         v->fnum_row         = 0;
     }
 }
-
-/* =========================================================
- * RoboPlay player interface
- * ========================================================= */
-
-bool load(const char *file_name)
-{
-  g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
-
-  g_comment[0]      = '\0';
-  g_num_instruments = 0;
-  g_num_voices      = 0;
-
-  /* Load ROL into segments */
-  g_player_interface->file_open(file_name);
-  if (!load_file_data()) {
-    g_player_interface->file_close();
-    return false;
-  }
-  g_player_interface->file_close();
-
-  /* Parse ROL structure from segments -- no file I/O after this point
-    * until we open the BNK. Sets up voice cursors and instr_ptr_saved. */
-  if (!parse_rol()) return false;
-
-  /* Collect instrument names from segment data into a flat list.
-    * Must be done before opening BNK so segment reads don't interfere
-    * with file I/O (both use page 2 on MSX). */
-  collect_instr_names();
-
-  /* Open BNK, load name table, resolve all instruments, close.
-    * No segment reads (ptr_read_u8 etc.) happen inside this block. */
-//    build_bnk_filename(file_name);
-//    if (!g_player_interface->exists(g_bnk_filename)) return false;       TODO
-
-  g_player_interface->file_open_from_framework("STANDARD.BNK");
-  if (!bnk_load_info()) 
-  {
-    g_player_interface->file_close();
-    return false;
-  }
-  resolve_instruments();
-  g_player_interface->file_close();
-
-  return true;
-}
-
-bool update(void)
-{
-  uint8_t i;
-
-  if (g_ended) return false;
-
-  /* Tempo event */
-  if (g_next_tempo_event < g_num_tempo_events && g_tempo_events[g_next_tempo_event].tick == g_curr_tick)
-  {
-    update_refresh(g_tempo_events[g_next_tempo_event].multiplier_q8_8);
-    g_player_interface->update_refresh_rate();
-    g_next_tempo_event++;
-  }
-
-  for (i = 0; i < g_num_voices; i++)
-    update_voice(i);
-
-  g_curr_tick++;
-
-  if (g_curr_tick > g_time_of_last_note)
-  {
-    g_ended = true;
-    return false;
-  }
-
-  return true;
-}
-
-void rewind(const uint8_t subsong)
-{
-  (void)subsong;
-
-  g_curr_tick          = 0;
-  g_next_tempo_event   = 0;
-  g_ended              = false;
-  g_amvib_rhythm_cache = 0;
-  g_rhythm_mode        = 0;
-
-  /* Re-parse to restore all voice cursors to start of each track */
-  parse_rol();
-  reset_voices();
-
-  OPL_1_WRITE(OPL2_WAVE_CTRL, OPL2_ENABLE_WAVEFORM);
-
-  set_rhythm_mode(g_mode ^ 1);
-  update_refresh(0x0100u);   /* multiplier = 1.0 in Q8.8 */
-}
-
 

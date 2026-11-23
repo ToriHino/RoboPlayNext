@@ -118,7 +118,7 @@ bool load(const char *file_name)
   // Skip the first 7 bytes of the MUS file, which contain the 'BLOAD' header
   g_player_interface->file_seek(7, FILE_SEEK_START); 
   
-  g_player_interface->file_read(SONG_BASE, SONG_DATA_SIZE);
+  g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
 
   g_player_interface->file_close();
 

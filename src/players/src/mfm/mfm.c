@@ -102,9 +102,9 @@ bool load(const char *file_name)
   g_waves_table = (uint8_t **)SONG_BASE_ADDRESS;
 
   g_player_interface->file_open_from_framework("WAVES.DAT");
-  g_player_interface->file_read(g_waves_table, SONG_DATA_SIZE);
+  g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
   g_player_interface->file_close();
-
+  
   return true;
 }
 
@@ -512,15 +512,16 @@ bool load_song_data(const char *file_name)
   /* Read pattern data */
   MFM_PATTERN_HEADER pattern_header;
 
-  uint8_t segment_index = 0;
+  uint8_t  segment_index = 0;
+  uint16_t offset = (uint16_t)(destination - SONG_BASE);  /* first block follows the tables */
   g_song_segments[segment_index] = g_player_interface->memory_get_initial_segment();
 
   if(g_raw_mode)
   {
-    destination = SONG_BASE;
+    offset = 0;
     segment_index++;
 
-    pattern_header.nr_of_patterns  = 40;
+    pattern_header.nr_of_patterns = 40;
     pattern_header.size = SONG_DATA_SIZE;
   }
   else
@@ -532,19 +533,21 @@ bool load_song_data(const char *file_name)
   {
     if(segment_index)
     {
-      destination = SONG_BASE;
+      offset = 0;
       g_song_segments[segment_index] = g_player_interface->memory_allocate_segment();
       g_player_interface->memory_activate_segment(g_song_segments[segment_index]);
     }
 
-    g_player_interface->file_read(destination, pattern_header.size);
+    /* A short read means a truncated file, or in raw mode the end of the file */
+    if(g_player_interface->file_read_to_segment(offset, pattern_header.size) < pattern_header.size)
+      break;
 
     if(!g_raw_mode)
       g_player_interface->file_read(&pattern_header, sizeof(MFM_PATTERN_HEADER));
-    
+
     segment_index++;
   }
-
+  
   g_player_interface->file_close();
 
   return true;

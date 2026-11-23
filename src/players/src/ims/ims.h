@@ -171,7 +171,6 @@ static uint8_t  g_ims_to_slot[IMS_MAX_SONG_INSTRUMENTS];
 static char     g_bnk_filename[64];
 
 static uint8_t  g_segment_list[MAX_SEGMENTS];
-static uint8_t  g_num_segments;
 static uint8_t  g_current_segment;
 
 /* =========================================================

@@ -5,7 +5,6 @@
 #include <string.h>
 
 #define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
 
 #include "player_interface.h"
 #include "sop.h"
@@ -391,52 +390,44 @@ bool load_sop_instruments(void)
 bool load_sop_track_data(void)
 {
   uint32_t data_size = 0;
-  uint16_t read_size = 0;
-  uint16_t page_left  = SONG_DATA_SIZE;
-  uint16_t bytes_read = 0;
+  uint16_t offset    = 0;
 
-  uint8_t* destination = (uint8_t *)SOP_EVNT_BASE;
-  uint8_t  current_segment = g_player_interface->memory_allocate_segment();
+  uint8_t current_segment = g_player_interface->memory_allocate_segment();
 
   /* Event segments must be consecutive (see get_track_data) */
   g_player_interface->memory_activate_segment(current_segment);
   for(uint8_t i = 0; i < g_sop_header.n_tracks + 1; i++)
   {
     /* Allocate lazily: only when there really is data for a new segment */
-    if(page_left == 0)
+    if(offset == SONG_DATA_SIZE)
     {
       if(!next_event_segment(&current_segment)) return false;
-      page_left = SONG_DATA_SIZE;
-      destination = (uint8_t *)SOP_EVNT_BASE;
+      offset = 0;
     }
 
     g_tracks[i].start_segment = current_segment;
-    g_tracks[i].start_data = destination;
+    g_tracks[i].start_data = (uint8_t *)SOP_EVNT_BASE + offset;
 
     g_player_interface->file_read(&g_tracks[i].number_of_events, sizeof(g_tracks[i].number_of_events));
     g_player_interface->file_read(&data_size, sizeof(data_size));
 
     while(data_size > 0)
     {
-      if(page_left == 0)
+      if(offset == SONG_DATA_SIZE)
       {
         if(!next_event_segment(&current_segment)) return false;
-        page_left = SONG_DATA_SIZE;
-        destination = (uint8_t *)SOP_EVNT_BASE;
+        offset = 0;
       }
 
-      read_size = (data_size < READ_BUFFER_SIZE) ? data_size : READ_BUFFER_SIZE;
-      read_size = (read_size < page_left) ? read_size : page_left;
+      /* Request the rest of the segment, but never more than the track holds */
+      const uint16_t space   = SONG_DATA_SIZE - offset;
+      const uint16_t request = (data_size < space) ? (uint16_t)data_size : space;
 
-      /* It's not possible to read directly to non-primary mapper memory segments,
-          so use a buffer inbetween. */
-      bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
+      const uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
       if(!bytes_read) return false;   /* truncated file */
-      memcpy(destination, (void*)READ_BUFFER, bytes_read);
 
       data_size -= bytes_read;
-      destination += bytes_read;
-      page_left -= bytes_read;
+      offset    += bytes_read;
     }
   }
 
