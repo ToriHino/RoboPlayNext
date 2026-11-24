@@ -29,6 +29,12 @@
 
 #define NOTE_NUMBERS 36
 
+/* Extra wave headers for sample-offset (effect 9xx) variants.
+ * Base samples use wave numbers 1..31. Offset variants start at 32.
+ * OPL4 has room for 384 headers; 31 + 96 leaves headroom. */
+#define MAX_OFFSET_HEADERS 96
+#define FIRST_OFFSET_WAVE  32
+
 static const struct
 {
     const char* id;
@@ -252,6 +258,7 @@ typedef struct
 {
   uint8_t  sample_number;
   uint8_t  old_sample_number;
+  uint8_t  wave_number;       /* Actual OPL wave header in use (1-based) */
   uint8_t  note_number;
   uint16_t period;
   uint8_t  volume;
@@ -265,6 +272,14 @@ typedef struct
   uint8_t  pattern_loop_start;
   uint8_t  pattern_loop_count;
 } MOD_CHANNEL_INFO;
+
+/* Maps a (sample, 9xx offset) pair to an extra OPL wave header */
+typedef struct
+{
+  uint8_t sample_number;   /* 1..31 */
+  uint8_t offset;          /* xx of effect 9xx (offset = xx * 256 bytes) */
+  uint8_t wave_number;     /* OPL wave number used with set_sample_number */
+} MOD_OFFSET_HEADER;
 
 typedef struct 
 {
@@ -299,12 +314,22 @@ static uint8_t g_arpeggio;
 static uint8_t g_command_E5;
 static uint8_t g_command_EE;
 
+/* Sample base addresses in OPL wave RAM (set during read_samples) */
+static uint32_t g_sample_start[NR_OF_SAMPLES];
+
+/* Extra headers for effect 9xx sample offsets */
+static MOD_OFFSET_HEADER g_offset_headers[MAX_OFFSET_HEADERS];
+static uint8_t           g_nr_offset_headers;
+
 /* =========================================================
  * Function declarations
  * ========================================================= */
 
 void read_patterns(uint8_t nrofPatterns);
 void read_samples(void);
+void scan_offset_effects(uint8_t nr_of_patterns);
+void create_offset_headers(void);
+uint8_t find_offset_wave(uint8_t sample_number, uint8_t offset);
 
 void next_pattern_step(void);
 void set_pattern_segment(void);
@@ -322,9 +347,11 @@ void tremolo(uint8_t channel);
 void set_sample(uint8_t channel);
 void new_note(uint8_t channel);
 
-void set_sample_number(uint8_t channel, uint8_t sampleNumber);
+void set_sample_number(uint8_t channel, uint8_t wave_number);
 void set_frequency(uint8_t channel, uint16_t period);
 void set_total_level(uint8_t channel, uint8_t volume);
 void set_key_on(uint8_t channel, bool key_on);
+
+void write_opl_wave_header(uint16_t header_address, uint32_t start, uint16_t loop, uint16_t end);
 
 #endif /* __MOD_H */

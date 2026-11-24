@@ -19,7 +19,7 @@
  * ========================================================= */
 const char* get_player_info(void)
 {
-  return "Amiga Module player V1.2 by RoboSoft";
+  return "Amiga Module player V1.3 by RoboSoft";
 }
 
 /* =========================================================
@@ -110,7 +110,14 @@ bool load(const char *file_name)
   }
 
   read_patterns(max_pattern+1);
+
+  /* Discover all (sample, offset) pairs used by effect 9xx before
+   * writing wave headers, so extra headers can be allocated. */
+  g_nr_offset_headers = 0;
+  scan_offset_effects(max_pattern+1);
+
   read_samples();
+  create_offset_headers();
 
   g_player_interface->file_close();
 
@@ -134,6 +141,7 @@ void rewind(int8_t subsong)
   {
     g_channel_info[channel].sample_number = 0;
     g_channel_info[channel].old_sample_number = 0;
+    g_channel_info[channel].wave_number = 0;
     g_channel_info[channel].note_number = 0;
     g_channel_info[channel].period = 0;
     g_channel_info[channel].volume = 0;
@@ -257,6 +265,32 @@ void read_patterns(uint8_t nr_of_patterns)
   }
 }
 
+void write_opl_wave_header(uint16_t header_address, uint32_t start, uint16_t loop, uint16_t end)
+{
+  OPL_WAVE_WRITE(3, 0x20);
+  OPL_WAVE_WRITE(4, (header_address >> 8) & 0xFF);
+  OPL_WAVE_WRITE(5, header_address & 0xFF);
+
+  /* Start address (24-bit) */
+  OPL_WAVE_WRITE(6, (start >> 16) & 0x3F);
+  OPL_WAVE_WRITE(6, (start >> 8) & 0xFF);
+  OPL_WAVE_WRITE(6, start & 0xFF);
+
+  /* Loop address (16-bit, relative to start) */
+  OPL_WAVE_WRITE(6, (loop >> 8) & 0xFF);
+  OPL_WAVE_WRITE(6, loop & 0xFF);
+
+  /* End address (16-bit, complemented relative form) */
+  OPL_WAVE_WRITE(6, (end >> 8) & 0xFF);
+  OPL_WAVE_WRITE(6, end & 0xFF);
+
+  OPL_WAVE_WRITE(6, 0);          /* LFO, VIB                */
+  OPL_WAVE_WRITE(6, 0xF0);       /* AR, D1R                 */
+  OPL_WAVE_WRITE(6, 0xFF);       /* DL, D2R                 */
+  OPL_WAVE_WRITE(6, 0x0F);       /* Rate correction , RR    */
+  OPL_WAVE_WRITE(6, 0);          /* AM                      */
+}
+
 void read_samples(void)
 {
   uint16_t bytes_left, bytes_read, read_size;
@@ -274,6 +308,8 @@ void read_samples(void)
     g_mod_header.sample_info[i].sample_repeat_length = ((g_mod_header.sample_info[i].sample_repeat_length << 8) | (g_mod_header.sample_info[i].sample_repeat_length >> 8)) * 2;
 
     start = wave_address;
+    g_sample_start[i] = start;
+
     loop  = g_mod_header.sample_info[i].sample_length - 1;
     end   = (g_mod_header.sample_info[i].sample_length - 1) ^ 0xFFFF;
 
@@ -283,34 +319,10 @@ void read_samples(void)
       end = (loop + g_mod_header.sample_info[i].sample_repeat_length - 1) ^ 0xFFFF;
     }
 
-    /* Write header to OPL memory */
-    OPL_WAVE_WRITE(3, 0x20);
-    OPL_WAVE_WRITE(4, (header_address >> 8) & 0xFF);
-    OPL_WAVE_WRITE(5, header_address & 0xFF);
-
-    /* Start address */
-    OPL_WAVE_WRITE(6, (start >> 16) & 0x3F);
-    OPL_WAVE_WRITE(6, (start >> 8) & 0xFF);
-    OPL_WAVE_WRITE(6, start & 0xFF);
-
-    /* Loop address */
-    OPL_WAVE_WRITE(6, (loop >> 8) & 0xFF);
-    OPL_WAVE_WRITE(6, loop & 0xFF);
-
-    /* End address */
-    OPL_WAVE_WRITE(6, (end >> 8) & 0xFF);
-    OPL_WAVE_WRITE(6, end & 0xFF);
-
-
-    OPL_WAVE_WRITE(6, 0);          /* LFO, VIB                */
-    OPL_WAVE_WRITE(6, 0xF0);       /* AR, D1R                 */
-    OPL_WAVE_WRITE(6, 0xFF);       /* DL, D2R                 */
-    OPL_WAVE_WRITE(6, 0x0F);       /* Rate correction , RR    */
-    OPL_WAVE_WRITE(6, 0);          /* AM                      */
-
+    write_opl_wave_header(header_address, start, loop, end);
     header_address += 12;
 
-    /* Set wave memory adress */
+    /* Set wave memory address for sample data */
     OPL_WAVE_WRITE(3, (wave_address >> 16) & 0x3F);
     OPL_WAVE_WRITE(4, (wave_address >> 8)  & 0xFF);
     OPL_WAVE_WRITE(5, wave_address & 0xFF);
@@ -327,6 +339,147 @@ void read_samples(void)
       bytes_left -= bytes_read;
     }
   }
+}
+
+/* Walk all patterns and collect unique (sample, 9xx) pairs.
+ * Tracks the last sample number per channel so that a lone 9xx
+ * (sample field = 0) still resolves to the correct instrument. */
+void scan_offset_effects(uint8_t nr_of_patterns)
+{
+  uint8_t last_sample[MAX_NR_OF_CHANNELS];
+  uint8_t nr_channels = g_file_formats[g_module_type].nr_of_channels;
+
+  for(uint8_t ch = 0; ch < MAX_NR_OF_CHANNELS; ch++)
+    last_sample[ch] = 0;
+
+  for(uint8_t p = 0; p < nr_of_patterns; p++)
+  {
+    g_player_interface->memory_activate_segment(g_pattern_info[p].segment);
+
+    for(uint8_t step = 0; step <= MAX_PATTERN_STEP; step++)
+    {
+      uint8_t* current_step = g_pattern_info[p].address + (step * (nr_channels * STEP_DATA_SIZE));
+
+      for(uint8_t channel = 0; channel < nr_channels; channel++)
+      {
+        uint8_t sample_number  = (current_step[0] & 0xF0) + ((current_step[2] >> 4) & 0x0F);
+        uint8_t effect_command = current_step[2] & 0x0F;
+        uint8_t effect_data    = current_step[3];
+
+        if(sample_number)
+          last_sample[channel] = sample_number;
+
+        if(effect_command == 0x09 && effect_data != 0)
+        {
+          uint8_t smp = last_sample[channel];
+          if(smp)
+          {
+            /* Already recorded? */
+            bool found = false;
+            for(uint8_t i = 0; i < g_nr_offset_headers; i++)
+            {
+              if(g_offset_headers[i].sample_number == smp &&
+                 g_offset_headers[i].offset == effect_data)
+              {
+                found = true;
+                break;
+              }
+            }
+            if(!found && g_nr_offset_headers < MAX_OFFSET_HEADERS)
+            {
+              g_offset_headers[g_nr_offset_headers].sample_number = smp;
+              g_offset_headers[g_nr_offset_headers].offset        = effect_data;
+              g_offset_headers[g_nr_offset_headers].wave_number   = FIRST_OFFSET_WAVE + g_nr_offset_headers;
+              g_nr_offset_headers++;
+            }
+          }
+        }
+
+        current_step += STEP_DATA_SIZE;
+      }
+    }
+  }
+}
+
+/* Create additional OPL wave headers that start at sample_start + offset*256.
+ * Loop/end are adjusted so playback still respects the original loop region
+ * when the offset falls inside it. */
+void create_offset_headers(void)
+{
+  for(uint8_t i = 0; i < g_nr_offset_headers; i++)
+  {
+    uint8_t  smp_idx = g_offset_headers[i].sample_number - 1;
+    uint16_t byte_offset = (uint16_t)g_offset_headers[i].offset * 256;
+    uint16_t sample_len  = g_mod_header.sample_info[smp_idx].sample_length;
+    uint16_t rep_point   = g_mod_header.sample_info[smp_idx].sample_repeat_point;
+    uint16_t rep_len     = g_mod_header.sample_info[smp_idx].sample_repeat_length;
+    bool     has_loop    = (rep_point > 0 || rep_len > 4);
+
+    /* Offset past end of sample: keep table entry but point at the
+     * base sample wave so playback still works (starts at 0). */
+    if(byte_offset >= sample_len || sample_len == 0)
+    {
+      g_offset_headers[i].wave_number = g_offset_headers[i].sample_number;
+      continue;
+    }
+
+    uint32_t start = g_sample_start[smp_idx] + byte_offset;
+    uint16_t remaining = sample_len - byte_offset;
+    uint16_t loop, end;
+
+    if(has_loop)
+    {
+      uint16_t loop_end = rep_point + rep_len;  /* first byte after loop region */
+
+      if(byte_offset < loop_end)
+      {
+        /* Offset is before or inside the original loop region.
+         * Relative positions are measured from the new start.
+         * last_sample_rel = (loop_end - 1) - byte_offset */
+        if(rep_point > byte_offset)
+          loop = rep_point - byte_offset;
+        else
+          loop = 0;   /* offset already inside the loop – loop from start */
+
+        /* End must be (loop_end - byte_offset - 1) ^ 0xFFFF
+         * (NOT loop + (loop_end - byte_offset) - 1, which double-subtracts). */
+        end = (loop_end - byte_offset - 1) ^ 0xFFFF;
+      }
+      else
+      {
+        /* Offset is past the loop – play remaining data once */
+        loop = remaining - 1;
+        end  = (remaining - 1) ^ 0xFFFF;
+      }
+    }
+    else
+    {
+      loop = remaining - 1;
+      end  = (remaining - 1) ^ 0xFFFF;
+    }
+
+    /* Header index for wave number N is (N-1)*12.
+     * Base samples occupy 0..30; offset waves start at FIRST_OFFSET_WAVE. */
+    uint16_t header_address = (g_offset_headers[i].wave_number - 1) * 12;
+    write_opl_wave_header(header_address, start, loop, end);
+  }
+}
+
+uint8_t find_offset_wave(uint8_t sample_number, uint8_t offset)
+{
+  if(offset == 0)
+    return sample_number;
+
+  for(uint8_t i = 0; i < g_nr_offset_headers; i++)
+  {
+    if(g_offset_headers[i].sample_number == sample_number &&
+       g_offset_headers[i].offset == offset)
+      return g_offset_headers[i].wave_number;
+  }
+
+  /* No matching header (offset past end of sample, or table full) –
+   * fall back to the base sample. */
+  return sample_number;
 }
 
 void next_pattern_step(void)
@@ -374,6 +527,11 @@ void handle_command(uint8_t channel)
     case 0x00:
       g_arpeggio = 0;
       set_frequency(channel, g_channel_info[channel].period);
+      break;
+    case 0x09:
+      /* Sample offset – applied when the note is started in new_note().
+       * The effect data is already available via g_step_data; nothing
+       * else is required on the command tick itself. */
       break;
     case 0x04:
       g_channel_info[channel].temp_command = g_channel_info[channel].period;
@@ -623,11 +781,20 @@ void new_note(uint8_t channel)
       g_channel_info[channel].period = tune_period(channel, g_step_data[channel].period);
       set_frequency(channel, g_channel_info[channel].period);
 
-      if(g_channel_info[channel].sample_number != g_channel_info[channel].old_sample_number)
+      /* Resolve sample offset (effect 9xx). offset=0 means start of sample. */
+      uint8_t offset = (g_step_data[channel].effect_command == 0x09)
+                         ? g_step_data[channel].effect_data : 0;
+      uint8_t wave = find_offset_wave(g_channel_info[channel].sample_number, offset);
+
+      /* Always (re)select the wave when the note starts so that an
+       * offset header is used even if the base sample number is unchanged. */
+      if(g_channel_info[channel].sample_number != g_channel_info[channel].old_sample_number ||
+         wave != g_channel_info[channel].wave_number)
       {
         g_channel_info[channel].old_sample_number = g_channel_info[channel].sample_number;
-        set_sample_number(channel, g_channel_info[channel].sample_number);
-      }           
+        g_channel_info[channel].wave_number = wave;
+        set_sample_number(channel, wave);
+      }
     }
   }
 }
@@ -738,9 +905,9 @@ void volume_slide(uint8_t channel)
   set_total_level(channel, g_channel_info[channel].volume);
 }
 
-void set_sample_number(uint8_t channel, uint8_t sample_number)
+void set_sample_number(uint8_t channel, uint8_t wave_number)
 {
-  OPL_WAVE_WRITE(0x08 + channel, 0x7F + sample_number);
+  OPL_WAVE_WRITE(0x08 + channel, 0x7F + wave_number);
   g_player_interface->wait_for_opl_wave_load();
 }
 
