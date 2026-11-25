@@ -8,11 +8,15 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
+
 #include "music_module/MusicModule.h"
 #include "MusicModule_internal.h"
 
 void music_module_send_midi_byte_internal(const uint8_t data, const uint8_t ready_mask)
 {
+  VIS_MIDI(data);
+  
   while (!(music_module_midi_readback & ready_mask));
   music_module_midi_data = data;
 }

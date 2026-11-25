@@ -6,6 +6,8 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
+
 #include "msx_midi/MSX-MIDI.h"
 #include "MSX-MIDI_internal.h"
 
@@ -16,6 +18,8 @@ bool g_msx_midi_external = false;
 
 void msx_midi_send_byte_internal(const uint8_t data)
 {
+  VIS_MIDI(data);
+  
   if (g_msx_midi_external)
   {
     while (!(msx_midi_external_readback & 0x01));

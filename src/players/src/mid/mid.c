@@ -128,18 +128,38 @@ bool load(const char* file_name)
   if(file_data[0] != 'M' || file_data[1] != 'T' || file_data[2] != 'h' || file_data[3] != 'd' ||
      file_data[4] != 0 || file_data[5] != 0 || file_data[6] != 0 || file_data[7] != 6 )
   {
+    g_player_interface->file_close();
     return false;
   }
-  if(file_data[8] != 0) return false;
+
+  if(file_data[8] != 0)
+  {
+    g_player_interface->file_close();
+    return false;
+  }
+
   g_header.file_format = file_data[9];
-  if(g_header.file_format > 2) return false;
+  if(g_header.file_format > 2)
+  {
+    g_player_interface->file_close();
+    return false;
+  }
 
   g_header.number_of_tracks = BE_WORD(&file_data[10]);
   g_header.ticks_per_qnote = BE_WORD(&file_data[12]);
 
   /* Reject SMPTE time division (bit 15 set) and files with more tracks than we can hold */
-  if(g_header.ticks_per_qnote < 1 || (g_header.ticks_per_qnote & 0x8000)) return false;
-  if(g_header.number_of_tracks > MAX_NR_OF_TRACKS) return false;
+  if(g_header.ticks_per_qnote < 1 || (g_header.ticks_per_qnote & 0x8000))
+  {
+    g_player_interface->file_close();   
+    return false;
+  }
+
+  if(g_header.number_of_tracks > MAX_NR_OF_TRACKS)
+  {
+    g_player_interface->file_close();
+    return false;
+  }
 
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
@@ -327,257 +347,257 @@ void load_yrw_data(void)
 
 void next_segment(void)
 {
-    g_seg++;
-    g_player_interface->memory_activate_segment(g_seg);
-    g_ptr = SONG_BASE;
+  g_seg++;
+  g_player_interface->memory_activate_segment(g_seg);
+  g_ptr = SONG_BASE;
 }
 
 uint8_t read_byte(void)
 {
-    uint8_t data = *g_ptr++;
+  uint8_t data = *g_ptr++;
 
-    if(g_ptr == SEGMENT_END) next_segment();
+  if(g_ptr == SEGMENT_END) next_segment();
 
-    return data;
+  return data;
 }
 
 void skip_bytes(uint32_t count)
 {
-    while(count)
-    {
-        uint16_t room = (uint16_t)(SEGMENT_END - g_ptr);
-        uint16_t step = (count < room) ? (uint16_t)count : room;
+  while(count)
+  {
+    uint16_t room = (uint16_t)(SEGMENT_END - g_ptr);
+    uint16_t step = (count < room) ? (uint16_t)count : room;
 
-        g_ptr += step;
-        count -= step;
-        if(g_ptr == SEGMENT_END) next_segment();
-    }
+    g_ptr += step;
+    count -= step;
+    if(g_ptr == SEGMENT_END) next_segment();
+  }
 }
 
 uint32_t get_variable_len(void)
 {
-    uint8_t  data = read_byte();
-    uint16_t value;
+  uint8_t  data = read_byte();
+  uint16_t value;
 
-    /* 1 byte: by far the most common case */
-    if(!(data & 0x80)) return data;
+  /* 1 byte: by far the most common case */
+  if(!(data & 0x80)) return data;
 
-    /* 2 bytes (up to 16383) still fit in 16 bits */
-    value = data & 0x7F;
-    data = read_byte();
-    value = (value << 7) | (data & 0x7F);
-    if(!(data & 0x80)) return value;
+  /* 2 bytes (up to 16383) still fit in 16 bits */
+  value = data & 0x7F;
+  data = read_byte();
+  value = (value << 7) | (data & 0x7F);
+  if(!(data & 0x80)) return value;
 
-    /* 3 or 4 bytes: rare */
+  /* 3 or 4 bytes: rare */
+  {
+    uint32_t big = value;
+
+    do
     {
-        uint32_t big = value;
+      data = read_byte();
+      big = (big << 7) | (data & 0x7F);
+    } while(data & 0x80);
 
-        do
-        {
-            data = read_byte();
-            big = (big << 7) | (data & 0x7F);
-        } while(data & 0x80);
-
-        return big;
-    }
+    return big;
+  }
 }
 
 void get_delta_time(void)
 {
-    g_cur_track->waiting_for += get_variable_len();
+  g_cur_track->waiting_for += get_variable_len();
 }
 
 void change_speed(uint32_t speed)
 {
-    g_qnote_duration = speed;
-    g_player_interface->update_refresh_rate();
+  g_qnote_duration = speed;
+  g_player_interface->update_refresh_rate();
 }
 
 void handle_track_event(void)
 {
-    TRACK_DATA *t = g_cur_track;
-    uint8_t data_byte_1, data_byte_2, data_byte_3;
+  TRACK_DATA *t = g_cur_track;
+  uint8_t data_byte_1, data_byte_2, data_byte_3;
 
-    data_byte_1 =  read_byte();
+  data_byte_1 =  read_byte();
 
-    /* If MSB is not set, this is a running status */
-    if((data_byte_1 & 128) != 0)
+  /* If MSB is not set, this is a running status */
+  if((data_byte_1 & 128) != 0)
+  {
+    if(data_byte_1 >= 0x80 && data_byte_1 <= 0xEF)
+      t->last_command = data_byte_1;
+    else
+      t->last_command = 0;
+    data_byte_2 = read_byte();
+  }
+  else
+  {
+    if(t->last_command < 0x80 || t->last_command >= 0xF0)
+      return;
+
+    data_byte_2 = data_byte_1;
+    data_byte_1 = t->last_command;
+  }
+
+  if(data_byte_1 == 0xFF)
+    handle_meta_event(data_byte_2);
+  else if(data_byte_1 == 0xF0 || data_byte_1 == 0xF7)
+    handle_sys_ex_event(data_byte_2);
+  else
+  {
+    uint8_t midi_channel = data_byte_1 & 0x0F;
+    uint8_t midi_command = data_byte_1 >> 4;
+
+    switch(midi_command)
     {
-        if(data_byte_1 >= 0x80 && data_byte_1 <= 0xEF)
-            t->last_command = data_byte_1;
+      case 0x8:  /* Note OFF */
+        data_byte_3 = read_byte();
+        note_off(data_byte_2 & 0x7F, data_byte_3, &g_midi_channel_data[midi_channel]);
+        break;
+      case 0x9:  /* Note ON (velocity 0 means Note OFF) */
+        data_byte_3 = read_byte();
+        if(data_byte_3)
+          note_on(data_byte_2 & 0x7F, data_byte_3, &g_midi_channel_data[midi_channel]);
         else
-            t->last_command = 0;
-        data_byte_2 = read_byte();
-    }
-    else
-    {
-        if(t->last_command < 0x80 || t->last_command >= 0xF0)
-            return;
-
-        data_byte_2 = data_byte_1;
-        data_byte_1 = t->last_command;
-    }
-
-    if(data_byte_1 == 0xFF)
-        handle_meta_event(data_byte_2);
-    else if(data_byte_1 == 0xF0 || data_byte_1 == 0xF7)
-        handle_sys_ex_event(data_byte_2);
-    else
-    {
-        uint8_t midi_channel = data_byte_1 & 0x0F;
-        uint8_t midi_command = data_byte_1 >> 4;
-
-        switch(midi_command)
+          note_off(data_byte_2 & 0x7F, 0, &g_midi_channel_data[midi_channel]);
+        break;
+      case 0xA:  /* Key after-touch */
+        data_byte_3 = read_byte();
+        break;
+      case 0xB:  /* Control change */
+        data_byte_3 = read_byte();
+        control_change(midi_channel, data_byte_2, data_byte_3);
+        break;
+      case 0xC:  /* Program change */
+        program_change(midi_channel, data_byte_2 & 0x7F);
+        break;
+      case 0xD:  /* Channel after-touch: single data byte, already read */
+        break;
+      case 0xE:  /* Pitch wheel */
+        data_byte_3 = read_byte();
         {
-            case 0x8:  /* Note OFF */
-                data_byte_3 = read_byte();
-                note_off(data_byte_2 & 0x7F, data_byte_3, &g_midi_channel_data[midi_channel]);
-                break;
-            case 0x9:  /* Note ON (velocity 0 means Note OFF) */
-                data_byte_3 = read_byte();
-                if(data_byte_3)
-                    note_on(data_byte_2 & 0x7F, data_byte_3, &g_midi_channel_data[midi_channel]);
-                else
-                    note_off(data_byte_2 & 0x7F, 0, &g_midi_channel_data[midi_channel]);
-                break;
-            case 0xA:  /* Key after-touch */
-                data_byte_3 = read_byte();
-                break;
-            case 0xB:  /* Control change */
-                data_byte_3 = read_byte();
-                control_change(midi_channel, data_byte_2, data_byte_3);
-                break;
-            case 0xC:  /* Program change */
-                program_change(midi_channel, data_byte_2 & 0x7F);
-                break;
-            case 0xD:  /* Channel after-touch: single data byte, already read */
-                break;
-            case 0xE:  /* Pitch wheel */
-                data_byte_3 = read_byte();
-                {
-                    uint16_t pitch_value = ((uint16_t)data_byte_3 << 7) | data_byte_2;
-                    pitch_wheel(midi_channel, pitch_value);
-                }
-                break;
+          uint16_t pitch_value = ((uint16_t)data_byte_3 << 7) | data_byte_2;
+          pitch_wheel(midi_channel, pitch_value);
         }
+        break;
     }
+  }
 }
 
 void handle_meta_event(uint8_t sub_type)
 {
-    uint32_t length = get_variable_len();
+  uint32_t length = get_variable_len();
 
-    switch(sub_type)
-    {
-        case 0x2f:
-            g_cur_track->track_finished = true;
-            break;
-        case 0x51:
-            {
-                uint8_t duration_high = read_byte();
-                uint8_t duration_middle = read_byte();
-                uint8_t duration_low = read_byte();
+  switch(sub_type)
+  {
+    case 0x2f:
+      g_cur_track->track_finished = true;
+      break;
+    case 0x51:
+      {
+        uint8_t duration_high = read_byte();
+        uint8_t duration_middle = read_byte();
+        uint8_t duration_low = read_byte();
 
-                g_qnote_duration = ((uint32_t)duration_high << 16) |
-                                   ((uint16_t)duration_middle << 8) |
-                                   duration_low;
-            }
-            g_player_interface->update_refresh_rate();
-            break;
-        default:
-            skip_bytes(length);
-    }
+        g_qnote_duration = ((uint32_t)duration_high << 16) |
+                            ((uint16_t)duration_middle << 8) |
+                            duration_low;
+      }
+      g_player_interface->update_refresh_rate();
+      break;
+    default:
+      skip_bytes(length);
+  }
 }
 
 void handle_sys_ex_event(uint8_t first_length_byte)
 {
-    /* The byte already read is the first byte of the variable-length size */
-    uint32_t length = first_length_byte & 0x7F;
-    uint8_t  data = first_length_byte;
+  /* The byte already read is the first byte of the variable-length size */
+  uint32_t length = first_length_byte & 0x7F;
+  uint8_t  data = first_length_byte;
 
-    while(data & 0x80)
-    {
-        data = read_byte();
-        length = (length << 7) | (data & 0x7F);
-    }
+  while(data & 0x80)
+  {
+    data = read_byte();
+    length = (length << 7) | (data & 0x7F);
+  }
 
-    skip_bytes(length);
+  skip_bytes(length);
 }
 
 VOICE_DATA* get_voice(YRW801_WAVE_DATA *wave_data)
 {
-    VOICE_DATA *free_voice = NULL;
-    VOICE_DATA *quietest_voice = NULL;
-    VOICE_DATA *voice = g_voice_data;
-    uint8_t     quietest_attenuation = 0;
-    uint8_t     count;
+  VOICE_DATA *free_voice = NULL;
+  VOICE_DATA *quietest_voice = NULL;
+  VOICE_DATA *voice = g_voice_data;
+  uint8_t     quietest_attenuation = 0;
+  uint8_t     count;
 
-    /* Single pass: find a matching/free voice and the quietest active voice. */
-    for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+  /* Single pass: find a matching/free voice and the quietest active voice. */
+  for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+  {
+    if(voice->is_active)
     {
-        if(voice->is_active)
-        {
-            if(quietest_voice == NULL || voice->attenuation > quietest_attenuation)
-            {
-                quietest_voice = voice;
-                quietest_attenuation = voice->attenuation;
-            }
-        }
-        else
-        {
-            /* Prefer a free voice with matching wave data */
-            if(voice->wave_data == wave_data)
-            {
-                free_voice = voice;
-                break;  /* Found exact match, use it immediately */
-            }
-
-            /* Track best free voice (least recently used) */
-            if(free_voice == NULL || (int16_t)(voice->activated - free_voice->activated) < 0)
-                free_voice = voice;
-        }
+      if(quietest_voice == NULL || voice->attenuation > quietest_attenuation)
+      {
+        quietest_voice = voice;
+        quietest_attenuation = voice->attenuation;
+      }
     }
-
-    /* If no suitable free voice, steal the quietest active voice. */
-    if(free_voice == NULL)
+    else
     {
-        free_voice = quietest_voice;
-        free_voice->activated = 0;
-        free_voice->reg_misc &= ~OPL_KEY_ON;
-        OPL_WAVE_WRITE(OPL_WAVE_MISC + free_voice->number, free_voice->reg_misc);
-    }
+      /* Prefer a free voice with matching wave data */
+      if(voice->wave_data == wave_data)
+      {
+        free_voice = voice;
+        break;  /* Found exact match, use it immediately */
+      }
 
-    return free_voice;
+      /* Track best free voice (least recently used) */
+      if(free_voice == NULL || (int16_t)(voice->activated - free_voice->activated) < 0)
+        free_voice = voice;
+    }
+  }
+
+  /* If no suitable free voice, steal the quietest active voice. */
+  if(free_voice == NULL)
+  {
+    free_voice = quietest_voice;
+    free_voice->activated = 0;
+    free_voice->reg_misc &= ~OPL_KEY_ON;
+    OPL_WAVE_WRITE(OPL_WAVE_MISC + free_voice->number, free_voice->reg_misc);
+  }
+
+  return free_voice;
 }
 
 void note_off(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
 {
-    VOICE_DATA *voice = g_voice_data;
-    uint8_t     count;
+  VOICE_DATA *voice = g_voice_data;
+  uint8_t     count;
 
-    /* Velocity not used */
-    velocity;
+  /* Velocity not used */
+  velocity;
 
-    for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+  for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+  {
+    /* Only voices that are still sounding need a key-off write */
+    if(voice->is_active && voice->note == note && voice->midi_channel == midi_channel)
     {
-        /* Only voices that are still sounding need a key-off write */
-        if(voice->is_active && voice->note == note && voice->midi_channel == midi_channel)
-        {
-            if(midi_channel->sustain)
-            {
-                /* Defer the key-off until the sustain pedal is released */
-                voice->sustained = true;
-            }
-            else
-            {
-                voice->sustained = false;
-                voice->is_active = false;
+      if(midi_channel->sustain)
+      {
+        /* Defer the key-off until the sustain pedal is released */
+        voice->sustained = true;
+      }
+      else
+      {
+        voice->sustained = false;
+        voice->is_active = false;
 
-                voice->reg_misc &= ~OPL_KEY_ON;
-                OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
-            }
-        }
+        voice->reg_misc &= ~OPL_KEY_ON;
+        OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
+      }
     }
+  }
 }
 
 void note_on(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
@@ -699,194 +719,194 @@ void note_on(uint8_t note, uint8_t velocity, MIDI_CHANNEL_DATA *midi_channel)
 
 void pitch_wheel(uint8_t midi_channel, uint16_t value)
 {
-    midi_channel;
-    value;
+  midi_channel;
+  value;
 }
 void control_change(uint8_t midi_channel, uint8_t id, uint8_t value)
 {
-    MIDI_CHANNEL_DATA *ch = &g_midi_channel_data[midi_channel];
+  MIDI_CHANNEL_DATA *ch = &g_midi_channel_data[midi_channel];
 
-    switch(id)
-    {
-        case MIDI_CC_MODULATION_WHEEL:  /* Modulation wheel → vibrato depth */
-            if(!ch->drum_channel)
+  switch(id)
+  {
+    case MIDI_CC_MODULATION_WHEEL:  /* Modulation wheel → vibrato depth */
+      if(!ch->drum_channel)
+      {
+        ch->vibrato = value;
+        {
+          VOICE_DATA *voice = g_voice_data;
+          uint8_t count;
+          for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+          {
+            if(voice->is_active && voice->midi_channel == ch)
+                update_vibrato_depth(voice);
+          }
+        }
+      }
+      break;
+
+    case MIDI_CC_PAN: /* Pan */
+      if(!ch->drum_channel)
+        ch->panpot = (value - 0x40) >> 3;
+      break;
+
+    case MIDI_CC_EXPRESSION: /* Expression */
+      ch->expression = value & 0x7F;
+      {
+        VOICE_DATA *voice = g_voice_data;
+        uint8_t count;
+        for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+        {
+          if(voice->is_active && voice->midi_channel == ch)
+            update_volume(voice);
+        }
+      }
+      break;
+
+    case MIDI_CC_SUSTAIN_PEDAL: /* Sustain pedal */
+      if(ch->drum_channel)
+        break;
+
+      if(value >= 64)
+      {
+        ch->sustain = true;
+      }
+      else
+      {
+        /* Pedal released – key-off every voice that was being held by sustain */
+        ch->sustain = false;
+        {
+          VOICE_DATA *voice = g_voice_data;
+          uint8_t count;
+          for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
+          {
+            if(voice->is_active && voice->sustained && voice->midi_channel == ch)
             {
-                ch->vibrato = value;
-                {
-                    VOICE_DATA *voice = g_voice_data;
-                    uint8_t count;
-                    for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
-                    {
-                        if(voice->is_active && voice->midi_channel == ch)
-                            update_vibrato_depth(voice);
-                    }
-                }
+                voice->sustained = false;
+                voice->is_active = false;
+                voice->reg_misc &= ~OPL_KEY_ON;
+                OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
             }
-            break;
-
-        case MIDI_CC_PAN: /* Pan */
-            if(!ch->drum_channel)
-                ch->panpot = (value - 0x40) >> 3;
-            break;
-
-        case MIDI_CC_EXPRESSION: /* Expression */
-            ch->expression = value & 0x7F;
-            {
-                VOICE_DATA *voice = g_voice_data;
-                uint8_t count;
-                for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
-                {
-                    if(voice->is_active && voice->midi_channel == ch)
-                        update_volume(voice);
-                }
-            }
-            break;
-
-        case MIDI_CC_SUSTAIN_PEDAL: /* Sustain pedal */
-            if(ch->drum_channel)
-                break;
-
-            if(value >= 64)
-            {
-                ch->sustain = true;
-            }
-            else
-            {
-                /* Pedal released – key-off every voice that was being held by sustain */
-                ch->sustain = false;
-                {
-                    VOICE_DATA *voice = g_voice_data;
-                    uint8_t count;
-                    for(count = NR_OF_WAVE_CHANNELS; count; count--, voice++)
-                    {
-                        if(voice->is_active && voice->sustained && voice->midi_channel == ch)
-                        {
-                            voice->sustained = false;
-                            voice->is_active = false;
-                            voice->reg_misc &= ~OPL_KEY_ON;
-                            OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
-                        }
-                    }
-                }
-            }
-            break;
-    }
+          }
+        }
+      }
+      break;
+  }
 }
 
 void channel_pressure(uint8_t midi_channel, uint8_t pressure)
 {
-    midi_channel;
-    pressure;
+  midi_channel;
+  pressure;
 }
 
 void key_pressure(uint8_t midi_channel, uint8_t note, uint8_t pressure)
 {
-    midi_channel;
-    note;
-    pressure;
+  midi_channel;
+  note;
+  pressure;
 }
 
 void program_change(uint8_t midi_channel, uint8_t program)
 {
-    g_midi_channel_data[midi_channel].instrument = program;
+  g_midi_channel_data[midi_channel].instrument = program;
 }
 
 void update_pan(VOICE_DATA *voice)
 {
-    int8_t pan = voice->wave_data->panpot;
+  int8_t pan = voice->wave_data->panpot;
 
-    if(!voice->midi_channel->drum_channel)
-        pan += voice->midi_channel->panpot;
-    if(pan < -7)
-        pan = -7;
-    else if(pan > 7)
-        pan = 7;
+  if(!voice->midi_channel->drum_channel)
+    pan += voice->midi_channel->panpot;
+  if(pan < -7)
+    pan = -7;
+  else if(pan > 7)
+    pan = 7;
 
-    voice->reg_misc = (voice->reg_misc & ~OPL_PAN_POT_MASK) | (pan & OPL_PAN_POT_MASK);
-    OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
+  voice->reg_misc = (voice->reg_misc & ~OPL_PAN_POT_MASK) | (pan & OPL_PAN_POT_MASK);
+  OPL_WAVE_WRITE(OPL_WAVE_MISC + voice->number, voice->reg_misc);
 }
 
 void calc_pitch(VOICE_DATA *voice)
 {
-    int16_t  pitch;
-    int32_t  total;
-    uint16_t p;
-    uint16_t fnumber;
-    uint8_t  q, octave;
+  int16_t  pitch;
+  int32_t  total;
+  uint16_t p;
+  uint16_t fnumber;
+  uint8_t  q, octave;
 
-    /* 16-bit arithmetic for the common case; the 32-bit multiply/divide is only
-       needed when a wave uses key scaling other than 100% */
-    if(voice->midi_channel->drum_channel)
-        pitch = 0;
-    else
-    {
-        pitch = ((int16_t)voice->note - 60) << 7;
-        if(voice->wave_data->key_scaling != 100)
-            pitch = (int16_t)(((int32_t)pitch * voice->wave_data->key_scaling) / 100);
-    }
+  /* 16-bit arithmetic for the common case; the 32-bit multiply/divide is only
+     needed when a wave uses key scaling other than 100% */
+  if(voice->midi_channel->drum_channel)
+    pitch = 0;
+  else
+  {
+    pitch = ((int16_t)voice->note - 60) << 7;
+    if(voice->wave_data->key_scaling != 100)
+      pitch = (int16_t)(((int32_t)pitch * voice->wave_data->key_scaling) / 100);
+  }
 
-    total = (int32_t)pitch + 7680 + voice->wave_data->pitch_offset;
-    if(total < 0)
-        total = 0;
-    else if(total > 0x5FFF)
-        total = 0x5FFF;
-    p = (uint16_t)total;
+  total = (int32_t)pitch + 7680 + voice->wave_data->pitch_offset;
+  if(total < 0)
+    total = 0;
+  else if(total > 0x5FFF)
+    total = 0x5FFF;
+  p = (uint16_t)total;
 
-    /* q = p / 0x600 without a divide: p >> 9 is 0..47 and (x * 171) >> 9 == x / 3 for that range */
-    q = (uint8_t)((((uint8_t)(p >> 9)) * 171u) >> 9);
-    octave = q - 8;
-    fnumber = g_wave_pitch_map[p - (uint16_t)((q + (q << 1)) << 9)];   /* p % 0x600 */
+  /* q = p / 0x600 without a divide: p >> 9 is 0..47 and (x * 171) >> 9 == x / 3 for that range */
+  q = (uint8_t)((((uint8_t)(p >> 9)) * 171u) >> 9);
+  octave = q - 8;
+  fnumber = g_wave_pitch_map[p - (uint16_t)((q + (q << 1)) << 9)];   /* p % 0x600 */
 
-    voice->reg_octave = (octave << 4) | ((fnumber >> 7) & 0x07);
-    voice->reg_f_number = (voice->reg_f_number & OPL4_TONE_NUMBER_BIT8) | ((fnumber << 1) & OPL4_F_NUMBER_LOW_MASK);
+  voice->reg_octave = (octave << 4) | ((fnumber >> 7) & 0x07);
+  voice->reg_f_number = (voice->reg_f_number & OPL4_TONE_NUMBER_BIT8) | ((fnumber << 1) & OPL4_F_NUMBER_LOW_MASK);
 }
 
 void update_pitch(VOICE_DATA *voice)
 {
-    OPL_WAVE_WRITE(OPL_WAVE_OCTAVE + voice->number, voice->reg_octave);
+  OPL_WAVE_WRITE(OPL_WAVE_OCTAVE + voice->number, voice->reg_octave);
 }
 
 void update_volume(VOICE_DATA *voice)
 {
-    int16_t att = voice->wave_data->tone_attenuate;
+  int16_t att = voice->wave_data->tone_attenuate;
 
-    /* Velocity + Channel Volume (CC7) + Expression (CC11).
-       Because g_volume_table is logarithmic, adding the entries approximates
-       the product of the three linear factors (GM behaviour). */
-    att += g_volume_table[voice->velocity];
-    att += g_volume_table[voice->midi_channel->volume];
-    att += g_volume_table[voice->midi_channel->expression];
+  /* Velocity + Channel Volume (CC7) + Expression (CC11).
+     Because g_volume_table is logarithmic, adding the entries approximates
+     the product of the three linear factors (GM behaviour). */
+  att += g_volume_table[voice->velocity];
+  att += g_volume_table[voice->midi_channel->volume];
+  att += g_volume_table[voice->midi_channel->expression];
 
-    /* A volume factor of 0xFE leaves att unchanged, so skip the divide */
-    if(voice->wave_data->volume_factor != 0xFE)
-    {
-        int16_t d = 0x7F - att;
+  /* A volume factor of 0xFE leaves att unchanged, so skip the divide */
+  if(voice->wave_data->volume_factor != 0xFE)
+  {
+    int16_t d = 0x7F - att;
 
-        /* d * volume_factor must fit in a 16-bit int (SDCC): that holds for d >= -128.
-           att can reach higher values now, so use 32 bits for the extreme case. */
-        if(d >= -128)
-            att = 0x7F - d * voice->wave_data->volume_factor / 0xFE;
-        else
-            att = 0x7F - (int16_t)(((int32_t)d * voice->wave_data->volume_factor) / 0xFE);
-    }
-    att -= g_volume_boost;
-    if(att < 0)
-        att = 0;
-    else if(att > 0x7E)
-        att = 0x7E;
+    /* d * volume_factor must fit in a 16-bit int (SDCC): that holds for d >= -128.
+        att can reach higher values now, so use 32 bits for the extreme case. */
+    if(d >= -128)
+      att = 0x7F - d * voice->wave_data->volume_factor / 0xFE;
+    else
+      att = 0x7F - (int16_t)(((int32_t)d * voice->wave_data->volume_factor) / 0xFE);
+  }
+  att -= g_volume_boost;
+  if(att < 0)
+    att = 0;
+  else if(att > 0x7E)
+    att = 0x7E;
 
-    voice->attenuation = (uint8_t)att;
-    OPL_WAVE_WRITE(OPL_WAVE_LEVEL + voice->number, (att << 1) | voice->level_direct);
-    voice->level_direct = 0;
+  voice->attenuation = (uint8_t)att;
+  OPL_WAVE_WRITE(OPL_WAVE_LEVEL + voice->number, (att << 1) | voice->level_direct);
+  voice->level_direct = 0;
 }
 
 void update_vibrato_depth(VOICE_DATA *voice)
 {
-    uint16_t depth;
+  uint16_t depth;
 
-    depth = (7 - voice->wave_data->vibrato) * (voice->midi_channel->vibrato & 0x7F);
-    depth = (depth >> 7) + voice->wave_data->vibrato;
-    voice->reg_lfo_vibrato &= ~OPL4_VIBRATO_DEPTH_MASK;
-    voice->reg_lfo_vibrato |= depth & OPL4_VIBRATO_DEPTH_MASK;
-    OPL_WAVE_WRITE(OPL_WAVE_LFO_VIBRATO + voice->number, voice->reg_lfo_vibrato);
+  depth = (7 - voice->wave_data->vibrato) * (voice->midi_channel->vibrato & 0x7F);
+  depth = (depth >> 7) + voice->wave_data->vibrato;
+  voice->reg_lfo_vibrato &= ~OPL4_VIBRATO_DEPTH_MASK;
+  voice->reg_lfo_vibrato |= depth & OPL4_VIBRATO_DEPTH_MASK;
+  OPL_WAVE_WRITE(OPL_WAVE_LFO_VIBRATO + voice->number, voice->reg_lfo_vibrato);
 }

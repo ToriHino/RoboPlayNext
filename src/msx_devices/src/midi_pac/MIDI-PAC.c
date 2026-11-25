@@ -7,6 +7,8 @@
 
 #include "msx_devices_availability.h"
 
+#include "vis_hooks.h"
+
 #include "midi_pac/MIDI-PAC.h"
 #include "MIDI-PAC_internal.h"
 
@@ -22,6 +24,8 @@ void midi_pac_select_register_internal(const uint8_t address)
 
 void midi_pac_send_byte_internal(const uint8_t data)
 {
+  VIS_MIDI(data);
+
   while (midi_pac_readback & 0x01);
 
   midi_pac_select_register_internal(MIDI_PAC_REG_DATA_OUT);

@@ -77,6 +77,8 @@ static void apply(const char *section, const char *key, const char *val)
     g_config.stereo_detune = parse_int8(val, -32, 32);
   else if (str_ieq(key, "PercussionToWave"))
     g_config.percussion_to_wave = parse_bool(val);
+  else if(str_ieq(key, "ExternalMIDI"))
+    g_config.external_midi = parse_bool(val);
 
   /* add new keys here */
 }
@@ -130,6 +132,7 @@ void config_defaults(void)
   g_config.convert_to_stereo = false;
   g_config.stereo_detune = 0;
   g_config.percussion_to_wave = false;
+  g_config.external_midi = false;
 }
 
 bool config_load(void)

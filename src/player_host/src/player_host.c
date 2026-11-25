@@ -18,6 +18,7 @@
 #include "player_host_memory.h"
 #include "player_host_file.h"
 
+#include "config.h"
 #include "page_mapping.h"
 #include "dialog.h"
 
@@ -91,6 +92,11 @@ static void find_player_name(const char* const song_name)
 
   strcat(g_player_name, "PLAYERS\\");
   strcat(g_player_name, g_extension);
+
+  // Additional check for MID player
+  if(g_config.external_midi && !strcmp(g_extension, "MID"))
+    strcat(g_player_name, "_EXT");
+
   strcat(g_player_name, ".PLY");
 }
 

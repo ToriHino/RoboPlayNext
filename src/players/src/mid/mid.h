@@ -261,6 +261,10 @@ static const uint8_t g_volume_table[128] =
     2,  2,  2,  1,  1,  0,  0,  0
 };
 
+/* =========================================================
+ * Data structures
+ * ========================================================= */
+
 typedef struct 
 {
   uint8_t   file_format;
@@ -320,6 +324,10 @@ typedef struct
   uint8_t reg_lfo_vibrato;
 } VOICE_DATA;
 
+/* =========================================================
+ * Player Globals
+ * ========================================================= */
+
 MIDI_HEADER g_header;
 TRACK_DATA  g_track_data[MAX_NR_OF_TRACKS];
 
@@ -348,6 +356,10 @@ uint32_t g_MIDI_counter;
 
 MIDI_CHANNEL_DATA g_midi_channel_data[NR_OF_MIDI_CHANNELS];
 VOICE_DATA        g_voice_data[NR_OF_WAVE_CHANNELS];
+
+/* =========================================================
+ * Function declarations
+ * ========================================================= */
 
 void load_track_data(void);
 void load_yrw_data(void);

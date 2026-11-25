@@ -96,5 +96,9 @@ uint8_t vis_build_layout(vis_group_t *layout)
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_ADPCM)))
     vis_add_group(layout, &count, VIS_ADPCM_BASE, 1, VIS_SOLID, "ADPCM", VIS_LBL_ADPCM);
 
-  return count;
+  if (g_audio_selection.midi_backend != MIDI_BACKEND_NONE &&
+      (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_MIDI)))
+    vis_add_group(layout, &count, VIS_MIDI_BASE, 16, VIS_SOLID, "EXT. MIDI", VIS_LBL_MIDI);
+  
+    return count;
 }

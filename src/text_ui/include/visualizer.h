@@ -26,8 +26,9 @@ enum {
     VIS_SCC_BASE   = VIS_PSG_BASE   + 6,   /* 5 */
     VIS_SAA_BASE   = VIS_SCC_BASE   + 5,   /* 6 per SAA1099; room for two chips (the Soundstar has one) */
     VIS_SID_BASE   = VIS_SAA_BASE   + 12,  /* 3 voices of the SID */
-    VIS_ADPCM_BASE = VIS_SID_BASE   + 3,  /* MSX-AUDIO ADPCM */
-    VIS_MAX_CH     = VIS_ADPCM_BASE + 1
+    VIS_ADPCM_BASE = VIS_SID_BASE   + 3,   /* 1 MSX-AUDIO ADPCM */
+    VIS_MIDI_BASE  = VIS_ADPCM_BASE + 1,   /* 16 MIDI */
+    VIS_MAX_CH     = VIS_MIDI_BASE  + 16
 };
 
 enum { VIS_SOLID, VIS_DITHER, VIS_HOLLOW };

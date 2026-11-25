@@ -9,8 +9,8 @@
  * KEEP IN SYNC with the hooks: a register the hook uses must pass its VIS_F_* filter.
  * tests/test_log.c checks this: random writes through filter+log must give the same bars as direct hook calls.
  */
-#ifndef VIS_HOOKS_H
-#define VIS_HOOKS_H
+#ifndef __VIS_HOOKS_H
+#define __VIS_HOOKS_H
 
 #include <stdint.h>
 #include "vis_log.h"
@@ -33,6 +33,7 @@
 /* SID players write all 25 registers every frame, so this one is a table lookup (constant, cheap) instead of a
    chain of compares: relevant = control, AD, SR of the 3 voices (4..6, 11..13, 18..20), filter routing, mode/volume. */
 #define VIS_F_SID(r)         ((r) <= 0x18 && g_vis_f_sid_tab[(r)])
+#define VIS_F_MIDI(b)        ((b) < 0xF8)
 
 /* ---- the hooks (page 1) ---- */
 void vis_opl  (uint8_t array, uint8_t reg, uint8_t val);   /* OPL2/OPL3/OPL4 FM, array 0 or 1 */
@@ -44,6 +45,7 @@ void vis_opl4w(uint8_t reg, uint8_t val);                  /* OPL4 wave (PCM) re
 void vis_saa  (uint8_t chip, uint8_t reg, uint8_t val);    /* SAA1099, chip 0 or 1 (reg = 0..31) */
 void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) */
 void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
+void vis_midi (uint8_t reg);                               /* MIDI */
 
 /* ---- the macros for the resident driver wrappers ---- */
 #define VIS_OPL0(reg, val)         do { if ((g_vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
@@ -69,6 +71,8 @@ void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
                                         vis_log_push((reg), VIS_TV(VIS_T_SID, val)); } while (0)
 #define VIS_ADPCM(reg, val)        do { if ((g_vis_log_mask & VIS_M_ADPCM) && VIS_F_ADPCM(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_ADPCM, val)); } while (0)
+#define VIS_MIDI(byte)             do { if ((g_vis_log_mask & VIS_M_MIDI) && VIS_F_MIDI(byte)) \
+                                        vis_log_push((byte), VIS_TV(VIS_T_MIDI, 0)); } while (0)
 
 /* per-chip state resets, called from vis_hook_reset() (page 1) */
 void vis_opl_reset  (void);
@@ -79,5 +83,6 @@ void vis_psg_reset  (void);
 void vis_opl4w_reset(void);
 void vis_saa_reset  (void);
 void vis_sid_reset  (void);
+void vis_midi_reset (void);
 
-#endif
+#endif /* __VIS_HOOKS_H */
