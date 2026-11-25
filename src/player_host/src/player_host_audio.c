@@ -325,12 +325,10 @@ static void player_host_bind_saa1099(const SAA1099_BACKEND backend)
   if (backend == SAA1099_BACKEND_SOUNDSTAR)
   {
     g_player_interface->write_saa1099_register = soundstar_write_register;
-    g_player_interface->read_saa1099_register = soundstar_read_register;
   }
   else
   {
     g_player_interface->write_saa1099_register = stub_write_register;
-    g_player_interface->read_saa1099_register = stub_read_register;
   }
 }
 

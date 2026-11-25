@@ -360,11 +360,6 @@ typedef struct
    */
   void (*write_saa1099_register)(const uint8_t reg, const uint8_t value);
 
-  /*
-   * Reads a value from an SAA1099 register.
-   */
-  uint8_t (*read_saa1099_register)(const uint8_t reg);
-
   /* -------------------------------------------------------------------------
    * SCC support
    * ---------------------------------------------------------------------- */

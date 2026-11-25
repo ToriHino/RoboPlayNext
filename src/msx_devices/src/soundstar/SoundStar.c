@@ -12,33 +12,21 @@
 #include "SoundStar_internal.h"
 
 /* ------------------------------------------------------------------ */
+/* Write direct to a SoundStar register.                              */
+/* ------------------------------------------------------------------ */
+void soundstar_write_register_internal(const uint8_t reg, const uint8_t value)
+{
+  soundstar_register_port = reg;
+  soundstar_value_port = value;
+}
+/* ------------------------------------------------------------------ */
 /* Write a value to a SoundStar register.                             */
 /* ------------------------------------------------------------------ */
-void soundstar_write_register(uint8_t reg, uint8_t value)
+void soundstar_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.soundstar_available)
   {
     VIS_SAA(0, reg, value);
     soundstar_write_register_internal(reg, value);
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* Read a value from a SoundStar register.                            */
-/* ------------------------------------------------------------------ */
-uint8_t soundstar_read_register(uint8_t reg)
-{
-  if (!g_msx_devices_availability.soundstar_available)
-  {
-    return 0;
-  }
-
-  soundstar_register_port = reg;
-  return soundstar_value_port;
-}
-
-void soundstar_write_register_internal(const uint8_t reg, const uint8_t value)
-{
-  soundstar_register_port = reg;
-  soundstar_value_port = value;
 }
