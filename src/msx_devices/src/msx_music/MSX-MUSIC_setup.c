@@ -133,33 +133,45 @@ bool msx_music_present(void)
 /* ------------------------------------------------------------------ */
 /* Reset the MSX-MUSIC device.                                        */
 /* ------------------------------------------------------------------ */
+static void msx_music_keyoff_all(void)
+{
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
+}
+
 void msx_music_reset(void)
 {
-  /* (disable interrupts / stop the player tick before this point) */
-
+  /* Rhythm off */
   msx_music_write_register_internal(OPLL_REG_RHYTHM_MODE, 0x00);
 
-  /* Key off + sustain off for all 9 channels first */
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
-
-  /* Fast-release custom instrument */
+  /* 1. Fast-release custom instrument, BOTH operators sustained-type with RR=15 */
   for (uint8_t i = 0; i < 8; i++)
     msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + i, 0x00);
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 1, 0x20);
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 7, 0x0F);
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 0, 0x20); /* mod EG type */
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 1, 0x20); /* car EG type */
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 2, 0x3F); /* mod TL max  */
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 6, 0x0F); /* mod RR=15   */
+  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 7, 0x0F); /* car RR=15   */
 
+  /* 2. Select that instrument on every channel, lowest volume */
   for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-  {
-    msx_music_write_register_internal(OPLL_REG_FNUM_LOW(i), 0x00);
     msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);
-  }
 
-  /* Second key-off pass, now that every channel uses the fast-release patch */
+  /* 3. NOW key off (releases at RR=15), clear F-number */
+  msx_music_keyoff_all();
   for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
+    msx_music_write_register_internal(OPLL_REG_FNUM_LOW(i), 0x00);
+  msx_music_keyoff_all();   /* cheap insurance against a dropped write */
 
-  if(g_msx_music_external)
+  /* 4. Toggle once more the volume on all channels */
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x00);
+
+  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
+    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);
+
+
+  if (g_msx_music_external)
   {
     /* Reset direct I/O access */
     msx_music_call_slot = g_msx_music_slot;

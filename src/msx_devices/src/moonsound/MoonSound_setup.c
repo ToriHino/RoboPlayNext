@@ -9,20 +9,28 @@
 #include "moonsound/MoonSound.h"
 #include "MoonSound_internal.h"
 
-#define OPL4_DEVICE_ID 0x20
+#define OPL4_DEVICE_ID   0x20
+#define OPL4_DEVICE_MASK 0xE0
+
+static void opl_delay(void)
+{
+  __asm__("ex (sp), ix");
+  __asm__("ex (sp), ix");
+}
 
 bool moonsound_present(void)
 {
   moonsound_fm_reg_array_1 = OPL_REG_MODE;
+  opl_delay();
   moonsound_fm_data_array_1 = OPL_OPL4_ENABLE;
-
-  __asm__("ex (sp), ix");
-  __asm__("ex (sp), ix");
+  opl_delay();
+  opl_delay();
 
   moonsound_wave_reg = OPL_WAVE_DEVICE;
+  opl_delay();
   uint8_t device_id = moonsound_wave_data;
 
-  return (device_id == OPL4_DEVICE_ID) ? true : false;
+  return (device_id & OPL4_DEVICE_MASK) == OPL4_DEVICE_ID;
 }
 
 void moonsound_reset(void)

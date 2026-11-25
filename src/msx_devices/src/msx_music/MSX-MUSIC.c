@@ -18,6 +18,7 @@
 /* ------------------------------------------------------------------ */
 void msx_music_write_register_internal(const uint8_t reg, const uint8_t value)
 {
+  /* Longer settle time after a data write (YM2413: ~84 clocks) */
   msx_music_address_port = reg;
   __asm
     ex (sp), hl
@@ -25,6 +26,8 @@ void msx_music_write_register_internal(const uint8_t reg, const uint8_t value)
   __endasm;
   msx_music_data_port = value;
   __asm
+    ex (sp), hl
+    ex (sp), hl
     ex (sp), hl
     ex (sp), hl
   __endasm;
