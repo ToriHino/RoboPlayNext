@@ -141,6 +141,14 @@ static void msx_music_keyoff_all(void)
 
 void msx_music_reset(void)
 {
+  __asm
+    ld      a,i
+    jp      pe,1$           ; IFF2 was 1
+    ld      a,i             ; read again to rule out the bug
+1$: push    af
+    di
+  __endasm;
+
   /* Rhythm off */
   msx_music_write_register_internal(OPLL_REG_RHYTHM_MODE, 0x00);
 
@@ -196,4 +204,12 @@ void msx_music_reset(void)
       call WRSLT
     __endasm;
   }
+
+  __asm
+    pop     af              ; P/V = old IFF2
+    jp      po,2$           ; PO (P/V=0) -> interrupts were disabled
+    ei
+2$:
+  __endasm;
+
 }
