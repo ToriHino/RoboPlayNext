@@ -13,12 +13,6 @@
 #define MSX_MUSIC_DESCRIPTION "MSX-MUSIC"
 
 /* ------------------------------------------------------------------ */
-/* I/O port definitions                                               */ 
-/* ------------------------------------------------------------------ */
-static __sfr __at 0x7C msx_music_address_port;
-static __sfr __at 0x7D msx_music_data_port;
-
-/* ------------------------------------------------------------------ */
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 bool msx_music_present(void);

@@ -5,9 +5,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
-#include "opll.h"
-
 #include "slot-detection.h"
+#include "opll_io.h"
 
 #include "msx_music/MSX-MUSIC.h"
 #include "MSX-MUSIC_internal.h"
@@ -127,89 +126,39 @@ bool msx_music_present(void)
     __endasm;
   }
 
+  if(found)
+    opll_io_init();
+
   return found;
 }
 
 /* ------------------------------------------------------------------ */
 /* Reset the MSX-MUSIC device.                                        */
 /* ------------------------------------------------------------------ */
-static void msx_music_keyoff_all(void)
-{
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_KEYON_BLOCK(i), 0x00);
-}
 
 void msx_music_reset(void)
 {
-  __asm
-    ld      a,i
-    jp      pe,1$           ; IFF2 was 1
-    ld      a,i             ; read again to rule out the bug
-1$: push    af
-    di
-  __endasm;
-
-  /* Rhythm off */
-  msx_music_write_register_internal(OPLL_REG_RHYTHM_MODE, 0x00);
-
-  /* 1. Fast-release custom instrument, BOTH operators sustained-type with RR=15 */
-  for (uint8_t i = 0; i < 8; i++)
-    msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + i, 0x00);
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 0, 0x20); /* mod EG type */
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 1, 0x20); /* car EG type */
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 2, 0x3F); /* mod TL max  */
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 6, 0x0F); /* mod RR=15   */
-  msx_music_write_register_internal(OPLL_REG_CUSTOM_MOD_AMVIB + 7, 0x0F); /* car RR=15   */
-
-  /* 2. Select that instrument on every channel, lowest volume */
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);
-
-  /* 3. NOW key off (releases at RR=15), clear F-number */
-  msx_music_keyoff_all();
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_FNUM_LOW(i), 0x00);
-  msx_music_keyoff_all();   /* cheap insurance against a dropped write */
-
-  /* 4. Toggle once more the volume on all channels */
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x00);
-
-  for (uint8_t i = 0; i < OPLL_FM_CHANNELS; i++)
-    msx_music_write_register_internal(OPLL_REG_INST_VOLUME(i), 0x0F);
-
-
-  if (g_msx_music_external)
+  // 1. Mute: instrument 15 / volume 15 (max attenuation) on all channels.
+  //    0x36-0x38 double as the percussion volumes while rhythm mode is on,
+  //    and 0xFF is silent for those too.
+  for (uint8_t ch = 0; ch < 9; ch++)
   {
-    /* Reset direct I/O access */
-    msx_music_call_slot = g_msx_music_slot;
-    msx_music_call_address = MSX_MUSIC_SET_IO_ADDRESS;
-
-    __asm
-      ld a, (#_msx_music_call_slot)
-      ld hl, (#_msx_music_call_address)
-      call RDSLT
-      ld (#_msx_music_call_result), a
-    __endasm;
-
-    uint8_t value = msx_music_call_result & 0xFE;
-
-    msx_music_call_value = value;
-    __asm
-      ld a, (#_msx_music_call_value)
-      ld e, a
-      ld d, #0
-      ld a, (#_msx_music_call_slot)
-      ld hl, (#_msx_music_call_address)
-      call WRSLT
-    __endasm;
+    msx_music_write_register_internal(0x30 + ch, 0xFF);
   }
 
-  __asm
-    pop     af              ; P/V = old IFF2
-    jp      po,2$           ; PO (P/V=0) -> interrupts were disabled
-    ei
-2$:
-  __endasm;
+  // 2. Rhythm mode off + all percussion keys off, test register clear
+  msx_music_write_register_internal(0x0E, 0x00);
+  msx_music_write_register_internal(0x0F, 0x00);
 
+  // 3. Key-off, block 3, F-Num MSB = 1 on all channels
+  for (uint8_t ch = 0; ch < 9; ch++)
+  {
+    msx_music_write_register_internal(0x20 + ch, 0x07);
+  }
+
+  // 4. F-Num LSB = 0x20 on all channels (safe now: muted and keyed off)
+  for (uint8_t ch = 0; ch < 9; ch++)
+  {
+    msx_music_write_register_internal(0x10 + ch, 0x20);
+  }
 }
