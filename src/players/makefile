@@ -6,8 +6,7 @@ CFLAGS += \
 	-I ../include \
 	-I ../data/include \
 	-I ../support/include \
-	-I ../support/opm_frequency_to_key/include \
-	-I ../support/adpcm2pcm/include
+	-I ../support/opm_frequency_to_key/include	
 
 # Library paths
 ifeq ($(OS),Windows_NT)
