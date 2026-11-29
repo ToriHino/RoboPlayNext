@@ -40,6 +40,7 @@ static PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
 
 /* Set when the current OPL2 player is being converted to dual OPL2 */
 static bool g_opl_stereo_active = false;
+static bool g_opl_force_pan = false;    /* OPL1/OPL2 player on MoonSound: set the 0xC0-0xC8 pan bits */
 
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
@@ -168,6 +169,20 @@ static const HOST_OPL_OPS g_opl_ops_moonsound =
   moonsound_wait_for_wave_load
 };
 
+/* OPL1/OPL2 player on the OPL4 FM section: same as above, with the pan bits forced */
+static const HOST_OPL_OPS g_opl_ops_moonsound_opl2 =
+{
+  moonsound_write_fm_opl2,
+  moonsound_read_fm_register_array_0,
+  moonsound_write_fm_register_array_1,
+  moonsound_read_fm_register_array_1,
+  moonsound_read_status_register,
+  moonsound_write_wave_register,
+  moonsound_read_wave_register,
+  moonsound_write_wave_data,
+  moonsound_wait_for_wave_load
+};
+
 static const HOST_OPL_OPS g_opl_ops_moonsound_stereo =
 {
   moonsound_write_fm_stereo,
@@ -191,7 +206,12 @@ static void player_host_bind_opl(const OPL_BACKEND backend)
       ops = &g_opl_ops_msx_audio;
       break;
     case OPL_BACKEND_MOONSOUND:
-      ops = g_opl_stereo_active ? &g_opl_ops_moonsound_stereo : &g_opl_ops_moonsound;    
+      if (g_opl_stereo_active)
+        ops = &g_opl_ops_moonsound_stereo;
+      else if (g_opl_force_pan)
+        ops = &g_opl_ops_moonsound_opl2;
+      else
+        ops = &g_opl_ops_moonsound;
       break;
     default:
       ops = &g_opl_ops_none;
@@ -462,6 +482,7 @@ void player_host_audio_reset(void)
   g_audio_selection.declared_types = 0;
 
   g_opl_stereo_active = false;
+  g_opl_force_pan = false;
 }
 
 /*
@@ -474,6 +495,11 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
   page_mapping_restore_application_pages();
 
   g_opl_stereo_active = g_config.convert_to_stereo && (type == AUDIO_TYPE_OPL2);
+
+  /* Only OPL1/OPL2 players leave the pan bits clear; later declarations of other
+   * device types must not undo this, the flag is cleared in player_host_audio_reset() */
+  if (type == AUDIO_TYPE_OPL1 || type == AUDIO_TYPE_OPL2)
+    g_opl_force_pan = true;
 
   if(g_opl_stereo_active)
   {

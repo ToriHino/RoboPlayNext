@@ -97,7 +97,6 @@ static void player_host_select_adpcm_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAG
   {
     selection->adpcm_backend = ADPCM_BACKEND_NONE;
   }
-
 }
 
 static void player_host_select_midi_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)

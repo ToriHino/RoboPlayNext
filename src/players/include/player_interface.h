@@ -342,7 +342,7 @@ typedef struct
   /*
    * List of start/stop addresses for each ADPCM sample
    */
-  void (*moonsound_set_adpcm_sample_table)(const uint16_t *start_stop, uint8_t count);
+  void (*set_adpcm_sample_table)(const uint16_t *start_stop, uint8_t count);
 
 
   /* -------------------------------------------------------------------------
