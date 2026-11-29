@@ -5,8 +5,7 @@ CFLAGS += \
 	-I ./include \
 	-I ../include \
 	-I ../data/include \
-	-I ../support/include \
-	-I ../support/opm_frequency_to_key/include	
+	-I ../support/include
 
 # Library paths
 ifeq ($(OS),Windows_NT)

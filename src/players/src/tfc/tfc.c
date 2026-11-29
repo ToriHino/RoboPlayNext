@@ -3,7 +3,6 @@
  */
 
 #include "opm.h"
-#include "opm_frequency_to_key.h"
 
 #include "player_interface.h"
 #include "tfc.h"
@@ -201,6 +200,180 @@ static uint16_t read_uint16_be(uint16_t *cursor)
   return value;
 }
 
+/* =========================================================
+ * OPN frequency (block + F-number) to OPM key code / fraction
+ *
+ * Conversion routine from VGMPlay, assembly implementation by Grauw.
+ *
+ * Input : msb = block (bits 5-3) and F-number high bits (bits 2-0)
+ *         lsb = F-number low byte
+ * Output: g_key_code, g_key_fraction
+ *
+ * Works in the log2 domain: block + log2(fnum) + constant gives the
+ * octave (integer part) and the note (fraction * 12). The 12 notes
+ * are then remapped to the OPM key code layout (0-2, 4-6, 8-10, 12-14).
+ * ========================================================= */
+
+/* log2(1 + i/128) * 65536 */
+const uint16_t g_log2_table[] =
+{
+      0,   736,  1466,  2190,  2909,  3623,  4331,  5034,
+   5732,  6425,  7112,  7795,  8473,  9146,  9814, 10477,
+  11136, 11791, 12440, 13086, 13727, 14363, 14996, 15624,
+  16248, 16868, 17484, 18096, 18704, 19308, 19909, 20505,
+  21098, 21687, 22272, 22854, 23433, 24007, 24579, 25146,
+  25711, 26272, 26830, 27384, 27936, 28484, 29029, 29571,
+  30109, 30645, 31178, 31707, 32234, 32758, 33279, 33797,
+  34312, 34825, 35334, 35841, 36346, 36847, 37346, 37842,
+  38336, 38827, 39316, 39802, 40286, 40767, 41246, 41722,
+  42196, 42667, 43137, 43603, 44068, 44530, 44990, 45448,
+  45904, 46357, 46809, 47258, 47705, 48150, 48593, 49034,
+  49472, 49909, 50344, 50776, 51207, 51636, 52063, 52488,
+  52911, 53332, 53751, 54169, 54584, 54998, 55410, 55820,
+  56229, 56635, 57040, 57443, 57845, 58245, 58643, 59039,
+  59434, 59827, 60219, 60609, 60997, 61384, 61769, 62152,
+  62534, 62915, 63294, 63671, 64047, 64421, 64794, 65166,
+  0      /* 129th entry: log2(2.0) * 65536 wraps to 0; needed for the interpolation of index 127 */
+};
+
+
+static uint8_t g_key_code;
+static uint8_t g_key_fraction;
+
+static void opm_frequency2key(uint8_t msb, uint8_t lsb) __naked
+{
+    msb;
+    lsb;
+
+    __asm
+
+    ld      h, a                    ; sdcccall(1): a = msb, l = lsb
+    call    block_fnum_to_float
+    call    math_log2
+    ld      de,#31941               ; log2 offset OPN -> OPM
+    call    offset_OPN_to_OPM
+    call    to_key_code_fraction
+    ld      a,b                     ; Key code
+    ld      (_g_key_code),a
+    ld      a,c                     ; Key fraction
+    ld      (_g_key_fraction),a
+
+    ret
+
+block_fnum_to_float:
+    xor     a
+    add     hl,hl
+    add     hl,hl
+    add     hl,hl
+    rla
+    add     hl,hl
+    rla
+    add     hl,hl
+    rla
+    ld      b,a
+    ret
+
+math_log2:
+    and     a
+    adc     hl,hl
+    jr      c,look_up
+    jr      z,negative_infinity
+leading_zeroes_loop:
+    dec     b
+    add     hl,hl
+    jr nc,leading_zeroes_loop
+look_up:
+    ld      a,l
+    srl h
+    rra
+    sla     h
+    ld      l,h
+    ld      h,#0
+    ld      de,#_g_log2_table
+    add     hl,de
+    ld      e,(hl)
+    inc     hl
+    ld      d,(hl)
+    inc     hl
+    ld      c,(hl)
+    inc     hl
+    ld      h,(hl)
+    ld      l,c
+    sbc     hl,de
+    ex      de,hl
+interpolate:
+    srl     d
+    rr      e
+    add     a,a
+    jr      nc,no_add_half
+    add     hl,de
+no_add_half:
+    srl     d
+    rr      e
+    add     a,a
+    jr      nc,no_add_quarter
+    add     hl,de
+no_add_quarter:
+    add     a,a
+    ret     nc
+    srl     d
+    rr      e
+    add     hl,de
+    ret
+negative_infinity:
+    ld      b,#-16
+    ret
+
+offset_OPN_to_OPM:
+    add     hl,de
+    ret     nc
+    inc     b
+    ret
+
+to_key_code_fraction:
+    ld      a,b
+    cp      #8
+    jr      nc,out_of_range
+    ld      e,l
+    ld      d,h
+    srl     d
+    rr      e
+    srl     d
+    rr      e
+    sbc     hl,de  ; * 3/4
+    add     hl,hl
+    rl      b
+    add     hl,hl
+    rl      b
+    add     hl,hl
+    rl      b
+    add     hl,hl
+    rl      b
+    ld      c,h
+    ld      a,b  ; remap
+    and     #0x0F
+    cp      #03
+    ret     c
+    inc     b
+    cp      #06
+    ret     c
+    inc     b
+    cp      #09
+    ret     c
+    inc     b
+    ret
+out_of_range:
+    jp p,overflow
+underflow:
+    ld      bc,#0
+    ret
+overflow:
+    ld      bc,#0x7EFC
+    ret
+
+    __endasm;
+}
+
 /*
  * Translates a TFC register write to the corresponding OPM operation.
  * TFC's LFO and key-on register encodings differ from OPM's native encoding.
@@ -214,7 +387,7 @@ void set_register(uint8_t reg, uint8_t val)
         (val & OPM_KEY_CODE_MASK) |
         ((val & OPM_KEY_FRACTION_MASK) >> OPM_KEY_FRACTION_SHIFT));
   }
-  if(reg == TFC_REG_KEY_ON)
+  else if(reg == TFC_REG_KEY_ON)
   {
     OPM_WRITE(OPM_REG_KEY_ON,
         (val & OPM_KEY_CODE_MASK) |
