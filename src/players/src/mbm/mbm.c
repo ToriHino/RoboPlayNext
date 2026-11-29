@@ -999,6 +999,9 @@ bool load_sample_kit(const char* file_name)
     ADPCM_WRITE(0x04, 0x78);
     ADPCM_WRITE(0x04, 0x80);
     ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+
+    /* Sample block table: {start, stop} Y8950 register values */
+    g_player_interface->set_adpcm_sample_table((const uint16_t *)g_sample_blocks, NR_OF_SAMPLE_BLOCKS);
   }
 
   return result;

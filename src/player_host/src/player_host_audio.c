@@ -69,6 +69,12 @@ static void stub_write_data(const uint8_t * const data, const uint16_t size)
   (void)size;
 }
 
+static void stub_adpcm_sample_table(const uint16_t * const start_stop, const uint8_t count)
+{
+  (void)start_stop;
+  (void)count;
+}
+
 static void stub_wait(void)
 {
 }
@@ -312,17 +318,75 @@ static void player_host_bind_opll(const OPLL_BACKEND backend)
   }
 }
 
+/*
+ * The MoonSound ADPCM load-time code (decoding, RAM headers) is built into
+ * CODE_PAGE_1, so the page has to be mapped while it runs. The player only
+ * calls these while loading, never during playback.
+ */
+static void player_host_moonsound_adpcm_write_data(const uint8_t * const data, const uint16_t size)
+{
+  page_mapping_restore_application_pages();
+  moonsound_write_adpcm_data(data, size);
+  page_mapping_activate_player_pages();
+}
+
+/*
+ * The sample table lives in the player's memory, which is not mapped while the
+ * application pages are active, so it is copied to host memory before the page
+ * switch. The size matches the number of RAM header slots of the MoonSound driver
+ * (MOONSOUND_ADPCM_HEADER_SLOTS); longer tables are cut off there as well.
+ */
+#define HOST_ADPCM_TABLE_MAX 32
+
+static uint16_t g_adpcm_table_copy[2 * HOST_ADPCM_TABLE_MAX];
+
+static void player_host_moonsound_adpcm_sample_table(const uint16_t * const start_stop, const uint8_t count)
+{
+  const uint8_t n = (count > HOST_ADPCM_TABLE_MAX) ? HOST_ADPCM_TABLE_MAX : count;
+
+  for (uint8_t i = 0; i < 2 * n; i++)
+  {
+    g_adpcm_table_copy[i] = start_stop[i];
+  }
+
+  page_mapping_restore_application_pages();
+  moonsound_set_adpcm_sample_table(g_adpcm_table_copy, n);
+  page_mapping_activate_player_pages();
+}
+
 static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
 {
   if (backend == ADPCM_BACKEND_MSX_AUDIO)
   {
     g_player_interface->write_adpcm_register = msx_audio_write_adpcm;
     g_player_interface->write_adpcm_data = msx_audio_write_adpcm_data;
+    /* The Y8950 takes start/stop from its registers on every trigger */
+    g_player_interface->set_adpcm_sample_table = stub_adpcm_sample_table;
+  }
+  else if (backend == ADPCM_BACKEND_MOONSOUND)
+  {
+    /* Y8950-style ADPCM emulated on an OPL4 wave channel. Also drops the
+     * cached headers: wave RAM may have been reused by a previous player. */
+    moonsound_adpcm_reset();
+
+    /* When MoonSound is only used for ADPCM, nobody else switches the chip
+     * to OPL4 mode (that happens for the OPL backend only), and the wave
+     * section is not usable before that. If MoonSound is also the OPL
+     * backend, the mode requested for it is left alone. */
+    if (g_audio_selection.opl_backend != OPL_BACKEND_MOONSOUND)
+    {
+      moonsound_set_opl_mode(OPL_MODE_OPL4);
+    }
+
+    g_player_interface->write_adpcm_register = moonsound_write_adpcm;
+    g_player_interface->write_adpcm_data = player_host_moonsound_adpcm_write_data;
+    g_player_interface->set_adpcm_sample_table = player_host_moonsound_adpcm_sample_table;
   }
   else
   {
     g_player_interface->write_adpcm_register = stub_write_register;
     g_player_interface->write_adpcm_data = stub_write_data;
+    g_player_interface->set_adpcm_sample_table = stub_adpcm_sample_table;
   }
 }
 

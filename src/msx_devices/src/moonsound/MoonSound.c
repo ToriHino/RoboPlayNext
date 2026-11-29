@@ -471,7 +471,7 @@ void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value)
 {
   if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
   {
-    moonsound_write_fm_register_array_0(reg, (uint8_t)((value & ~OPL_STEREO_BITS) | OPL_VOICE_TO_LEFT));
+    moonsound_write_fm_register_array_0(reg, (uint8_t)((value & ~OPL_STEREO_BITS) | OPL_VOICE_TO_LEFT | OPL_VOICE_TO_RIGHT));
     return;
   }
 
@@ -705,6 +705,7 @@ void moonsound_write_adpcm(const uint8_t reg, const uint8_t value)
     return;
   }
 
+  VIS_ADPCM(reg, value);
   switch (reg)
   {
     case OPL_ADPCM_CONTROL:

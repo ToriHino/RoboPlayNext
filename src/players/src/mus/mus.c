@@ -124,6 +124,10 @@ bool load(const char *file_name)
 
   g_mus_header = (void *)(SONG_BASE_ADDRESS + MAX_SONG_SIZE);
 
+  // V1.0 files have no version field; that offset holds unrelated data */
+  if(g_mus_header->version > 0x03)
+    g_mus_header->version = 0x01;
+
   if(g_mus_header->version == 0x03)
   {
     g_pattern_data = SONG_BASE;
@@ -412,6 +416,10 @@ bool load_sample_kit(const char* file_name, const char* extension)
     g_player_interface->file_close();
   }
 
+  
+  /* Sample block table: {start, stop} Y8950 register values */
+  g_player_interface->set_adpcm_sample_table((const uint16_t *)g_sample_blocks, sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]));
+
   return result;
 }
 
@@ -602,9 +610,9 @@ void pitch_bend_down(uint8_t channel, uint8_t data)
 
 void change_tempo(uint8_t data)
 {
-  g_speed = MAX_TEMPO - data;
+  int16_t speed = (int16_t)MAX_TEMPO - data;
+  g_speed = (speed < 1) ? 1 : (uint8_t)speed;
 }
-
 
 void change_volume(uint8_t channel, uint8_t data)
 {

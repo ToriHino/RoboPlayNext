@@ -92,7 +92,7 @@ uint8_t vis_build_layout(vis_group_t *layout)
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SID)))
     vis_add_group(layout, &count, VIS_SID_BASE, 3, VIS_SOLID, "SID", VIS_LBL_SID);
 
-  if (g_audio_selection.adpcm_backend == ADPCM_BACKEND_MSX_AUDIO &&
+  if (g_audio_selection.adpcm_backend != ADPCM_BACKEND_NONE &&
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_ADPCM)))
     vis_add_group(layout, &count, VIS_ADPCM_BASE, 1, VIS_SOLID, "ADPCM", VIS_LBL_ADPCM);
 
