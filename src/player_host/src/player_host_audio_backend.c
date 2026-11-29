@@ -85,7 +85,19 @@ static void player_host_select_opl_backend(const AUDIO_TYPE type, const PLAYER_H
 
 static void player_host_select_adpcm_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
-  selection->adpcm_backend = flags->msx_audio_available ? ADPCM_BACKEND_MSX_AUDIO : ADPCM_BACKEND_NONE;
+  if(flags->msx_audio_available)
+  {
+    selection->adpcm_backend = ADPCM_BACKEND_MSX_AUDIO;
+  }
+  else if (flags->moonsound_available)
+  {
+    selection->adpcm_backend = ADPCM_BACKEND_MOONSOUND;
+  }
+  else
+  {
+    selection->adpcm_backend = ADPCM_BACKEND_NONE;
+  }
+
 }
 
 static void player_host_select_midi_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
@@ -194,6 +206,26 @@ static void player_host_mark_missing_device(const AUDIO_TYPE type, PLAYER_HOST_A
   selection->expected_devices |= expected_device;
 }
 
+/*
+ * The OPL4 wave section, which MoonSound uses to play ADPCM samples, only works
+ * in OPL4 mode. When MoonSound is also the OPL backend, the lower mode that
+ * was chosen for its FM part (OPL2 for an OPL1/OPL2 player, OPL3 for an OPL3 or
+ * dual OPL2 player) is replaced by OPL4 mode, a superset of those modes. This runs
+ * after every declaration, because the player may declare ADPCM before or after
+ * its OPL type. If MoonSound is only used for ADPCM, the host sets the mode when
+ * it binds the ADPCM backend.
+ */
+static void player_host_apply_adpcm_mode(PLAYER_HOST_AUDIO_SELECTION * const selection)
+{
+  if (selection->adpcm_backend == ADPCM_BACKEND_MOONSOUND &&
+      selection->opl_backend == OPL_BACKEND_MOONSOUND &&
+      selection->opl_mode != OPL_MODE_OPL4)
+  {
+    selection->opl_mode = OPL_MODE_OPL4;
+    selection->set_opl_mode = true;
+  }
+}
+
 void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
   switch (type)
@@ -235,5 +267,6 @@ void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOS
       break;
   }
 
+  player_host_apply_adpcm_mode(selection);
   player_host_mark_missing_device(type, selection);
 }

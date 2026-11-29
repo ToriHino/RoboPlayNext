@@ -184,7 +184,7 @@
 #define OPL_WAVE_DEVICE                   0x02   /* OPL 4 only */
 #define     OPL_DEVICE_ID_MASK            0xE0
 #define     OPL_WAVE_TABLE_HEADER_MASK    0x1C
-#define     OPL_MEMORY_TYPE _BIT          0x02
+#define     OPL_MEMORY_TYPE_BIT           0x02
 #define     OPL_MEMORY_ACCESS_MODE_BIT    0x01
 
 #define OPL_WAVE_MISC                     0x68   /* OPL 4 only */

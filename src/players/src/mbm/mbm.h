@@ -15,9 +15,6 @@
 #define SAMPLE_FILE_HEADER_SIZE (NR_OF_SAMPLE_BLOCKS * 4)
 #define NR_OF_SAMPLE_BLOCK_CHUNKS 8   /* 8 * 4 KB = 32 KB sample RAM */
 
-#define OPL_WAVE_MEMORY  0x200000
-#define OPL_WAVE_ADDRESS OPL_WAVE_MEMORY + 384 * 12
-
 #define NR_OF_AUDIO_INSTRUMENTS 16
 #define NR_OF_MUSIC_INSTRUMENTS 16
 #define NR_OF_ORIGINAL_INSTRUMENTS 6
@@ -343,7 +340,6 @@ void sustain_event(const uint8_t channel);
 void modulation_event(const uint8_t channel);
 
 void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number);
-void write_sample_headers(void);
 bool load_sample_kit(const char* file_name);
 
 #endif /* __MBM_H */

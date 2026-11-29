@@ -20,6 +20,7 @@
 
 #include "moonsound/MoonSound.h"
 #include "MoonSound_internal.h"
+#include "MoonSound_adpcm_internal.h"
 
 #define OPL_FNUM_MAX        0x3FF
 
@@ -456,5 +457,294 @@ void moonsound_write_percussion_to_wave(const uint8_t value)
       moonsound_write_wave_register(0x68 + ch, 0);      /* restart the sample */
       moonsound_write_wave_register(0x68 + ch, 0x80);   /* key on, pan centre */
     }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* FM register write for OPL1 / OPL2 players.                         */
+/* These players write 0xC0-0xC8 with the pan bits clear. In OPL3 and */
+/* OPL4 mode such a channel is silent, so both outputs are switched   */
+/* on here. In OPL2 mode the pan bits are ignored, so this is safe in */
+/* every mode.                                                        */
+/* ------------------------------------------------------------------ */
+void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value)
+{
+  if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
+  {
+    moonsound_write_fm_register_array_0(reg, (uint8_t)((value & ~OPL_STEREO_BITS) | OPL_VOICE_TO_LEFT | OPL_VOICE_TO_RIGHT));
+    return;
+  }
+
+  moonsound_write_fm_register_array_0(reg, value);
+}
+
+/* -------------------------------------------------------------------------
+ * ADPCM sample playback (MSX-AUDIO / Y8950 compatible interface), resident part
+ *
+ * Offers the same entry points as the MSX-AUDIO driver, so the host can bind
+ * either one to write_adpcm_register / write_adpcm_data:
+ *
+ *   moonsound_write_adpcm()             Y8950 ADPCM registers (0x07-0x12)
+ *   moonsound_write_adpcm_data()        ADPCM data stream      } MoonSound_adpcm_load.c,
+ *   moonsound_set_adpcm_sample_table()  sample part table      } CODE_PAGE_1
+ *
+ * The OPL4 cannot play 4-bit ADPCM, so the load-time code decodes the data to
+ * 8-bit PCM while writing it into OPL4 wave RAM, and writes one RAM header per
+ * sample part. Only this part runs while a song plays: a trigger looks up the
+ * header of the part in the slot table and plays it on one dedicated wave
+ * channel. Parts that are not in the table are ignored.
+ *
+ * This file owns the ADPCM state; the load-time code reaches it through
+ * MoonSound_adpcm_internal.h. Wave RAM layout is described there.
+ * ---------------------------------------------------------------------- */
+
+/* Y8950 ADPCM registers without an opl.h define */
+#define MOONSOUND_ADPCM_REG_START_LOW     0x09
+#define MOONSOUND_ADPCM_REG_START_HIGH    0x0A
+#define MOONSOUND_ADPCM_REG_STOP_LOW      0x0B
+#define MOONSOUND_ADPCM_REG_STOP_HIGH     0x0C
+#define MOONSOUND_ADPCM_REG_DELTA_N_LOW   0x10
+#define MOONSOUND_ADPCM_REG_DELTA_N_HIGH  0x11
+#define MOONSOUND_ADPCM_REG_LEVEL         0x12
+
+/* Control register bit that has no opl.h define */
+#define MOONSOUND_ADPCM_CTRL_REC          0x40
+
+/* Wave channel used for sample playback */
+#define MOONSOUND_ADPCM_WAVE_CHANNEL      (OPL_4_WAVE_CHANNELS - 1)
+
+/* Shared with MoonSound_adpcm_load.c */
+uint32_t g_adpcm_write_pos;
+uint16_t g_adpcm_yn;
+uint16_t g_adpcm_step;
+uint8_t  g_adpcm_slots_used;
+uint16_t g_adpcm_slot_start[MOONSOUND_ADPCM_HEADER_SLOTS];
+uint16_t g_adpcm_slot_stop[MOONSOUND_ADPCM_HEADER_SLOTS];
+
+static uint16_t g_adpcm_start;          /* regs 0x09/0x0A, units of 8 samples */
+static uint16_t g_adpcm_stop;           /* regs 0x0B/0x0C, inclusive block    */
+static uint16_t g_adpcm_delta_n;        /* regs 0x10/0x11                     */
+static uint8_t  g_adpcm_level;          /* reg 0x12, 0 = silent, 255 = full   */
+
+/* The start address register also sets where written data lands, and
+ * every sample starts decoding from a fresh state */
+static void moonsound_adpcm_set_write_pos(void)
+{
+  g_adpcm_write_pos = (uint32_t)g_adpcm_start << 3;
+  g_adpcm_yn = 0x8000;
+  g_adpcm_step = 127;
+}
+
+/* ------------------------------------------------------------------ */
+/* Forget everything that was set up. Call when the driver gets bound */
+/* to the player: wave RAM may have been overwritten by a previous    */
+/* player, so the sample table cannot be trusted.                     */
+/* ------------------------------------------------------------------ */
+void moonsound_adpcm_reset(void)
+{
+  g_adpcm_start = 0;
+  g_adpcm_stop = 0;
+  g_adpcm_delta_n = 0;
+  g_adpcm_level = 0xFF;
+  g_adpcm_slots_used = 0;
+
+  moonsound_adpcm_set_write_pos();
+}
+
+/* ------------------------------------------------------------------ */
+/* Delta-N -> OPL4 octave / F-number.                                 */
+/* Sample rate = delta_n / 65536 * 99432 Hz (3.579545 MHz / 36).      */
+/* This matches the pitch table of the old MBM player for OPL4,       */
+/* which is about 2x the 49716 Hz FM sample rate of the Y8950.        */
+/* OPL4 wave rate = 44100 Hz * 2^octave * (1 + fnum / 1024).          */
+/* ------------------------------------------------------------------ */
+static void moonsound_adpcm_apply_pitch(void)
+{
+  /* ratio * 65536, with ratio = rate / 44100 (99432 / 44100 = 2.25469) */
+  uint32_t x = (uint32_t)g_adpcm_delta_n << 1;
+  int8_t octave;
+  uint16_t fnum;
+
+  x += ((uint32_t)g_adpcm_delta_n * 16691UL) >> 16;
+
+  if (x >= 0x20000UL)
+  {
+    octave = 1;
+    fnum = (uint16_t)((x - 0x20000UL) >> 7);
+  }
+  else if (x >= 0x10000UL)
+  {
+    octave = 0;
+    fnum = (uint16_t)((x - 0x10000UL) >> 6);
+  }
+  else
+  {
+    uint16_t v = (uint16_t)x;
+
+    octave = -1;
+    while (v < 0x8000 && octave > -8)
+    {
+      v <<= 1;
+      octave--;
+    }
+    fnum = (v >= 0x8000) ? (uint16_t)((v - 0x8000) >> 5) : 0;
+  }
+
+  moonsound_write_wave_register(OPL_WAVE_OCTAVE + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                (uint8_t)(((uint8_t)octave & 0x0F) << 4) | (uint8_t)(fnum >> 7));
+  moonsound_write_wave_register(OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                (uint8_t)(((fnum & 0x7F) << 1) | OPL4_TONE_NUMBER_BIT8));   /* RAM tones (384+) always have bit 8 set */
+}
+
+/* ------------------------------------------------------------------ */
+/* Level (linear 0-255) -> OPL4 total level (0.375 dB steps).         */
+/* ------------------------------------------------------------------ */
+static void moonsound_adpcm_apply_level(void)
+{
+  uint8_t v = g_adpcm_level;
+  uint8_t tl = 127;
+
+  if (v)
+  {
+    uint8_t e = 7;
+    int16_t att;
+
+    while (!(v & 0x80))
+    {
+      v <<= 1;
+      e--;
+    }
+
+    /* 16 steps per halving, mantissa approximates log2 linearly */
+    att = (int16_t)16 * (8 - e) - ((v & 0x7F) >> 3);
+    if (att < 0) att = 0;
+    if (att > 127) att = 127;
+    tl = (uint8_t)att;
+  }
+
+  moonsound_write_wave_register(OPL_WAVE_LEVEL + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)((tl << 1) | OPL4_LEVEL_DIRECT_BIT));
+}
+
+static void moonsound_adpcm_key_off(void)
+{
+  moonsound_write_wave_register(OPL_WAVE_MISC + MOONSOUND_ADPCM_WAVE_CHANNEL, 0x00);
+}
+
+/* Find the header slot of the current start/stop, 0xFF if it is not in the table */
+static uint8_t moonsound_adpcm_find_slot(void)
+{
+  uint8_t slot;
+
+  for (slot = 0; slot < g_adpcm_slots_used; slot++)
+  {
+    if (g_adpcm_slot_start[slot] == g_adpcm_start && g_adpcm_slot_stop[slot] == g_adpcm_stop)
+    {
+      return slot;
+    }
+  }
+
+  return 0xFF;
+}
+
+static void moonsound_adpcm_play(void)
+{
+  const uint8_t slot = moonsound_adpcm_find_slot();
+  uint16_t tone;
+
+  moonsound_adpcm_key_off();
+
+  if (slot == 0xFF)
+  {
+    return;
+  }
+
+  tone = MOONSOUND_ADPCM_FIRST_TONE + slot;
+
+  moonsound_write_wave_register(OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)(tone >> 8));
+  moonsound_write_wave_register(OPL_WAVE_TONE_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)(tone & 0xFF));
+  OPL4_WAIT_LD
+
+  moonsound_adpcm_apply_pitch();
+  moonsound_adpcm_apply_level();
+
+  moonsound_write_wave_register(OPL_WAVE_MISC + MOONSOUND_ADPCM_WAVE_CHANNEL, OPL_KEY_ON);   /* key on, pan centre */
+}
+
+static void moonsound_adpcm_write_control(const uint8_t value)
+{
+  if (value & OPL_ADPCM_RESET_BIT)
+  {
+    moonsound_adpcm_key_off();
+  }
+
+  if (value & MOONSOUND_ADPCM_CTRL_REC)
+  {
+    /* Memory write mode: data follows through write_adpcm_data */
+    moonsound_adpcm_set_write_pos();
+  }
+  else if ((value & OPL_ADPCM_START_BIT) && !(value & OPL_ADPCM_RESET_BIT))
+  {
+    moonsound_adpcm_play();
+  }
+  else if (!(value & OPL_ADPCM_START_BIT))
+  {
+    moonsound_adpcm_key_off();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* ADPCM register write, Y8950 register numbers.                      */
+/* Registers without an OPL4 equivalent (0x08, 0x0D/0x0E prescale,    */
+/* ...) are ignored. Sample data is not taken through register 0x0F,  */
+/* use write_adpcm_data. The repeat bit is not supported.             */
+/* ------------------------------------------------------------------ */
+void moonsound_write_adpcm(const uint8_t reg, const uint8_t value)
+{
+  if (!g_msx_devices_availability.moonsound_available)
+  {
+    return;
+  }
+
+  switch (reg)
+  {
+    case OPL_ADPCM_CONTROL:
+      moonsound_adpcm_write_control(value);
+      break;
+
+    case MOONSOUND_ADPCM_REG_START_LOW:
+      g_adpcm_start = (g_adpcm_start & 0xFF00) | value;
+      moonsound_adpcm_set_write_pos();
+      break;
+
+    case MOONSOUND_ADPCM_REG_START_HIGH:
+      g_adpcm_start = (g_adpcm_start & 0x00FF) | ((uint16_t)value << 8);
+      moonsound_adpcm_set_write_pos();
+      break;
+
+    case MOONSOUND_ADPCM_REG_STOP_LOW:
+      g_adpcm_stop = (g_adpcm_stop & 0xFF00) | value;
+      break;
+
+    case MOONSOUND_ADPCM_REG_STOP_HIGH:
+      g_adpcm_stop = (g_adpcm_stop & 0x00FF) | ((uint16_t)value << 8);
+      break;
+
+    case MOONSOUND_ADPCM_REG_DELTA_N_LOW:
+      g_adpcm_delta_n = (g_adpcm_delta_n & 0xFF00) | value;
+      moonsound_adpcm_apply_pitch();
+      break;
+
+    case MOONSOUND_ADPCM_REG_DELTA_N_HIGH:
+      g_adpcm_delta_n = (g_adpcm_delta_n & 0x00FF) | ((uint16_t)value << 8);
+      moonsound_adpcm_apply_pitch();
+      break;
+
+    case MOONSOUND_ADPCM_REG_LEVEL:
+      g_adpcm_level = value;
+      moonsound_adpcm_apply_level();
+      break;
+
+    default:
+      break;
   }
 }
