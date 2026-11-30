@@ -14,11 +14,14 @@
 
 #include "yrw801.h"
 
+#include "page_mapping.h"
+
 #include "opl.h"
 #include "opl_timer.h"
 #include "config.h"
 
 #include "moonsound/MoonSound.h"
+#include "MoonSound_sid.h"
 #include "MoonSound_internal.h"
 #include "MoonSound_adpcm_internal.h"
 
@@ -748,4 +751,27 @@ void moonsound_write_adpcm(const uint8_t reg, const uint8_t value)
     default:
       break;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* SID to OPL conversion routine place holders.                       */
+/* ------------------------------------------------------------------ */
+
+/* Only needed if something in page 0 ever writes a SID register.
+   During normal playback the player already has its pages mapped,
+   so it can call the real functions directly. */
+void moonsound_write_sid_register_stub(const uint8_t reg, const uint8_t value)
+{
+  VIS_SID(reg, value);
+  page_mapping_restore_application_pages();
+  moonsound_write_sid_register(reg, value);
+  page_mapping_activate_player_pages();
+}
+
+uint8_t moonsound_read_sid_register_stub(const uint8_t reg)
+{
+  page_mapping_restore_application_pages();
+  uint8_t v = moonsound_read_sid_register(reg);
+  page_mapping_activate_player_pages();
+  return v;
 }

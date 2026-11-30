@@ -77,4 +77,9 @@ void moonsound_write_adpcm(const uint8_t reg, const uint8_t value);
 void moonsound_write_adpcm_data(const uint8_t *const data, const uint16_t size);
 void moonsound_set_adpcm_sample_table(const uint16_t *start_stop, uint8_t count);
 
+void moonsound_sid_reset(void);
+void moonsound_sid_silence(void);
+void moonsound_write_sid_register_stub(const uint8_t reg, const uint8_t value);
+uint8_t moonsound_read_sid_register_stub(const uint8_t reg);
+
 #endif /* __MOONSOUND_H */

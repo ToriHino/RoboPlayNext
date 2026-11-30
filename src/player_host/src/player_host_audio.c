@@ -441,6 +441,12 @@ static void player_host_bind_sid(const SID_BACKEND backend)
     g_player_interface->write_sid_register = playsoniq_sid_write_register;
     g_player_interface->read_sid_register = playsoniq_sid_read_register;
   }
+  else if (backend == SID_BACKEND_MOONSOUND)
+  {
+    /* No real SID: the register writes are converted to OPL4 FM (+ wave drums) */
+    g_player_interface->write_sid_register = moonsound_write_sid_register_stub;
+    g_player_interface->read_sid_register = moonsound_read_sid_register_stub;
+  }
   else
   {
     g_player_interface->write_sid_register = stub_write_register;
@@ -531,6 +537,12 @@ void player_host_audio_init(void)
  */
 void player_host_audio_reset(void)
 {
+  /* Don't leave SID notes hanging on the OPL4 when the player goes away */
+  if (g_audio_selection.sid_backend == SID_BACKEND_MOONSOUND)
+  {
+    moonsound_sid_silence();
+  }
+
   g_audio_selection.opl_backend = OPL_BACKEND_NONE;
   g_audio_selection.opll_backend = OPLL_BACKEND_NONE;
   g_audio_selection.adpcm_backend = ADPCM_BACKEND_NONE;
@@ -580,6 +592,16 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
     g_audio_selection.declared_types |= (uint16_t)1 << type;
 
   player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
+
+    /* One-time setup of the SID emulation: not done in player_host_bind_sid(),
+   * because binding is repeated after every declared audio type. It sets the
+   * OPL4 mode itself, so a set_opl_mode request is not needed for SID. */
+  if (type == AUDIO_TYPE_SID && g_audio_selection.sid_backend == SID_BACKEND_MOONSOUND)
+  {
+    g_audio_selection.opl_mode = OPL_MODE_OPL4;
+    moonsound_sid_reset();
+  }
+
   page_mapping_activate_player_pages();
 
   if (g_audio_selection.set_opl_mode)
@@ -592,6 +614,7 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
       moonsound_set_opl_mode(g_audio_selection.opl_mode);
     }
   }
+
 
   player_host_bind_backends();
 }

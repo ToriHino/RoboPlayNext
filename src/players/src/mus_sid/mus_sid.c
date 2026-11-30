@@ -48,7 +48,7 @@ float get_refresh_rate(void)
 
 char *get_player_info(void)
 {
-  return "COMPUTE!'s Enhanced SID Player (.mus) V1.0 by RoboSoft Inc.";
+  return "COMPUTE!'s Enhanced Sidplayer player V1.1 by RoboSoft Inc.";
 }
 
 char *get_song_title(void)

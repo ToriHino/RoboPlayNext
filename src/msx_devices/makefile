@@ -2,6 +2,7 @@ LIB := msx_devices.lib
 EXTRA_CFLAGS += -I ../data/include
 EXTRA_CFLAGS += -I ../support/include
 EXTRA_CFLAGS += -I ../support/config/include
+EXTRA_CFLAGS += -I ../support/page_mapping/include
 EXTRA_CFLAGS += -I ../platform/slot-detection/include
 EXTRA_CFLAGS += -I ../platform/opll_to_opl/include
 EXTRA_CFLAGS += -I ../text_ui/include

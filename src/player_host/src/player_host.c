@@ -17,6 +17,7 @@
 #include "player_host_audio.h"
 #include "player_host_memory.h"
 #include "player_host_file.h"
+#include "player_host_format_detect.h"
 
 #include "config.h"
 #include "page_mapping.h"
@@ -24,7 +25,7 @@
 
 #define g_player_name ((char *)0xC000)
 
-const char * g_extension;
+const char *g_extension;
 
 MSX_DEVICES_AVAILABILITY g_msx_devices_availability = { 0 };
 
@@ -74,6 +75,12 @@ static void find_player_name(const char* const song_name)
   uint8_t found = strlen(song_name) - 1;
   while(song_name[found] != '.' && found > 0) found--;
   g_extension = &song_name[found + 1];
+
+  // For the MUS format there are two players, determine which to choose
+  if(!strcmp(g_extension, "MUS"))
+  {
+    g_extension = mus_is_sidplayer(song_name) ? "MUS_SID" : "MUS_FAC";
+  }
 
   // Now get the full path of the application
   g_player_name[0] = '\0';

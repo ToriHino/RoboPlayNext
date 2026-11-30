@@ -12,7 +12,7 @@
 #include "opl.h"
 #include "opll.h"
 
-#include "mus.h"
+#include "mus_fac.h"
 
 /* =========================================================
  * RoboPlay player interface

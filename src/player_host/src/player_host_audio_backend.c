@@ -149,7 +149,19 @@ static void player_host_select_scc_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS 
 
 static void player_host_select_sid_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
-  selection->sid_backend = flags->playsoniq_available ? SID_BACKEND_PLAYSONIQ : SID_BACKEND_NONE;
+  if (flags->playsoniq_available)
+  {
+    selection->sid_backend = SID_BACKEND_PLAYSONIQ;
+  }
+  else if (flags->moonsound_available)
+  {
+    /* No real SID: emulate it on the OPL4 FM section (MoonSound_sid.c) */
+    selection->sid_backend = SID_BACKEND_MOONSOUND;
+  }
+  else
+  {
+    selection->sid_backend = SID_BACKEND_NONE;
+  }
 }
 
 static void player_host_mark_missing_device(const AUDIO_TYPE type, PLAYER_HOST_AUDIO_SELECTION * const selection)
