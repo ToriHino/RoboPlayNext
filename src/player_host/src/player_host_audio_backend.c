@@ -207,6 +207,7 @@ static void player_host_mark_missing_device(const AUDIO_TYPE type, PLAYER_HOST_A
         expected_device = PLAYER_HOST_AUDIO_EXPECT_SCC;
       break;
     case AUDIO_TYPE_SID:
+    case AUDIO_TYPE_SID_DUAL:
       if (selection->sid_backend == SID_BACKEND_NONE)
         expected_device = PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ;
       break;
@@ -272,6 +273,7 @@ void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOS
       player_host_select_scc_backend(flags, selection);
       break;
     case AUDIO_TYPE_SID:
+    case AUDIO_TYPE_SID_DUAL:
       player_host_select_sid_backend(flags, selection);
       break;
     default:

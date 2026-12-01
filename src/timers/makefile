@@ -23,6 +23,10 @@ $(OUTPUT)/%.rel: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(OUTPUT)/%.d: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -M $< | sed '1s|^[^:]*:|$(patsubst %.d,%.rel,$@):|' > $@
+
 # Assemble Z80 sources
 $(OUTPUT)/%.rel: %.z80
 	@mkdir -p $(dir $@)

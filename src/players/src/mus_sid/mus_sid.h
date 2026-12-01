@@ -1,5 +1,5 @@
 /*
- * MUS: COMPUTE!'s Enhanced SID Player musiv format player implementation for RoboPlay
+ * MUS: COMPUTE!'s Enhanced SID Player music format player implementation for RoboPlay
  */
  
 #ifndef __MUS_SID_H
@@ -15,7 +15,7 @@
  * ========================================================= */
 
 #define MAX_SEGMENTS               8   /* matches rol.c's MAX_SEGMENTS */
-#define MUS_SID_DESC_MAX           128 /* max length of title/description strings */
+#define MUS_SID_DESC_MAX           96
 
 #define MUS_SID_NUM_VOICES          3
 #define MUS_SID_VOICE_REG_COUNT     7   /* registers per SID voice */
@@ -39,6 +39,7 @@
 #define SID_REG_MODE_VOLUME         24   /* $D418: master volume + filter mode + voice3-off */
 #define SID_REG_OSC3                27   /* $D41B: oscillator 3 / RNG readback */
 #define SID_REG_ENV3                28   /* $D41C: envelope generator 3 readback */
+#define MUS_SID_REG_CACHE_SIZE      25
 
 /* Voice register base = voice_index * MUS_SID_VOICE_REG_COUNT */
 #define SID_VOICE_BASE(v)  ((uint8_t)((v) * MUS_SID_VOICE_REG_COUNT))
@@ -55,18 +56,25 @@
 #define SIDSTAT_ALL_VOICES_MASK  0x07
 #define SIDSTAT_ERROR_MASK       0x78   /* bits 3-6, reserved for stage-2+ */
 
-#define SID_WRITE(reg, val)  (g_player_interface->write_sid_register((uint8_t)(reg), (uint8_t)(val)))
-#define SID_READ(reg)        (g_player_interface->read_sid_register((uint8_t)(reg)))
+/* Stereo (.STR): a second, completely independent player instance drives
+ * SID voices 4-6.  Its registers are addressed at a fixed offset from the
+ * first chip's (ASSUMPTION: second SID at +$20, like $D420 -- change
+ * MUS_SID2_REG_OFFSET if the backend exposes SID 2 differently). */
+#define MUS_SID_NUM_CHIPS        2
+#define MUS_SID2_REG_OFFSET   0x20
+
+/* g_c is the player instance (SID chip) currently being processed */
+static void mus_sid_write_register(uint8_t reg, uint8_t value);
+#define SID_WRITE(reg, val)  (mus_sid_write_register((uint8_t)(reg), (uint8_t)(val)))
+#define SID_READ(reg)        (g_player_interface->read_sid_register((uint8_t)((reg) + g_c->sid_reg_offset)))
+
+/* .WDS letter case: unshifted $41-$5A = capitals, shifted $C1-$DA = lowercase
+ * (1, as found in real files), or 0 to fold everything to capitals. */
+#define SIDPLAYER_MIXED_CASE        1
 
 /* Lyric support */
-#define MUS_SID_LYRIC_MAX_LINES   100
-
-#define MUS_SID_LYRIC_LINE_LEN    41   /* 40 columns + NUL */
-
-#define PETSCII_MIXED_CASE         1   /* 1: $41-$5A -> a-z (mixed-case charset), 0: fold to A-Z */
-#define WDS_HAS_LOAD_ADDRESS       0   /* 1: skip first 2 bytes of .WDS (see hex dump check) */
-#define SIDPLAYER_MIXED_CASE       1   /* 1: $41-$5A = A-Z, $C1-$DA = a-z (as in .WDS).
-                                          0: fold everything to upper case */
+#define MUS_SID_LYRIC_MAX_LINES   96          /* line 0 (title) + one line per FLG */
+#define MUS_SID_LYRIC_LINE_LEN    41          /* 40 columns + NUL */
 
 /* =========================================================
  * Lookup tables
@@ -233,50 +241,105 @@ typedef struct
 } MUS_SID_VOICE;
 
 /* =========================================================
+ * Player instance (one per SID chip)
+ *
+ * Everything the original keeps in its WorkXxx / SID_STATUS / phrase
+ * tables exists once per SID chip: the main .MUS drives chip 1 (voices
+ * 1-3), an optional .STR drives chip 2 (voices 4-6).  Both are the same
+ * file format and run the same code; g_c selects the active instance.
+ * The old g_xxx names are kept as macros so the player code is unchanged.
+ * ========================================================= */
+
+typedef struct
+{
+  uint8_t  sid_status;                 /* SID_STATUS */
+  uint8_t  flag_status;                /* FLAG_STATUS (FLG command) */
+
+  uint8_t  filter_sweep_state;         /* WorkFilterSweepState: scratch used in freq/filter blend */
+  uint8_t  filter_cutoff;              /* WorkFilterCutOff: accumulator feeding $D415/$D416 */
+  uint8_t  filter_control;             /* WorkFilterControl: mirrors filter-enable+resonance reg */
+  uint8_t  vol_and_filter;             /* WorkVolAndFilter: mirrors volume+filter-mode reg */
+
+  uint8_t  tempo;                      /* WorkTempo (TEM) */
+  uint8_t  tempo_table_value;          /* WorkTempoTableValue: looked up from g_tempo_table */
+  uint8_t  utl_value;                  /* WorkUTLValue (UTL, global utility jiffy) */
+  uint16_t cia_timer_a;                /* WorkCiaTimerA: unused while the host tick is a fixed 60 Hz */
+
+  uint8_t  lfo, lfo_a, lfo_b, lfo_c;   /* WorkLFO/A/B/C: software LFO state machine */
+  uint8_t  lfo_ramp_up, lfo_ramp_down; /* WorkLFORampUp/Down (RUP/RDN) */
+  uint8_t  max_modulation;             /* WorkMaxModulation (MAX) */
+  uint8_t  global_dst_a, global_dst_b; /* WorkGlobalDSTA/B */
+
+  uint8_t  oscillator_voice3;          /* WorkOscillatorVoice3: read back from OSC3 each tick */
+  uint8_t  env_gen_output_voice3;      /* WorkEnvGenOutputVoice3: read back from ENV3 each tick */
+
+  MUS_SID_VOICE voices[MUS_SID_NUM_VOICES];
+
+  /* Flat phrase-call stack, 5 slots per voice (see phrase_call_sp above) */
+  MUS_SID_PTR   call_stack_return_ptr[MUS_SID_CALL_STACK_SIZE]; /* WorkCallStkNxtCmdAdrLo/Hi */
+  uint8_t       call_stack_state[MUS_SID_CALL_STACK_SIZE];      /* WorkCallStkState */
+
+  /* Phrase definitions 0-23; seg == MUS_SID_SEG_NONE means undefined */
+  MUS_SID_PTR   phrase_def_ptr[MUS_SID_PHRASE_COUNT];           /* PhraseDefLo/Hi */
+  uint8_t       phrase_unknown[MUS_SID_PHRASE_COUNT];           /* WorkPhraseUnknown */
+
+  /* This song's data: host segment ids, one per 16KB page */
+  uint8_t  segment_list[MAX_SEGMENTS];
+  uint8_t  num_segments;
+  uint8_t  current_segment;            /* only used as a counter while loading */
+
+  uint8_t  sid_reg_cache[MUS_SID_REG_CACHE_SIZE]; /* last register values; 0xFF values are always written */
+  uint8_t  sid_reg_offset;             /* added to every SID register number (0 or MUS_SID2_REG_OFFSET) */
+} MUS_SID_CTX;
+
+/* =========================================================
  * Player Globals
  * ========================================================= */
 
-static uint8_t  g_sid_status;             /* SID_STATUS */
-static uint8_t  g_flag_status;            /* FLAG_STATUS (FLG command) */
+static MUS_SID_CTX  g_ctx[MUS_SID_NUM_CHIPS];
+static MUS_SID_CTX *g_c = &g_ctx[0];          /* active instance */
+static bool         g_has_str;                /* a matching .STR was loaded */
 
-static uint8_t  g_filter_sweep_state;     /* WorkFilterSweepState: scratch used in freq/filter blend */
-static uint8_t  g_filter_cutoff;          /* WorkFilterCutOff: accumulator feeding $D415/$D416 */
-static uint8_t  g_filter_control;         /* WorkFilterControl: mirrors filter-enable+resonance reg */
-static uint8_t  g_vol_and_filter;         /* WorkVolAndFilter: mirrors volume+filter-mode reg */
+/* Host segment currently mapped at SONG_BASE.  Global on purpose: the page
+ * is shared by both songs, so the "already mapped" cache must be too. */
+static uint8_t      g_mapped_segment = MUS_SID_SEG_NONE;
 
-static uint8_t  g_tempo;                  /* WorkTempo (TEM) */
-static uint8_t  g_tempo_table_value;      /* WorkTempoTableValue: looked up from g_tempo_table */
-static uint8_t  g_utl_value;              /* WorkUTLValue (UTL, global utility jiffy) */
-static uint16_t g_cia_timer_a;            /* WorkCiaTimerA: legacy jiffy-length value. Unused
-                                              while the host tick is a fixed 60 Hz; revisit
-                                              when porting JIF. */
+#define g_sid_status             (g_c->sid_status)
+#define g_flag_status            (g_c->flag_status)
+#define g_filter_sweep_state     (g_c->filter_sweep_state)
+#define g_filter_cutoff          (g_c->filter_cutoff)
+#define g_filter_control         (g_c->filter_control)
+#define g_vol_and_filter         (g_c->vol_and_filter)
+#define g_tempo                  (g_c->tempo)
+#define g_tempo_table_value      (g_c->tempo_table_value)
+#define g_utl_value              (g_c->utl_value)
+#define g_cia_timer_a            (g_c->cia_timer_a)
+#define g_lfo                    (g_c->lfo)
+#define g_lfo_a                  (g_c->lfo_a)
+#define g_lfo_b                  (g_c->lfo_b)
+#define g_lfo_c                  (g_c->lfo_c)
+#define g_lfo_ramp_up            (g_c->lfo_ramp_up)
+#define g_lfo_ramp_down          (g_c->lfo_ramp_down)
+#define g_max_modulation         (g_c->max_modulation)
+#define g_global_dst_a           (g_c->global_dst_a)
+#define g_global_dst_b           (g_c->global_dst_b)
+#define g_oscillator_voice3      (g_c->oscillator_voice3)
+#define g_env_gen_output_voice3  (g_c->env_gen_output_voice3)
+#define g_voices                 (g_c->voices)
+#define g_call_stack_return_ptr  (g_c->call_stack_return_ptr)
+#define g_call_stack_state       (g_c->call_stack_state)
+#define g_phrase_def_ptr         (g_c->phrase_def_ptr)
+#define g_phrase_unknown         (g_c->phrase_unknown)
+#define g_segment_list           (g_c->segment_list)
+#define g_num_segments           (g_c->num_segments)
+#define g_current_segment        (g_c->current_segment)
 
-static uint8_t  g_lfo, g_lfo_a, g_lfo_b, g_lfo_c;   /* WorkLFO/A/B/C: software LFO state machine */
-static uint8_t  g_lfo_ramp_up, g_lfo_ramp_down;     /* WorkLFORampUp/Down (RUP/RDN) */
-static uint8_t  g_max_modulation;                   /* WorkMaxModulation (MAX) */
-static uint8_t  g_global_dst_a, g_global_dst_b;     /* WorkGlobalDSTA/B */
+/* Song text (from the main .MUS only) */
+static char g_title[MUS_SID_DESC_MAX];        /* first line of the credits */
+static char g_description[MUS_SID_DESC_MAX];  /* remaining credit fields, joined with " / " */
 
-static uint8_t  g_oscillator_voice3;      /* WorkOscillatorVoice3: read back from OSC3 each tick */
-static uint8_t  g_env_gen_output_voice3;  /* WorkEnvGenOutputVoice3: read back from ENV3 each tick */
-
-static MUS_SID_VOICE g_voices[MUS_SID_NUM_VOICES];
-
-/* Flat phrase-call stack, 5 slots per voice (see phrase_call_sp above) */
-static MUS_SID_PTR g_call_stack_return_ptr[MUS_SID_CALL_STACK_SIZE]; /* WorkCallStkNxtCmdAdrLo/Hi */
-static uint8_t     g_call_stack_state[MUS_SID_CALL_STACK_SIZE];      /* WorkCallStkState */
-
-/* Phrase definitions 0-23; seg == MUS_SID_SEG_NONE means undefined */
-static MUS_SID_PTR g_phrase_def_ptr[MUS_SID_PHRASE_COUNT];   /* PhraseDefLo/Hi */
-static uint8_t     g_phrase_unknown[MUS_SID_PHRASE_COUNT];  /* WorkPhraseUnknown: saved
-                                                               voice_for_call_phrase at DEF time */
-static char g_description[MUS_SID_DESC_MAX];
-static char g_title[MUS_SID_DESC_MAX];
-
-static uint8_t g_segment_list[MAX_SEGMENTS];
-static uint8_t g_num_segments;
-static uint8_t g_current_segment;
-
-static char     g_lyric_lines[MUS_SID_LYRIC_MAX_LINES][MUS_SID_LYRIC_LINE_LEN];
+static uint8_t  g_lyric_segment;              /* MUS_SID_SEG_NONE if no .WDS */
+static char     g_lyric_msg[MUS_SID_LYRIC_LINE_LEN];
 static uint8_t  g_lyric_line_count;
 static uint8_t  g_lyric_current;              /* index of next line to show */
 static bool     g_has_lyrics;
@@ -286,12 +349,16 @@ static bool     g_has_lyrics;
  * ========================================================= */
 
 static char petscii_to_msx(uint8_t c);
-static uint8_t lyric_first_line(void);
+static bool petscii_is_glyph(uint8_t c);
 
 static bool load_file_data(void);
+static bool load_str(const char *mus_name);
 static bool load_wds(const char *mus_name);
 
+static void lyric_show_next(void);
+
 static void mus_sid_init_song(void);
+static void mus_sid_init_all(void);
 static void mus_sid_hush(void);
 
 static void mus_sid_tick(void);

@@ -1,10 +1,19 @@
 /*
- * MUS: COMPUTE!'s Enhanced SID Player musiv format player implementation for RoboPlay
+ * MUS: COMPUTE!'s Enhanced SID Player music format player implementation for RoboPlay
  */
 
 #include <string.h>
 
 #include "mus_sid.h"
+
+static void mus_sid_write_register(const uint8_t reg, const uint8_t value)
+{
+  if (value != 0xFF && g_c->sid_reg_cache[reg] == value)
+    return;
+
+  g_c->sid_reg_cache[reg] = value;
+  g_player_interface->write_sid_register((uint8_t)(reg + g_c->sid_reg_offset), value);
+}
 
 /* =========================================================
  * RoboPlay player interface
@@ -27,7 +36,7 @@ char *get_player_info(void)
  * ========================================================= */
 char *get_song_title(void)
 {
-  return g_title;
+  return g_title[0] ? g_title : "-";
 }
 
 /* =========================================================
@@ -47,7 +56,7 @@ char *get_song_author(void)
  * ========================================================= */
 char *get_song_description(void)
 {
-  return g_description;
+  return g_description[0] ? g_description : "-";
 }
 
 /* =========================================================
@@ -81,6 +90,10 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(const char *file_name)
 {
+  g_c = &g_ctx[0];
+  g_ctx[0].sid_reg_offset = 0;
+  g_has_str = false;
+
   g_player_interface->use_audio_type(AUDIO_TYPE_SID);
   
   g_player_interface->file_open(file_name);
@@ -91,13 +104,13 @@ bool load(const char *file_name)
   }
   g_player_interface->file_close();
 
-   /* Try to load matching .WDS (optional) */
+  /* Optional .STR: the song for SID voices 4-6 (second SID chip) */
+  load_str(file_name);
+
+  /* Optional .WDS: lyrics */
   load_wds(file_name);
 
-  mus_sid_init_song();
-  g_sid_status = SIDSTAT_ALL_VOICES_MASK; /* "Set SID_STATUS to %00000111 to start
-                                              playing all voices" -- INIT_SONG itself
-                                              deliberately leaves voices off. */
+  mus_sid_init_all();
   return true;
 }
 
@@ -110,11 +123,11 @@ void rewind(const uint8_t subsong)
 {
   (void)subsong;
   mus_sid_hush();
-  mus_sid_init_song();
-  g_sid_status = SIDSTAT_ALL_VOICES_MASK;
+  mus_sid_init_all();
 
-  /* Always start at line 1 when possible */
-  g_lyric_current = lyric_first_line();
+  /* Lyric line 0 is the song title and is never shown; FLG number k
+   * shows line k (blank lines included -- they clear the display). */
+  g_lyric_current = (g_lyric_line_count > 1) ? 1 : 0;
 }
 
 /* =========================================================
@@ -126,8 +139,23 @@ void rewind(const uint8_t subsong)
  * ========================================================= */
 bool update(void)
 {
+  bool playing;
+
+  g_c = &g_ctx[0];
   mus_sid_tick();
-  if ((g_sid_status & SIDSTAT_ALL_VOICES_MASK) == 0)
+  playing = (g_sid_status & SIDSTAT_ALL_VOICES_MASK) != 0;
+
+  if (g_has_str)
+  {
+    g_c = &g_ctx[1];
+    mus_sid_tick();
+    if ((g_sid_status & SIDSTAT_ALL_VOICES_MASK) != 0)
+      playing = true;
+    g_c = &g_ctx[0];
+  }
+
+  /* the song is over when BOTH chips have no voices left */
+  if (!playing)
   {
     mus_sid_hush();
     return false;
@@ -139,11 +167,14 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
+/* The page at SONG_BASE is shared by both songs, so what is cached is the
+ * HOST segment that is mapped (g_mapped_segment), not a per-song index. */
 static void set_segment(uint8_t seg_index)
 {
-  if (g_current_segment == seg_index) return;
-  g_current_segment = seg_index;
-  g_player_interface->memory_activate_segment(g_segment_list[seg_index]);
+  uint8_t host = g_segment_list[seg_index];
+  if (g_mapped_segment == host) return;
+  g_mapped_segment = host;
+  g_player_interface->memory_activate_segment(host);
 }
 
 /* Read one byte from ptr and advance, rolling into the next segment
@@ -190,11 +221,6 @@ static void ptr_skip(MUS_SID_PTR *p, uint16_t n)
   }
 }
 
-/* printable PETSCII graphics glyph (as opposed to a zero-width colour/control code) */
-static bool petscii_is_glyph(uint8_t c)
-{
-  return (c >= 0x60 && c <= 0x7F) || c >= 0xA1;
-}
 /* =========================================================
  * HUSH_PLAYER
  * Silence all voices, disable the filter. No timer to reset -- the
@@ -203,14 +229,37 @@ static bool petscii_is_glyph(uint8_t c)
 
 static void mus_sid_hush(void)
 {
-  for (uint8_t v = 0; v < MUS_SID_NUM_VOICES; v++)
+  uint8_t chip, v;
+
+  for (chip = 0; chip < (g_has_str ? MUS_SID_NUM_CHIPS : 1); chip++)
   {
-    SID_WRITE(SID_VOICE_BASE(v) + SID_REG_CONTROL, 0x00);
-    SID_WRITE(SID_VOICE_BASE(v) + SID_REG_FREQ_HI, 0x00);
+    g_c = &g_ctx[chip];
+    for (v = 0; v < MUS_SID_NUM_VOICES; v++)
+    {
+      SID_WRITE(SID_VOICE_BASE(v) + SID_REG_CONTROL, 0x00);
+      SID_WRITE(SID_VOICE_BASE(v) + SID_REG_FREQ_HI, 0x00);
+    }
+    /* Filters off on all voices; bit 3 enables external-audio passthrough,
+     * matching the original's HUSH_PLAYER behavior exactly. */
+    SID_WRITE(SID_REG_FILTER_RES_ROUTE, 0x08);
   }
-  /* Filters off on all voices; bit 3 enables external-audio passthrough,
-   * matching the original's HUSH_PLAYER behavior exactly. */
-  SID_WRITE(SID_REG_FILTER_RES_ROUTE, 0x08);
+  g_c = &g_ctx[0];
+}
+
+/* INIT_SONG for every loaded song (chip 1 = .MUS, chip 2 = .STR) and start
+ * all voices: "Set SID_STATUS to %00000111 to start playing all voices" --
+ * INIT_SONG itself deliberately leaves voices off. */
+static void mus_sid_init_all(void)
+{
+  uint8_t chip;
+
+  for (chip = 0; chip < (g_has_str ? MUS_SID_NUM_CHIPS : 1); chip++)
+  {
+    g_c = &g_ctx[chip];
+    mus_sid_init_song();
+    g_sid_status = SIDSTAT_ALL_VOICES_MASK;
+  }
+  g_c = &g_ctx[0];
 }
 
 /* =========================================================
@@ -232,12 +281,13 @@ static void mus_sid_hush(void)
  *          then a NUL-terminated song description.
  * ========================================================= */
 
- static void mus_sid_init_song(void)
+static void mus_sid_init_song(void)
 {
   MUS_SID_PTR cursor;
   uint16_t   voice_size[MUS_SID_NUM_VOICES];
   uint8_t    v;
 
+  memset(g_c->sid_reg_cache, 0xFF, sizeof(g_c->sid_reg_cache));
   memset(g_voices, 0, sizeof(g_voices));
   memset(g_call_stack_return_ptr, 0, sizeof(g_call_stack_return_ptr));
   memset(g_call_stack_state, 0, sizeof(g_call_stack_state));
@@ -250,7 +300,7 @@ static void mus_sid_hush(void)
   g_global_dst_a = g_global_dst_b = 0;
   g_oscillator_voice3 = g_env_gen_output_voice3 = 0;
   memset(g_phrase_def_ptr, 0, sizeof(g_phrase_def_ptr));
-  g_current_segment = MUS_SID_SEG_NONE; /* force the first real page-in below */
+  g_mapped_segment = MUS_SID_SEG_NONE; /* force the first real page-in below */
 
   /* Filter/volume defaults */
   g_filter_control = 0x08;   /* filters off, ext audio in */
@@ -271,8 +321,8 @@ static void mus_sid_hush(void)
   voice_size[0] = ptr_read_u16(&cursor);
   voice_size[1] = ptr_read_u16(&cursor);
   voice_size[2] = ptr_read_u16(&cursor);
-  
   /* cursor is now at offset 8: the start of voice 1's data */
+
   for (v = 0; v < MUS_SID_NUM_VOICES; v++)
   {
     MUS_SID_VOICE *vc = &g_voices[v];
@@ -306,77 +356,95 @@ static void mus_sid_hush(void)
     ptr_skip(&cursor, voice_size[v]);
   }
 
-  /* cursor now points at the song description (lines separated by $0D, ends with 0) */
-  uint8_t  tlen = 0, dlen = 0, blank = 0;
-  bool     in_title = true, sep = false;
-  uint16_t n;
+  /* Only the main .MUS has credits (a .STR carries just a NUL) */
+  if (g_c != &g_ctx[0])
+    return;
 
-  for (n = 0; n < 512; n++)
+  /* cursor now points at the song description (multi-line, $0D separated,
+   * ends with 0).  Typical layout:
+   *
+   *   "SONG TITLE"          <- line 0 (may be quoted, centred with spaces)
+   *   <banner art / color>  <- PETSCII graphics, dropped
+   *   SID BY SOMEONE        <- credits
+   *
+   * Line 0 (first line with text) becomes the title; every other text
+   * field becomes the description, joined with " / ".  A graphics glyph, or
+   * a run of 3+ spaces, separates fields inside a line.  The credits are
+   * shown by the original in the upper-case/graphics charset, so $C1-$DA
+   * are GRAPHICS here (banner art), not lowercase letters as in .WDS. */
   {
-    uint8_t c = ptr_read_u8(&cursor);
-    char    ch;
+    uint8_t  tlen = 0, dlen = 0, blank = 0;
+    bool     in_title = true, sep = false;
+    uint16_t n;
 
-    if (c == 0) break;
+    g_title[0] = '\0';
+    g_description[0] = '\0';
 
-    if (c == 0x0D || c == 0x8D)                  /* end of line */
+    for (n = 0; n < 512; n++)
     {
-      if (in_title) { if (tlen) in_title = false; }   /* empty (art) lines don't count */
-      else sep = true;
-      blank = 0;
-      continue;
-    }
-    if (c == 0x14)                               /* DEL */
-    {
-      if (in_title) { if (tlen) tlen--; } else if (dlen) dlen--;
-      continue;
-    }
+      uint8_t c = ptr_read_u8(&cursor);
+      char    ch;
 
-    /* The credits are shown in the upper-case/graphics charset:
-     * $C1-$DA are graphics here (banner art), NOT lowercase letters. */
-    ch = (c >= 0xC1 && c <= 0xDA) ? 0 : petscii_to_msx(c);
+      if (c == 0) break;                                /* end of description */
 
-    if (ch == ' ') { if (blank < 250) blank++; continue; }
-    if (ch == 0)
-    {
-      if (petscii_is_glyph(c) && blank < 250) blank += 2;   /* glyph = gap */
-      continue;                                             /* colour codes: zero width */
-    }
-    if (ch == '"' && in_title) continue;                    /* strip title quotes */
-
-    /* a gap of 2+ starts a new field */
-    if (in_title && tlen && blank >= 2) { in_title = false; sep = true; }
-    if (!in_title && blank >= 2) sep = true;
-
-    if (in_title)
-    {
-      if (tlen && blank && tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ' ';
-      if (tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ch;
-    }
-    else
-    {
-      if (dlen)
+      if (c == 0x0D || c == 0x8D)                       /* end of line */
       {
-        if (sep)
-        {
-          if (dlen + 3 < MUS_SID_DESC_MAX - 1)
-          {
-            g_description[dlen++] = ' ';
-            g_description[dlen++] = '/';
-            g_description[dlen++] = ' ';
-          }
-        }
-        else if (blank && dlen < MUS_SID_DESC_MAX - 1)
-          g_description[dlen++] = ' ';
+        if (in_title) { if (tlen) in_title = false; }   /* empty (art) lines don't count */
+        else sep = true;
+        blank = 0;
+        continue;
       }
-      if (dlen < MUS_SID_DESC_MAX - 1) g_description[dlen++] = ch;
-      sep = false;
+      if (c == 0x14)                                    /* DEL */
+      {
+        if (in_title) { if (tlen) tlen--; } else if (dlen) dlen--;
+        continue;
+      }
+
+      ch = (c >= 0xC1 && c <= 0xDA) ? 0 : petscii_to_msx(c);
+
+      if (ch == ' ') { if (blank < 250) blank++; continue; }
+      if (ch == 0)
+      {
+        if (petscii_is_glyph(c) && blank < 250) blank += 3;   /* glyph = gap */
+        continue;                                             /* color codes: zero width */
+      }
+      if (ch == '"' && in_title) continue;                    /* strip title quotes */
+
+      /* a gap of 3+ starts a new field */
+      if (in_title && tlen && blank >= 3) { in_title = false; sep = true; }
+      if (!in_title && blank >= 3) sep = true;
+
+      if (in_title)
+      {
+        if (tlen && blank && tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ' ';
+        if (tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ch;
+      }
+      else
+      {
+        if (dlen)
+        {
+          if (sep)
+          {
+            if (dlen + 3 < MUS_SID_DESC_MAX - 1)
+            {
+              g_description[dlen++] = ' ';
+              g_description[dlen++] = '/';
+              g_description[dlen++] = ' ';
+            }
+          }
+          else if (blank && dlen < MUS_SID_DESC_MAX - 1)
+            g_description[dlen++] = ' ';
+        }
+        if (dlen < MUS_SID_DESC_MAX - 1) g_description[dlen++] = ch;
+        sep = false;
+      }
+      blank = 0;
     }
-    blank = 0;
+    while (tlen > 0 && g_title[tlen - 1] == ' ')       tlen--;
+    while (dlen > 0 && g_description[dlen - 1] == ' ') dlen--;
+    g_title[tlen] = '\0';
+    g_description[dlen] = '\0';
   }
-  while (tlen > 0 && g_title[tlen - 1] == ' ')       tlen--;
-  while (dlen > 0 && g_description[dlen - 1] == ' ') dlen--;
-  g_title[tlen] = '\0';
-  g_description[dlen] = '\0';
 }
 
 /* =========================================================
@@ -734,14 +802,8 @@ rc__1000110:
     if (!c)  /* FLG */
     { 
       g_flag_status = opt; 
-
-      if (g_has_lyrics && g_lyric_current < g_lyric_line_count)
-      {
-        if (g_player_interface->set_message)
-          g_player_interface->set_message(g_lyric_lines[g_lyric_current]);
-        g_lyric_current++;
-      }      
-    
+      lyric_show_next();
+   
       return; 
     }
     /* PVD */
@@ -1442,35 +1504,38 @@ static void mus_sid_tick(void)
   dst_distribute();
 }
 
-/* Convert one PETSCII byte to MSX ASCII. Returns 0 for "drop"
- * (colors, cursor/control codes, graphics). DEL ($14) is handled by
- * the caller. */
+/* Convert one PETSCII byte of a .WDS lyric text to MSX ASCII.  Returns 0
+ * for "drop" (color codes, cursor/control codes, graphics).  DEL ($14) and
+ * line ends ($0D) are handled by the callers.
+ *
+ * .WDS text uses unshifted letters ($41-$5A) as CAPITALS and shifted letters
+ * ($C1-$DA) as lowercase (verified on real files: "Never" = $4E $C5 $D6 $C5
+ * $D2).  Set SIDPLAYER_MIXED_CASE to 0 to fold everything to capitals.
+ * (The credits in the .MUS use a different charset; see init_song.) */
 static char petscii_to_msx(uint8_t c)
 {
-  if (c >= 0x20 && c <= 0x3F) return (char)c;  /* space ! " # $ % & ' ( ) * + , - . / 0-9 : ; < = > ? */
+  if (c >= 0x20 && c <= 0x3F) return (char)c;   /* space ! " # $ % & ' ( ) * + , - . / 0-9 : ; < = > ? */
   if (c == 0x40) return '@';
-  if (c >= 0x41 && c <= 0x5A)  return (char)c; /* unshifted -> A-Z */
+  if (c >= 0x41 && c <= 0x5A) return (char)c;   /* unshifted letters -> A-Z */
   if (c == 0x5B) return '[';
-  if (c == 0x5C) return '#';                   /* pound sign */
+  if (c == 0x5C) return '#';                    /* pound sign */
   if (c == 0x5D) return ']';
-  if (c == 0x5E) return '^';                   /* up arrow */
-  if (c == 0x5F) return '_';                   /* left arrow */
-  if (c == 0xA0) return ' ';                   /* shifted space */
-  if (c >= 0xC1 && c <= 0xDA)                  /* shifted -> a-z */
-    return (char)(c - 0x60);
-
-    return 0;
+  if (c == 0x5E) return '^';                    /* up arrow */
+  if (c == 0x5F) return '_';                    /* left arrow */
+  if (c == 0xA0) return ' ';                    /* shifted space */
+  if (c >= 0xC1 && c <= 0xDA)                   /* shifted letters */
+#if SIDPLAYER_MIXED_CASE
+    return (char)(c - 0x60);                    /* -> a-z */
+#else
+    return (char)(c - 0x80);                    /* -> A-Z */
+#endif
+  return 0;                                     /* colors, cursor codes, graphics */
 }
 
-static uint8_t lyric_first_line(void)
+/* Printable PETSCII graphics glyph (as opposed to a zero-width color/control code) */
+static bool petscii_is_glyph(uint8_t c)
 {
-  uint8_t n = 0;
-  if (g_lyric_line_count > 0 && g_lyric_lines[0][0] == '"')
-  {
-    n = 1;
-    if (g_lyric_line_count > 1 && g_lyric_lines[1][0] == '\0') n = 2;
-  }
-  return n;
+  return (c >= 0x60 && c <= 0x7F) || c >= 0xA1;
 }
 
 /* =========================================================
@@ -1480,7 +1545,10 @@ static uint8_t lyric_first_line(void)
 static bool load_file_data(void)
 {
   g_current_segment = 0;
-  g_segment_list[g_current_segment] = g_player_interface->memory_get_initial_segment();
+  /* the main song lives in the framework's initial segment; a .STR needs its own */
+  g_segment_list[g_current_segment] = (g_c == &g_ctx[0])
+      ? g_player_interface->memory_get_initial_segment()
+      : g_player_interface->memory_allocate_segment();
   g_player_interface->memory_activate_segment(g_segment_list[g_current_segment++]);
 
   uint16_t bytes_read;
@@ -1499,98 +1567,192 @@ static bool load_file_data(void)
 
   g_current_segment = 0;
   g_player_interface->memory_activate_segment(g_segment_list[g_current_segment]);
+  g_mapped_segment = g_segment_list[0];
 
   return true;
 }
 
-/* Finish the current lyric line. Returns true when the table is full. */
-static bool lyric_commit(uint8_t *line_pos, uint8_t *line_idx)
+/* Build "name.EXT" from "name.MUS".  Returns false if the name has no 3-letter extension. */
+static bool build_companion_name(char *dst, uint8_t dst_size, const char *mus_name,
+                                 char e1, char e2, char e3)
 {
-  char *l = g_lyric_lines[*line_idx];
+  uint8_t len;
 
-  while (*line_pos > 0 && l[*line_pos - 1] == ' ') (*line_pos)--;  /* trim trailing */
+  strncpy(dst, mus_name, dst_size - 1);
+  dst[dst_size - 1] = '\0';
+  len = (uint8_t)strlen(dst);
+  if (len < 4 || dst[len-4] != '.') return false;
+  dst[len-3] = e1;
+  dst[len-2] = e2;
+  dst[len-1] = e3;
+  return true;
+}
+
+/* Optional .STR: same file format as a .MUS, holding the song for SID
+ * voices 4-6.  It is played by a second player instance on the second chip. */
+static bool load_str(const char *mus_name)
+{
+  char str_name[80];
+
+  g_has_str = false;
+
+  if (!build_companion_name(str_name, sizeof(str_name), mus_name, 'S', 'T', 'R'))
+    return false;
+  if (!g_player_interface->file_exists(str_name))
+    return false;
+
+  g_c = &g_ctx[1];
+  g_c->sid_reg_offset = MUS_SID2_REG_OFFSET;
+
+  g_player_interface->file_open(str_name);
+  g_has_str = load_file_data();
+  g_player_interface->file_close();
+
+  if (g_has_str)
+    g_player_interface->use_audio_type(AUDIO_TYPE_SID_DUAL);
+
+  g_c = &g_ctx[0];
+  return g_has_str;
+}
+
+/* Finish the current lyric line. The lyric segment must be mapped.
+ * *line points at the line being closed; on success it advances to the next
+ * slot (pointer add, so this does not pull in a multiply). Returns true
+ * when the line table is full. */
+static bool lyric_commit(char **line, uint8_t *line_pos, uint8_t *line_idx)
+{
+  char *l = *line;
+
+  while (*line_pos > 0 && l[*line_pos - 1] == ' ')    /* trim trailing spaces */
+    (*line_pos)--;
   l[*line_pos] = '\0';
   (*line_idx)++;
   *line_pos = 0;
-  return *line_idx >= MUS_SID_LYRIC_MAX_LINES;
+  if (*line_idx >= MUS_SID_LYRIC_MAX_LINES)
+    return true;
+  *line += MUS_SID_LYRIC_LINE_LEN;
+  return false;
 }
 
+/* Copy lyric line g_lyric_current into the player page and hand that
+ * pointer to the framework. Page 2 is restored to the song segment before
+ * set_message(), so the framework may keep the pointer. */
+static void lyric_show_next(void)
+{
+  uint8_t prev;
+  char   *src;
+  uint8_t i;
+
+  if (!g_has_lyrics || g_lyric_segment == MUS_SID_SEG_NONE)
+    return;
+  if (g_lyric_current >= g_lyric_line_count)
+    return;
+
+  prev = g_mapped_segment;
+  g_player_interface->memory_activate_segment(g_lyric_segment);
+  src = (char *)(SONG_BASE + (uint16_t)g_lyric_current * MUS_SID_LYRIC_LINE_LEN);
+  for (i = 0; i < MUS_SID_LYRIC_LINE_LEN; i++)
+  {
+    char ch = src[i];
+    g_lyric_msg[i] = ch;
+    if (ch == 0) break;
+  }
+  if (prev != MUS_SID_SEG_NONE)
+    g_player_interface->memory_activate_segment(prev);
+  g_mapped_segment = prev;
+
+  g_player_interface->set_message(g_lyric_msg);
+  g_lyric_current++;
+}
+
+/* Optional .WDS: lyrics, PETSCII text, lines separated by $0D, ends with 0.
+ *
+ * Stored in a dedicated segment at SONG_BASE, not in the player page.
+ * Line 0 is the song title and is never shown.  Every following line is
+ * shown by one FLG command (FLG number k shows line k), BLANK LINES
+ * INCLUDED -- a blank line clears the display and consumes a FLG.
+ * (Checked against three songs: FLG counts equal the number of lines from
+ * line 1 on, e.g. 67 FLGs for lines 1-67.) */
 static bool load_wds(const char *mus_name)
 {
   char     wds_name[80];
   uint8_t  buf[256];
   uint16_t bytes_read;
-  uint16_t i;                       /* must be 16-bit: bytes_read can be 256 */
+  uint16_t i;                   /* 16 bit: bytes_read can be 256 (uint8_t would never end) */
   uint8_t  line_pos = 0;
   uint8_t  line_idx = 0;
-  bool     full     = false;
+  char    *line;
+  bool     full = false;
 
   g_has_lyrics       = false;
   g_lyric_line_count = 0;
   g_lyric_current    = 0;
+  g_lyric_segment    = MUS_SID_SEG_NONE;
 
-  strncpy(wds_name, mus_name, sizeof(wds_name) - 1);
-  wds_name[sizeof(wds_name) - 1] = '\0';
-  {
-    uint8_t len = (uint8_t)strlen(wds_name);
-    if (len < 4) return false;
-    if (wds_name[len-4] != '.') return false;
-    wds_name[len-3] = 'W';
-    wds_name[len-2] = 'D';
-    wds_name[len-1] = 'S';
-  }
-
+  if (!build_companion_name(wds_name, sizeof(wds_name), mus_name, 'W', 'D', 'S'))
+    return false;
   if (!g_player_interface->file_exists(wds_name))
     return false;
 
   g_player_interface->file_open(wds_name);
 
+  /* Not recorded in g_segment_list: ptr_read walks that list as song data. */
+  g_lyric_segment = g_player_interface->memory_allocate_segment();
+  g_player_interface->memory_activate_segment(g_lyric_segment);
+  g_mapped_segment = g_lyric_segment;
+  line = (char *)SONG_BASE;
+
   do
   {
     bytes_read = g_player_interface->file_read(buf, sizeof(buf));
+    /* file_read may touch the mapper; the line pointer is an address at
+     * SONG_BASE and is only valid while the lyric segment is mapped. */
+    g_player_interface->memory_activate_segment(g_lyric_segment);
+    g_mapped_segment = g_lyric_segment;
 
     for (i = 0; i < bytes_read && !full; i++)
     {
       uint8_t c = buf[i];
       char    ch;
 
-      if (c == 0x0D || c == 0x8D)
+      if (c == 0x0D || c == 0x8D)                     /* end of line (blank lines are kept) */
       {
-        if (line_pos == 0) continue;
-
-        full = lyric_commit(&line_pos, &line_idx);
+        full = lyric_commit(&line, &line_pos, &line_idx);
         continue;
       }
-
-      if (c == 0x14)                         /* DEL */
+      if (c == 0x14)                                  /* DEL */
       {
         if (line_pos > 0) line_pos--;
         continue;
       }
 
       ch = petscii_to_msx(c);
-      if (ch == 0) continue;
+      if (ch == 0) continue;                          /* colors, NUL terminator, ... */
 
-      /* line full: wrap, but do NOT lose the current character */
+      /* line full: wrap, but do not lose the current character */
       if (line_pos >= MUS_SID_LYRIC_LINE_LEN - 1)
       {
-        full = lyric_commit(&line_pos, &line_idx);
+        full = lyric_commit(&line, &line_pos, &line_idx);
         if (full) break;
       }
-      g_lyric_lines[line_idx][line_pos++] = ch;
+      line[line_pos++] = ch;
     }
   } while (bytes_read == sizeof(buf) && !full);
 
   /* Flush any remaining characters as the last line */
   if (!full && line_pos > 0)
-    lyric_commit(&line_pos, &line_idx);
+    lyric_commit(&line, &line_pos, &line_idx);
 
   g_player_interface->file_close();
 
   g_lyric_line_count = line_idx;
   g_has_lyrics       = (g_lyric_line_count > 0);
 
-  g_lyric_current = lyric_first_line();
-  
+  /* skip line 0 (title) */
+  g_lyric_current = (g_lyric_line_count > 1) ? 1 : 0;
+
+  /* The song page is no longer mapped. init_song() must page it back in. */
+  g_mapped_segment = MUS_SID_SEG_NONE;
+
   return g_has_lyrics;
 }

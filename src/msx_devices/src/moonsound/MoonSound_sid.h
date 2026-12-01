@@ -7,8 +7,8 @@
  * SID_BACKEND_MOONSOUND: emulates the SID register file on the OPL4 FM section
  * (noise waveform uses the FM path too; no wave-ROM drums).
  *
- * Bind to the player interface when AUDIO_TYPE_SID is requested and no real
- * SID (PlaySoniq) is present:
+ * Bind to the player interface when AUDIO_TYPE_SID (single or dual) is
+ * requested and no real SID (PlaySoniq) is present:
  *
  *   g_player_interface->write_sid_register = moonsound_write_sid_register;
  *   g_player_interface->read_sid_register  = moonsound_read_sid_register;

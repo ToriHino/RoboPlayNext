@@ -588,7 +588,7 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
   if(g_config.percussion_to_wave)
     moonsound_percussion_to_wave_init();
 
-  if ((uint8_t)type <= AUDIO_TYPE_SID)
+  if ((uint8_t)type <= AUDIO_TYPE_SID_DUAL)
     g_audio_selection.declared_types |= (uint16_t)1 << type;
 
   player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
@@ -596,7 +596,8 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
     /* One-time setup of the SID emulation: not done in player_host_bind_sid(),
    * because binding is repeated after every declared audio type. It sets the
    * OPL4 mode itself, so a set_opl_mode request is not needed for SID. */
-  if (type == AUDIO_TYPE_SID && g_audio_selection.sid_backend == SID_BACKEND_MOONSOUND)
+  if ((type == AUDIO_TYPE_SID || type == AUDIO_TYPE_SID_DUAL) &&
+      g_audio_selection.sid_backend == SID_BACKEND_MOONSOUND)
   {
     g_audio_selection.opl_mode = OPL_MODE_OPL4;
     moonsound_sid_reset();

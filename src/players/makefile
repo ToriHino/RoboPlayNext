@@ -71,6 +71,12 @@ $(OUTPUT)/%.rel: src/%/*.c $(OUTPUT)/%.base.rel $(SUPPORT_LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I./$(OUTPUT) $(LDFLAGS) $(LIBS) --code-loc $(CODE) --data-loc $(DATA) $< $(OUTPUT)/$*.base.rel -o $(OUTPUT)/$*.ihx
 
+$(OUTPUT)/%.d: src/%/*.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -I./$(OUTPUT) -M $< | sed '1s|^[^:]*:|$(patsubst %.d,%.rel,$@):|' > $@
+
+-include $(RELS:.rel=.d)
+
 clean:
 ifeq ($(OS),Windows_NT)
 	@if exist $(OUTPUT) del /s/q $(OUTPUT)

@@ -4,6 +4,8 @@
  * Adapted from RoboSID's conversion tables and logic:
  *
  *   SID voice 1..3  -> OPL FM channels 0..2 (plus optional detuned copies)
+ *   SID voice 4..6  -> OPL FM channels 4..6 (one-based) when a second SID
+ *                      bank is used; detuned layers are disabled in that mode
  *   waveform bits   -> index into a 16-entry 2-op patch table (SidWave style)
  *   noise           -> same FM path with a fixed noise F-number (no wave-ROM drums)
  *   frequency       -> RoboSID ConvTable formula (index = freq/17), retuned for the
@@ -251,20 +253,51 @@ static const uint8_t g_vol_tl[16] = {
 
 /* ---- state -------------------------------------------------------------- */
 
-static uint8_t  g_sid[SID_REGS];
-static uint8_t  g_wave[3];          /* current waveform index 0..15 (control>>4) */
-static bool     g_gate[3];
-static uint16_t g_fnum[3];
-static uint8_t  g_block[3];
-static uint8_t  g_mod_tl[3];        /* last modulator TL, 0xFF = unknown */
-static uint8_t  g_car_tl[3];
+typedef struct
+{
+  uint8_t  sid[SID_REGS];
+  uint8_t  wave[3];          /* current waveform index 0..15 (control>>4) */
+  bool     gate[3];
+  uint16_t fnum[3];
+  uint8_t  block[3];
+  uint8_t  mod_tl[3];        /* last modulator TL, 0xFF = unknown */
+  uint8_t  car_tl[3];
+} SID_STATE;
+
+static SID_STATE g_sid_state[2];
+static SID_STATE *g_active_state = &g_sid_state[0];
+static uint8_t g_active_bank;
+static bool g_dual_sid;
 static bool     g_silenced;         /* set by moonsound_sid_silence(), gate state is kept */
 
+#define g_sid       (g_active_state->sid)
+#define g_wave      (g_active_state->wave)
+#define g_gate      (g_active_state->gate)
+#define g_fnum      (g_active_state->fnum)
+#define g_block     (g_active_state->block)
+#define g_mod_tl    (g_active_state->mod_tl)
+#define g_car_tl    (g_active_state->car_tl)
 #define SID_MASTER_VOL()     (g_sid[SID_R_MODE_VOL] & 0x0F)
 
 static void fm(const uint8_t reg, const uint8_t value)
 {
   moonsound_write_fm_register_array_0(reg, value);
+}
+
+static uint8_t sid_active_layers(void)
+{
+  return g_dual_sid ? 1 : SID_FM_LAYERS;
+}
+
+static uint8_t sid_layer_pan(const uint8_t layer)
+{
+  return g_dual_sid ? FM_PAN_BOTH : SID_LAYER_PAN(layer);
+}
+
+static void sid_activate_bank(const uint8_t bank)
+{
+  g_active_bank = bank;
+  g_active_state = &g_sid_state[bank];
 }
 
 /* ---- patch / envelope / level / timbre ---------------------------------- */
@@ -273,9 +306,9 @@ static void sid_load_patch(const uint8_t v)
 {
   const SID_FM_PATCH *p = &g_sid_wave[g_wave[v]];
   uint8_t layer;
-  uint8_t ch = v;
+  uint8_t ch = (uint8_t)(v + (g_active_bank * 3));
 
-  for (layer = 0; layer < SID_FM_LAYERS; layer++, ch = (uint8_t)(ch + 3))
+  for (layer = 0; layer < sid_active_layers(); layer++, ch = (uint8_t)(ch + 3))
   {
     const uint8_t m = g_op_off[ch];
     const uint8_t c = (uint8_t)(m + 3);
@@ -284,7 +317,7 @@ static void sid_load_patch(const uint8_t v)
     fm(FM_REG_MULT + c, p->car_misc);
     fm(FM_REG_WAVE + m, p->mod_wave);
     fm(FM_REG_WAVE + c, p->car_wave);
-    fm(FM_REG_FB_CONN + ch, (uint8_t)(p->fb_conn | SID_LAYER_PAN(layer)));
+    fm(FM_REG_FB_CONN + ch, (uint8_t)(p->fb_conn | sid_layer_pan(layer)));
   }
   g_mod_tl[v] = 0xFF;
   g_car_tl[v] = 0xFF;
@@ -301,9 +334,9 @@ static void sid_update_envelope(const uint8_t v)
   const uint8_t mod_ar = p->mod_use_ad ? p->mod_ad : ar_dr;
   const uint8_t car_ar = p->car_use_ad ? p->car_ad : ar_dr;
   uint8_t layer;
-  uint8_t ch = v;
+  uint8_t ch = (uint8_t)(v + (g_active_bank * 3));
 
-  for (layer = 0; layer < SID_FM_LAYERS; layer++, ch = (uint8_t)(ch + 3))
+  for (layer = 0; layer < sid_active_layers(); layer++, ch = (uint8_t)(ch + 3))
   {
     const uint8_t m = g_op_off[ch];
     const uint8_t c = (uint8_t)(m + 3);
@@ -328,7 +361,7 @@ static void sid_update_level(const uint8_t v)
   const SID_FM_PATCH *p = &g_sid_wave[g_wave[v]];
   uint16_t tl;
   uint8_t layer;
-  uint8_t ch = v;
+  uint8_t ch = (uint8_t)(v + (g_active_bank * 3));
 
   if (g_wave[v] == 0) return;   /* no waveform */
 
@@ -344,7 +377,7 @@ static void sid_update_level(const uint8_t v)
   if ((uint8_t)tl == g_car_tl[v]) return;
   g_car_tl[v] = (uint8_t)tl;
 
-  for (layer = 0; layer < SID_FM_LAYERS; layer++, ch = (uint8_t)(ch + 3))
+  for (layer = 0; layer < sid_active_layers(); layer++, ch = (uint8_t)(ch + 3))
     fm((uint8_t)(FM_REG_TL + g_op_off[ch] + 3), (uint8_t)tl);
 }
 
@@ -360,7 +393,7 @@ static void sid_update_timbre(const uint8_t v)
   const SID_FM_PATCH *p = &g_sid_wave[g_wave[v]];
   uint8_t tl;
   uint8_t layer;
-  uint8_t ch = v;
+  uint8_t ch = (uint8_t)(v + (g_active_bank * 3));
 
   if (g_wave[v] == 0) return;
 
@@ -391,7 +424,7 @@ static void sid_update_timbre(const uint8_t v)
   if (tl == g_mod_tl[v]) return;
   g_mod_tl[v] = tl;
 
-  for (layer = 0; layer < SID_FM_LAYERS; layer++, ch = (uint8_t)(ch + 3))
+  for (layer = 0; layer < sid_active_layers(); layer++, ch = (uint8_t)(ch + 3))
     fm((uint8_t)(FM_REG_TL + g_op_off[ch]), tl);
 }
 
@@ -410,7 +443,7 @@ static void sid_update_pitch(const uint8_t v)
   uint16_t fnum, fnum2;
   uint8_t block, block2;
   uint8_t layer;
-  uint8_t ch = v;
+  uint8_t ch = (uint8_t)(v + (g_active_bank * 3));
 
   if (noise)
   {
@@ -430,7 +463,7 @@ static void sid_update_pitch(const uint8_t v)
     sid_detune(&fnum2, &block2);
 #endif
 
-  for (layer = 0; layer < SID_FM_LAYERS; layer++, ch = (uint8_t)(ch + 3))
+  for (layer = 0; layer < sid_active_layers(); layer++, ch = (uint8_t)(ch + 3))
   {
     const uint16_t f = (layer == 0) ? fnum : fnum2;
     const uint8_t b = (layer == 0) ? block : block2;
@@ -482,6 +515,28 @@ static void sid_keys_off(void)
     fm(FM_REG_KEY_BLOCK + ch, 0);
 }
 
+static void sid_render_bank(const uint8_t bank)
+{
+  uint8_t v;
+
+  sid_activate_bank(bank);
+  for (v = 0; v < 3; v++)
+  {
+    sid_load_patch(v);
+    sid_update_envelope(v);
+    sid_update_level(v);
+    sid_update_timbre(v);
+    sid_update_pitch(v);
+  }
+}
+
+static void sid_enable_dual_sid(void)
+{
+  g_dual_sid = true;
+  sid_render_bank(0);
+  sid_render_bank(1);
+}
+
 /* Mute all voices (stop / pause).  The SID register and gate state is kept, so
  * a held gate comes back on resume; register writes keep being tracked. */
 void moonsound_sid_silence(void)
@@ -497,29 +552,36 @@ void moonsound_sid_silence(void)
  * silence() when SID_SILENCE_AUTO_RESUME is 1. */
 void moonsound_sid_resume(void)
 {
+  uint8_t bank;
   uint8_t v;
 
   if (!g_msx_devices_availability.moonsound_available) return;
   if (!g_silenced) return;
 
   g_silenced = false;
-  for (v = 0; v < 3; v++)
-    sid_update_pitch(v);
+  for (bank = 0; bank <= (g_dual_sid ? 1 : 0); bank++)
+  {
+    sid_activate_bank(bank);
+    for (v = 0; v < 3; v++)
+      sid_update_pitch(v);
+  }
 }
 
 void moonsound_sid_reset(void)
 {
+  uint8_t bank;
   uint8_t v;
 
   if (!g_msx_devices_availability.moonsound_available) return;
 
-  memset(g_sid, 0, sizeof(g_sid));
-  memset(g_wave, 0, sizeof(g_wave));
-  memset(g_gate, 0, sizeof(g_gate));
-  memset(g_fnum, 0, sizeof(g_fnum));
-  memset(g_block, 0, sizeof(g_block));
-  memset(g_mod_tl, 0xFF, sizeof(g_mod_tl));
-  memset(g_car_tl, 0xFF, sizeof(g_car_tl));
+  memset(g_sid_state, 0, sizeof(g_sid_state));
+  for (bank = 0; bank < 2; bank++)
+  {
+    memset(g_sid_state[bank].mod_tl, 0xFF, sizeof(g_sid_state[bank].mod_tl));
+    memset(g_sid_state[bank].car_tl, 0xFF, sizeof(g_sid_state[bank].car_tl));
+  }
+  g_dual_sid = false;
+  sid_activate_bank(0);
 
   moonsound_set_opl_mode(OPL_MODE_OPL4);
   moonsound_write_register_array_0_internal(FM_REG_TEST_WSE, 0x20); /* waveform select enable */
@@ -611,9 +673,31 @@ static void sid_write_register(const uint8_t reg, const uint8_t value)
 
 void moonsound_write_sid_register(const uint8_t reg, const uint8_t value)
 {
+  uint8_t bank;
+  uint8_t sid_reg;
+
+  if (reg < SID_REGS)
+  {
+    bank = 0;
+    sid_reg = reg;
+  }
+  else if (reg >= 0x20 && reg < 0x20 + SID_REGS)
+  {
+    bank = 1;
+    sid_reg = (uint8_t)(reg - 0x20);
+    if (!g_dual_sid)
+      sid_enable_dual_sid();
+  }
+  else
+  {
+    return;
+  }
+
+  sid_activate_bank(bank);
+
   /* While silenced the write is tracked without keying on; resume afterwards
    * so the final register state decides which voices come back. */
-  sid_write_register(reg, value);
+  sid_write_register(sid_reg, value);
 #if SID_SILENCE_AUTO_RESUME
   if (g_silenced) moonsound_sid_resume();
 #endif

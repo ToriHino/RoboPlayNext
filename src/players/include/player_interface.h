@@ -38,7 +38,8 @@ typedef enum
   AUDIO_TYPE_PSG_DUAL,
   AUDIO_TYPE_SAA1099,
   AUDIO_TYPE_SCC,
-  AUDIO_TYPE_SID
+  AUDIO_TYPE_SID,
+  AUDIO_TYPE_SID_DUAL /* SID with a second 3-voice bank */
 } AUDIO_TYPE;
 
 // Used for file navigation

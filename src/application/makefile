@@ -77,12 +77,16 @@ $(OUTPUT)/%.rel: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(OUTPUT)/%.d: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -M $< | sed '1s|^[^:]*:|$(patsubst %.d,%.rel,$@):|' > $@
+
 # Assemble Z80
 $(OUTPUT)/%.rel: %.z80
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 
-#-include $(OBJS_C:.rel=.d)
+-include $(OBJS_C:.rel=.d)
 
 # Ensure disk directory exists
 $(DISK):

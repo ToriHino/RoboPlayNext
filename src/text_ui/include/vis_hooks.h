@@ -30,9 +30,9 @@
 #define VIS_F_OPL4W(r)       ((r) >= 0x20 && (r) < 0x80)
 #define VIS_F_SAA(r)         ((r) < 6 || (r) == 0x14 || (r) == 0x15 || (r) == 0x18 || (r) == 0x19 || (r) == 0x1C)
 #define VIS_F_ADPCM(r)       ((r) == 0x07)
-/* SID players write all 25 registers every frame, so this one is a table lookup (constant, cheap) instead of a
-   chain of compares: relevant = control, AD, SR of the 3 voices (4..6, 11..13, 18..20), filter routing, mode/volume. */
-#define VIS_F_SID(r)         ((r) <= 0x18 && g_vis_f_sid_tab[(r)])
+/* SID players write all 25 registers every frame; both SID banks share the same register filter. */
+#define VIS_F_SID(r)         (((r) <= 0x18 && g_vis_f_sid_tab[(r)]) || \
+                              ((r) >= 0x20 && (r) <= 0x38 && g_vis_f_sid_tab[(r) - 0x20]))
 #define VIS_F_MIDI(b)        ((b) < 0xF8)
 
 /* ---- the hooks (page 1) ---- */

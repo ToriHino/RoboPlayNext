@@ -21,7 +21,7 @@ else
 endif
 
 # Build the YM2413 instrument data and convert it to a binary data file
-$(OUTPUT)/YRW801.DAT: src/yrw801.c $(OUTPUT)/yrw801_index.rel
+$(OUTPUT)/YRW801.DAT: src/yrw801.c $(OUTPUT)/yrw801_index.rel $(OUTPUT)/YRW801.DAT.d
 	$(CC) $(CFLAGS) $(LDFLAGS) $< $(OUTPUT)/yrw801_index.rel --code-loc 0x8102 -o $(OUTPUT)/YRW801.IHX
 ifeq ($(OS),Windows_NT)
 	@$(HEX2BIN) -e DAT $(OUTPUT)\YRW801.IHX
@@ -30,7 +30,7 @@ else
 endif
 
 # Build the wave data and convert it to a binary data file
-$(OUTPUT)/WAVES.DAT: src/waves.c $(OUTPUT)/wave_patches.rel
+$(OUTPUT)/WAVES.DAT: src/waves.c $(OUTPUT)/wave_patches.rel $(OUTPUT)/WAVES.DAT.d
 	$(CC) $(CFLAGS) $(LDFLAGS) $< $(OUTPUT)/wave_patches.rel --code-loc 0x8000 -o $(OUTPUT)/WAVES.IHX
 ifeq ($(OS),Windows_NT)
 	$(HEX2BIN) -e DAT $(OUTPUT)\WAVES.IHX
@@ -55,6 +55,16 @@ $(OUTPUT)/%.rel: src/%.z80
 
 $(OUTPUT)/%.rel: src/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUTPUT)/YRW801.DAT.d: src/yrw801.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -M $< | sed '1s|^[^:]*:|$(OUTPUT)/YRW801.DAT:|' > $@
+
+$(OUTPUT)/WAVES.DAT.d: src/waves.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -M $< | sed '1s|^[^:]*:|$(OUTPUT)/WAVES.DAT:|' > $@
+
+-include $(OUTPUT)/YRW801.DAT.d $(OUTPUT)/WAVES.DAT.d
 
 # Create the data output directory
 build:

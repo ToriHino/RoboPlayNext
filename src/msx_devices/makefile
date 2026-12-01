@@ -29,6 +29,11 @@ $(OUTPUT)/%.rel: %.z80
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 
+# Generate header dependencies for the C sources.
+$(OUTPUT)/%.d: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -M $< | sed '1s|^[^:]*:|$(patsubst %.d,%.rel,$@):|' > $@
+
 -include $(OBJS_C:.rel=.d)
 
 clean:
