@@ -169,6 +169,14 @@ static char *player_host_copy_player_string(char *destination, const char *sourc
   return destination;
 }
 
+void player_host_set_message(const char *text)
+{
+  char *result = player_host_copy_player_string(g_player_info, text);
+  page_mapping_restore_application_pages();
+  dialog_draw_song_description(result);
+  page_mapping_activate_player_pages();
+}
+
 char *player_host_get_player_info(void)
 {
   page_mapping_activate_player_pages();
@@ -252,6 +260,7 @@ bool player_host_load_player(const char* const song_name)
     player_host_file_bind_player_interface();
 
     g_player_interface->update_refresh_rate = player_host_update_refresh_rate;
+    g_player_interface->set_message = player_host_set_message;
 
     page_mapping_restore_application_pages();
   }

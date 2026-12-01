@@ -1,71 +1,84 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft Inc. in 2026
- *
- * mus_sid.c
- *
- * SID-MUS: COMPUTE!'s Enhanced SID Player music format
- *
- * Ported from sidobj64.asm (6502), original by Craig Chamberlain / 1986,
- * disassembly & notes by Chris Zinn / 2025.
- * https://github.com/MyDeveloperThoughts/ComputeSidPlayerC64Source
- *
- * Targets a real MOS 6581/8580 SID via the PlaySoniq extension, through
- * the RoboPlay player interface's sid_write_register()/sid_read_register().
- * Because real SID silicon is present, this is a direct register-for-
- * register port, not a re-synthesis -- filter, ADSR, waveform, ring mod,
- * sync and pulse width all map onto real hardware exactly as on the C64.
- *
- * Stage 1: register map, state layout, lookup tables, segment-cursor
- * infrastructure, file loading, INIT_SONG / HUSH_PLAYER. No IRQ/timer
- * install needed -- RoboPlay guarantees a fixed 60 Hz tick, so the
- * original's CIA-Timer-A PAL/NTSC reprogramming is dropped entirely.
- * The JIF command (which retuned that timer) is deferred to a later
- * stage, along with ProcessVoice/DecodeCommand/note-frequency decode.
+ * MUS: COMPUTE!'s Enhanced SID Player musiv format player implementation for RoboPlay
  */
 
 #include <string.h>
 
 #include "mus_sid.h"
 
-#define READ_BUFFER      0xC000
-#define READ_BUFFER_SIZE 0x1000
-
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
 
+/* =========================================================
+ * Player interface: get_player_info
+ *
+ * Return a short string identifying this player implementation.
+ * ========================================================= */
+char *get_player_info(void)
+{
+  return "COMPUTE!'s Enhanced Sidplayer player V1.1 by RoboSoft Inc.";
+}
+
+/* =========================================================
+ * Player interface: get_song_title
+ *
+ * Return the title of the currently loaded song.
+ * ========================================================= */
+char *get_song_title(void)
+{
+  return g_title;
+}
+
+/* =========================================================
+ * Player interface: get_song_author
+ *
+ * Return the author of the currently loaded song.
+ * ========================================================= */
+char *get_song_author(void)
+{
+  return "-";
+}
+
+/* =========================================================
+ * Player interface: get_song_description
+ *
+ * Get additional description of currently loaded song
+ * ========================================================= */
+char *get_song_description(void)
+{
+  return g_description;
+}
+
+/* =========================================================
+ * Player interface: get_subsongs
+ *
+ * Returns the number of subsongs in the currently loaded file.
+ * Note: This format does not support subsongs, so this function 
+ * returns a fixed value of 0.
+ * ========================================================= */
 uint8_t get_subsongs(void)
 {
     return 0;
 }
 
+/* =========================================================
+ * Player interface: get_refresh_rate
+ *
+ * Returns the playback refresh rate required by this player in Hz.
+ * ========================================================= */
 float get_refresh_rate(void)
 {
   /* fixed 60 Hz tick */
   return 60.0f;
 }
 
-char *get_player_info(void)
-{
-  return "COMPUTE!'s Enhanced Sidplayer player V1.1 by RoboSoft Inc.";
-}
-
-char *get_song_title(void)
-{
-  return g_description;
-}
-
-char *get_song_author(void)
-{
-  return "-";
-}
-
-char *get_song_description(void)
-{
-  return "-";
-}
-
+/* =========================================================
+ * Player interface: load
+ *
+ * Loads the specified MUS file and sample kit files.
+ * Returns true on success, false on failure.
+ * ========================================================= */
 bool load(const char *file_name)
 {
   g_player_interface->use_audio_type(AUDIO_TYPE_SID);
@@ -78,6 +91,9 @@ bool load(const char *file_name)
   }
   g_player_interface->file_close();
 
+   /* Try to load matching .WDS (optional) */
+  load_wds(file_name);
+
   mus_sid_init_song();
   g_sid_status = SIDSTAT_ALL_VOICES_MASK; /* "Set SID_STATUS to %00000111 to start
                                               playing all voices" -- INIT_SONG itself
@@ -85,15 +101,29 @@ bool load(const char *file_name)
   return true;
 }
 
+/* =========================================================
+ * Player interface: rewind
+ *
+ * Rewinds the player to the start of the specified subsong.
+ * ========================================================= */
 void rewind(const uint8_t subsong)
 {
   (void)subsong;
-
   mus_sid_hush();
   mus_sid_init_song();
   g_sid_status = SIDSTAT_ALL_VOICES_MASK;
+
+  /* Always start at line 1 when possible */
+  g_lyric_current = lyric_first_line();
 }
 
+/* =========================================================
+ * Player interface: update
+ *
+ * Advances song playback by one tick.
+ * Returns true while the song is still playing, false when 
+ * playback has ended.
+ * ========================================================= */
 bool update(void)
 {
   mus_sid_tick();
@@ -104,6 +134,10 @@ bool update(void)
   }
   return true;
 }
+
+/* =========================================================
+ * Support functions
+ * ========================================================= */
 
 static void set_segment(uint8_t seg_index)
 {
@@ -156,6 +190,11 @@ static void ptr_skip(MUS_SID_PTR *p, uint16_t n)
   }
 }
 
+/* printable PETSCII graphics glyph (as opposed to a zero-width colour/control code) */
+static bool petscii_is_glyph(uint8_t c)
+{
+  return (c >= 0x60 && c <= 0x7F) || c >= 0xA1;
+}
 /* =========================================================
  * HUSH_PLAYER
  * Silence all voices, disable the filter. No timer to reset -- the
@@ -193,11 +232,11 @@ static void mus_sid_hush(void)
  *          then a NUL-terminated song description.
  * ========================================================= */
 
-static void mus_sid_init_song(void)
+ static void mus_sid_init_song(void)
 {
   MUS_SID_PTR cursor;
   uint16_t   voice_size[MUS_SID_NUM_VOICES];
-  uint8_t    v, i;
+  uint8_t    v;
 
   memset(g_voices, 0, sizeof(g_voices));
   memset(g_call_stack_return_ptr, 0, sizeof(g_call_stack_return_ptr));
@@ -232,8 +271,8 @@ static void mus_sid_init_song(void)
   voice_size[0] = ptr_read_u16(&cursor);
   voice_size[1] = ptr_read_u16(&cursor);
   voice_size[2] = ptr_read_u16(&cursor);
+  
   /* cursor is now at offset 8: the start of voice 1's data */
-
   for (v = 0; v < MUS_SID_NUM_VOICES; v++)
   {
     MUS_SID_VOICE *vc = &g_voices[v];
@@ -267,21 +306,77 @@ static void mus_sid_init_song(void)
     ptr_skip(&cursor, voice_size[v]);
   }
 
-  /* cursor now points at the NUL-terminated song description; copy it
-    * out rather than keeping a live pointer into paged memory. */
-  for (i = 0; i < (uint8_t)(MUS_SID_DESC_MAX - 1); i++)
+  /* cursor now points at the song description (lines separated by $0D, ends with 0) */
+  uint8_t  tlen = 0, dlen = 0, blank = 0;
+  bool     in_title = true, sep = false;
+  uint16_t n;
+
+  for (n = 0; n < 512; n++)
   {
     uint8_t c = ptr_read_u8(&cursor);
-    g_description[i] = (char)c;
-    if (c == 0) break;
-  }
-  g_description[MUS_SID_DESC_MAX - 1] = '\0';
+    char    ch;
 
-  for (i = 0; i < MUS_SID_PHRASE_COUNT; i++)
-  {
-    g_phrase_unknown[i]     = 0xFF;
-    g_phrase_def_ptr[i].seg = MUS_SID_SEG_NONE; /* undefined phrase */
+    if (c == 0) break;
+
+    if (c == 0x0D || c == 0x8D)                  /* end of line */
+    {
+      if (in_title) { if (tlen) in_title = false; }   /* empty (art) lines don't count */
+      else sep = true;
+      blank = 0;
+      continue;
+    }
+    if (c == 0x14)                               /* DEL */
+    {
+      if (in_title) { if (tlen) tlen--; } else if (dlen) dlen--;
+      continue;
+    }
+
+    /* The credits are shown in the upper-case/graphics charset:
+     * $C1-$DA are graphics here (banner art), NOT lowercase letters. */
+    ch = (c >= 0xC1 && c <= 0xDA) ? 0 : petscii_to_msx(c);
+
+    if (ch == ' ') { if (blank < 250) blank++; continue; }
+    if (ch == 0)
+    {
+      if (petscii_is_glyph(c) && blank < 250) blank += 2;   /* glyph = gap */
+      continue;                                             /* colour codes: zero width */
+    }
+    if (ch == '"' && in_title) continue;                    /* strip title quotes */
+
+    /* a gap of 2+ starts a new field */
+    if (in_title && tlen && blank >= 2) { in_title = false; sep = true; }
+    if (!in_title && blank >= 2) sep = true;
+
+    if (in_title)
+    {
+      if (tlen && blank && tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ' ';
+      if (tlen < MUS_SID_DESC_MAX - 1) g_title[tlen++] = ch;
+    }
+    else
+    {
+      if (dlen)
+      {
+        if (sep)
+        {
+          if (dlen + 3 < MUS_SID_DESC_MAX - 1)
+          {
+            g_description[dlen++] = ' ';
+            g_description[dlen++] = '/';
+            g_description[dlen++] = ' ';
+          }
+        }
+        else if (blank && dlen < MUS_SID_DESC_MAX - 1)
+          g_description[dlen++] = ' ';
+      }
+      if (dlen < MUS_SID_DESC_MAX - 1) g_description[dlen++] = ch;
+      sep = false;
+    }
+    blank = 0;
   }
+  while (tlen > 0 && g_title[tlen - 1] == ' ')       tlen--;
+  while (dlen > 0 && g_description[dlen - 1] == ' ') dlen--;
+  g_title[tlen] = '\0';
+  g_description[dlen] = '\0';
 }
 
 /* =========================================================
@@ -636,7 +731,19 @@ rc____00110:
 
 rc__1000110:
     c = (uint8_t)(a & 1); a = (uint8_t)(a >> 1);
-    if (!c) { g_flag_status = opt; return; } /* FLG */
+    if (!c)  /* FLG */
+    { 
+      g_flag_status = opt; 
+
+      if (g_has_lyrics && g_lyric_current < g_lyric_line_count)
+      {
+        if (g_player_interface->set_message)
+          g_player_interface->set_message(g_lyric_lines[g_lyric_current]);
+        g_lyric_current++;
+      }      
+    
+      return; 
+    }
     /* PVD */
     if (opt == 0) {
         vc->pvd_a = 0; vc->pvd_c = 0; vc->pvd_d = 0;
@@ -1335,59 +1442,155 @@ static void mus_sid_tick(void)
   dst_distribute();
 }
 
+/* Convert one PETSCII byte to MSX ASCII. Returns 0 for "drop"
+ * (colors, cursor/control codes, graphics). DEL ($14) is handled by
+ * the caller. */
+static char petscii_to_msx(uint8_t c)
+{
+  if (c >= 0x20 && c <= 0x3F) return (char)c;  /* space ! " # $ % & ' ( ) * + , - . / 0-9 : ; < = > ? */
+  if (c == 0x40) return '@';
+  if (c >= 0x41 && c <= 0x5A)  return (char)c; /* unshifted -> A-Z */
+  if (c == 0x5B) return '[';
+  if (c == 0x5C) return '#';                   /* pound sign */
+  if (c == 0x5D) return ']';
+  if (c == 0x5E) return '^';                   /* up arrow */
+  if (c == 0x5F) return '_';                   /* left arrow */
+  if (c == 0xA0) return ' ';                   /* shifted space */
+  if (c >= 0xC1 && c <= 0xDA)                  /* shifted -> a-z */
+    return (char)(c - 0x60);
+
+    return 0;
+}
+
+static uint8_t lyric_first_line(void)
+{
+  uint8_t n = 0;
+  if (g_lyric_line_count > 0 && g_lyric_lines[0][0] == '"')
+  {
+    n = 1;
+    if (g_lyric_line_count > 1 && g_lyric_lines[1][0] == '\0') n = 2;
+  }
+  return n;
+}
+
 /* =========================================================
  * File loading into segments
  * ========================================================= */
 
 static bool load_file_data(void)
 {
-  uint8_t  *dest;
-  uint16_t  page_left;
-  uint16_t  bytes_read;
-  uint16_t  remaining;
-  uint16_t  chunk;
-  uint8_t  *src;
+  g_current_segment = 0;
+  g_segment_list[g_current_segment] = g_player_interface->memory_get_initial_segment();
+  g_player_interface->memory_activate_segment(g_segment_list[g_current_segment++]);
 
-  dest      = SONG_BASE;
-  page_left = SONG_DATA_SIZE;
+  uint16_t bytes_read;
+  do
+  {
+    bytes_read = g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
 
-  g_num_segments     = 0;
-  g_current_segment  = 0;
-  g_segment_list[g_num_segments] = g_player_interface->memory_get_initial_segment();
-  g_player_interface->memory_activate_segment(g_segment_list[g_num_segments]);
-  g_num_segments++;
+    if(bytes_read == SONG_DATA_SIZE)
+    {
+      g_segment_list[g_current_segment] = g_player_interface->memory_allocate_segment();
+      g_player_interface->memory_activate_segment(g_segment_list[g_current_segment++]);
+    }
+  } while (bytes_read == SONG_DATA_SIZE);
+  
+  g_num_segments = g_current_segment;
+
+  g_current_segment = 0;
+  g_player_interface->memory_activate_segment(g_segment_list[g_current_segment]);
+
+  return true;
+}
+
+/* Finish the current lyric line. Returns true when the table is full. */
+static bool lyric_commit(uint8_t *line_pos, uint8_t *line_idx)
+{
+  char *l = g_lyric_lines[*line_idx];
+
+  while (*line_pos > 0 && l[*line_pos - 1] == ' ') (*line_pos)--;  /* trim trailing */
+  l[*line_pos] = '\0';
+  (*line_idx)++;
+  *line_pos = 0;
+  return *line_idx >= MUS_SID_LYRIC_MAX_LINES;
+}
+
+static bool load_wds(const char *mus_name)
+{
+  char     wds_name[80];
+  uint8_t  buf[256];
+  uint16_t bytes_read;
+  uint16_t i;                       /* must be 16-bit: bytes_read can be 256 */
+  uint8_t  line_pos = 0;
+  uint8_t  line_idx = 0;
+  bool     full     = false;
+
+  g_has_lyrics       = false;
+  g_lyric_line_count = 0;
+  g_lyric_current    = 0;
+
+  strncpy(wds_name, mus_name, sizeof(wds_name) - 1);
+  wds_name[sizeof(wds_name) - 1] = '\0';
+  {
+    uint8_t len = (uint8_t)strlen(wds_name);
+    if (len < 4) return false;
+    if (wds_name[len-4] != '.') return false;
+    wds_name[len-3] = 'W';
+    wds_name[len-2] = 'D';
+    wds_name[len-1] = 'S';
+  }
+
+  if (!g_player_interface->file_exists(wds_name))
+    return false;
+
+  g_player_interface->file_open(wds_name);
 
   do
   {
-    bytes_read = g_player_interface->file_read(
-                      (void *)READ_BUFFER, READ_BUFFER_SIZE);
-    remaining  = bytes_read;
-    src        = (uint8_t *)READ_BUFFER;
+    bytes_read = g_player_interface->file_read(buf, sizeof(buf));
 
-    while (remaining > 0)
+    for (i = 0; i < bytes_read && !full; i++)
     {
-      chunk = (remaining < page_left) ? remaining : page_left;
-      memcpy(dest, src, chunk);
-      src       += chunk;
-      dest      += chunk;
-      remaining -= chunk;
-      page_left -= chunk;
+      uint8_t c = buf[i];
+      char    ch;
 
-      if (page_left == 0 && remaining > 0)
+      if (c == 0x0D || c == 0x8D)
       {
-        if (g_num_segments >= MAX_SEGMENTS) return false;
-        g_segment_list[g_num_segments] =
-          g_player_interface->memory_allocate_segment();
-        g_player_interface->memory_activate_segment(
-          g_segment_list[g_num_segments]);
-        g_num_segments++;
-        dest      = SONG_BASE;
-        page_left = SONG_DATA_SIZE;
-      }
-    }
-  } while (bytes_read == READ_BUFFER_SIZE);
+        if (line_pos == 0) continue;
 
-  g_current_segment = 0;
-  g_player_interface->memory_activate_segment(g_segment_list[0]);
-  return true;
+        full = lyric_commit(&line_pos, &line_idx);
+        continue;
+      }
+
+      if (c == 0x14)                         /* DEL */
+      {
+        if (line_pos > 0) line_pos--;
+        continue;
+      }
+
+      ch = petscii_to_msx(c);
+      if (ch == 0) continue;
+
+      /* line full: wrap, but do NOT lose the current character */
+      if (line_pos >= MUS_SID_LYRIC_LINE_LEN - 1)
+      {
+        full = lyric_commit(&line_pos, &line_idx);
+        if (full) break;
+      }
+      g_lyric_lines[line_idx][line_pos++] = ch;
+    }
+  } while (bytes_read == sizeof(buf) && !full);
+
+  /* Flush any remaining characters as the last line */
+  if (!full && line_pos > 0)
+    lyric_commit(&line_pos, &line_idx);
+
+  g_player_interface->file_close();
+
+  g_lyric_line_count = line_idx;
+  g_has_lyrics       = (g_lyric_line_count > 0);
+
+  g_lyric_current = lyric_first_line();
+  
+  return g_has_lyrics;
 }

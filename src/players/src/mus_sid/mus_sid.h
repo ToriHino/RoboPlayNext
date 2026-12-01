@@ -1,16 +1,7 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft Inc. in 2026
- *
- * sidmus.h
- *
- * SID-MUS: COMPUTE!'s Enhanced SID Player music format
- *
- * Shared constants, SID register map, and data types for sidmus.c.
- * Ported from sidobj64.asm (6502), original by Craig Chamberlain / 1986,
- * disassembly & notes by Chris Zinn / 2025.
+ * MUS: COMPUTE!'s Enhanced SID Player musiv format player implementation for RoboPlay
  */
-
+ 
 #ifndef __MUS_SID_H
 #define __MUS_SID_H
 
@@ -24,7 +15,7 @@
  * ========================================================= */
 
 #define MAX_SEGMENTS               8   /* matches rol.c's MAX_SEGMENTS */
-#define MUS_SID_DESC_MAX           64
+#define MUS_SID_DESC_MAX           128 /* max length of title/description strings */
 
 #define MUS_SID_NUM_VOICES          3
 #define MUS_SID_VOICE_REG_COUNT     7   /* registers per SID voice */
@@ -66,6 +57,16 @@
 
 #define SID_WRITE(reg, val)  (g_player_interface->write_sid_register((uint8_t)(reg), (uint8_t)(val)))
 #define SID_READ(reg)        (g_player_interface->read_sid_register((uint8_t)(reg)))
+
+/* Lyric support */
+#define MUS_SID_LYRIC_MAX_LINES   100
+
+#define MUS_SID_LYRIC_LINE_LEN    41   /* 40 columns + NUL */
+
+#define PETSCII_MIXED_CASE         1   /* 1: $41-$5A -> a-z (mixed-case charset), 0: fold to A-Z */
+#define WDS_HAS_LOAD_ADDRESS       0   /* 1: skip first 2 bytes of .WDS (see hex dump check) */
+#define SIDPLAYER_MIXED_CASE       1   /* 1: $41-$5A = A-Z, $C1-$DA = a-z (as in .WDS).
+                                          0: fold everything to upper case */
 
 /* =========================================================
  * Lookup tables
@@ -269,16 +270,26 @@ static MUS_SID_PTR g_phrase_def_ptr[MUS_SID_PHRASE_COUNT];   /* PhraseDefLo/Hi *
 static uint8_t     g_phrase_unknown[MUS_SID_PHRASE_COUNT];  /* WorkPhraseUnknown: saved
                                                                voice_for_call_phrase at DEF time */
 static char g_description[MUS_SID_DESC_MAX];
+static char g_title[MUS_SID_DESC_MAX];
 
 static uint8_t g_segment_list[MAX_SEGMENTS];
 static uint8_t g_num_segments;
 static uint8_t g_current_segment;
 
+static char     g_lyric_lines[MUS_SID_LYRIC_MAX_LINES][MUS_SID_LYRIC_LINE_LEN];
+static uint8_t  g_lyric_line_count;
+static uint8_t  g_lyric_current;              /* index of next line to show */
+static bool     g_has_lyrics;
+
  /* =========================================================
  * Function declarations
  * ========================================================= */
 
+static char petscii_to_msx(uint8_t c);
+static uint8_t lyric_first_line(void);
+
 static bool load_file_data(void);
+static bool load_wds(const char *mus_name);
 
 static void mus_sid_init_song(void);
 static void mus_sid_hush(void);

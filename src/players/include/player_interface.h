@@ -453,6 +453,13 @@ typedef struct
    * Reads a value from a SID register.
    */
   uint8_t (*read_sid_register)(const uint8_t reg);
+
+  /*
+  * Optional lyric / status message support.
+  * Player calls this with a null-terminated string the host should
+  * display in the status/message area.  Pass NULL to clear it.
+  */
+  void (*set_message)(const char *text);
 } PLAYER_INTERFACE;
 
 // Global entry point for the interface
