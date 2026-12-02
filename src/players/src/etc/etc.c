@@ -16,7 +16,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-char *get_player_info(void) 
+const char *get_player_info(void) 
 {
   return "Sam Coupe E-Tracker Compiled player V1.2 by RoboSoft";
 }
@@ -26,7 +26,7 @@ char *get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-char *get_song_title(void) 
+const char *get_song_title(void) 
 {
   return "-";
 }
@@ -36,7 +36,7 @@ char *get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-char *get_song_author(void) 
+const char *get_song_author(void) 
 {
   return "-";
 }
@@ -46,7 +46,7 @@ char *get_song_author(void)
  *
  * Get additional description of currently loaded song
  * ========================================================= */
-char *get_song_description(void)
+const char *get_song_description(void)
 {
   return "-";
 }
@@ -82,6 +82,8 @@ float get_refresh_rate(void)
  * ========================================================= */
 bool load(char *const file_name) 
 {
+  g_player_interface->use_audio_type(AUDIO_TYPE_SAA1099);
+
   g_player_interface->file_open(file_name);
 
   g_file_data = SONG_BASE;

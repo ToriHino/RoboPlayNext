@@ -65,11 +65,50 @@ static int8_t parse_int8(const char *v, int8_t min, int8_t max)
   return (int8_t)n;
 }
 
+static bool add_extension_mapping(const char *extension, const char *player)
+{
+  uint8_t i;
+  uint8_t count = g_config.extension_mapping_count;
+  size_t extension_length = strlen(extension);
+  size_t player_length = strlen(player);
+
+  if (extension_length == 0 || player_length == 0 ||
+      extension_length >= CONFIG_EXTENSION_NAME_SIZE ||
+      player_length >= CONFIG_EXTENSION_NAME_SIZE)
+    return false;
+
+  for (i = 0; i < count; i++)
+  {
+    if (str_ieq(g_config.extension_mappings[i].extension, extension))
+      break;
+  }
+
+  if (i == count)
+  {
+    if (count >= CONFIG_MAX_EXTENSION_MAPPINGS)
+      return false;
+    g_config.extension_mapping_count++;
+  }
+
+  for (uint8_t j = 0; j < extension_length; j++)
+    g_config.extension_mappings[i].extension[j] =
+      (extension[j] >= 'a' && extension[j] <= 'z') ? (char)(extension[j] - 32) : extension[j];
+  g_config.extension_mappings[i].extension[extension_length] = '\0';
+
+  for (uint8_t j = 0; j < player_length; j++)
+    g_config.extension_mappings[i].player[j] =
+      (player[j] >= 'a' && player[j] <= 'z') ? (char)(player[j] - 32) : player[j];
+  g_config.extension_mappings[i].player[player_length] = '\0';
+
+  return true;
+}
+
 /* ---- key dispatch ----------------------------------------------- */
 
-static void apply(const char *section, const char *key, const char *val)
+static bool apply(const char *section, const char *key, const char *val)
 {
-  (void)section;
+  if (str_ieq(section, "ExtensionMappings"))
+    return add_extension_mapping(key, val);
 
   if (str_ieq(key, "ConvertToStereo"))
     g_config.convert_to_stereo = parse_bool(val);
@@ -81,15 +120,16 @@ static void apply(const char *section, const char *key, const char *val)
     g_config.external_midi = parse_bool(val);
 
   /* add new keys here */
+  return true;
 }
 
-static void parse_line(char *line, char *section)
+static bool parse_line(char *line, char *section)
 {
   char *p = trim(line);
   char *eq;
 
   if (*p == '\0' || *p == ';' || *p == '#')
-    return;
+    return true;
 
   if (*p == '[')
   {
@@ -100,16 +140,16 @@ static void parse_line(char *line, char *section)
       strncpy(section, p + 1, 31);
       section[31] = '\0';
     }
-    return;
+    return true;
   }
 
   eq = strchr(p, '=');
-  if (!eq) return;
+  if (!eq) return true;
   *eq = '\0';
-  apply(section, trim(p), trim(eq + 1));
+  return apply(section, trim(p), trim(eq + 1));
 }
 
-static void parse_buffer(char *s)
+static bool parse_buffer(char *s)
 {
   char section[32];
   char *line, *nl;
@@ -121,8 +161,10 @@ static void parse_buffer(char *s)
     nl = strchr(s, '\n');
     if (nl) { *nl = '\0'; s = nl + 1; }
     else    { s += strlen(s); }
-    parse_line(line, section);
+    if (!parse_line(line, section))
+      return false;
   }
+  return true;
 }
 
 /* ---- public API ------------------------------------------------- */
@@ -133,6 +175,7 @@ void config_defaults(void)
   g_config.stereo_detune = 0;
   g_config.percussion_to_wave = false;
   g_config.external_midi = false;
+  g_config.extension_mapping_count = 0;
 }
 
 bool config_load(void)
@@ -160,7 +203,21 @@ bool config_load(void)
   while (*p != 0x1A)
       p++;
   *p = '\0';
-  parse_buffer(cfg_buf);
+  if (!parse_buffer(cfg_buf))
+  {
+    config_defaults();
+    return false;
+  }
 
   return true;
+}
+
+const char *config_find_extension_player(const char *extension)
+{
+  for (uint8_t i = 0; i < g_config.extension_mapping_count; i++)
+  {
+    if (str_ieq(g_config.extension_mappings[i].extension, extension))
+      return g_config.extension_mappings[i].player;
+  }
+  return 0;
 }

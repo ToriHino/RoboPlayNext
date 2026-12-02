@@ -66,15 +66,20 @@ void player_host_reset(void)
   player_host_audio_reset();
 }
 
-static void find_player_name(const char* const song_name)
+static const char *song_extension(const char *song_name)
 {
+  uint8_t found = strlen(song_name) - 1;
+  while(song_name[found] != '.' && found > 0) found--;
+  return &song_name[found + 1];
+}
+
+static void find_player_name(const char *song_name, const char *extension_override)
+{
+  uint8_t found;
   uint16_t path_length;
   uint16_t player_path_length;
 
-  // First find the extension
-  uint8_t found = strlen(song_name) - 1;
-  while(song_name[found] != '.' && found > 0) found--;
-  g_extension = &song_name[found + 1];
+  g_extension = extension_override ? extension_override : song_extension(song_name);
 
   // For the MUS format there are two players, determine which to choose
   if(!strcmp(g_extension, "MUS"))
@@ -227,8 +232,9 @@ bool player_host_update(void)
 bool player_host_load_player(const char* const song_name)
 {
   bool result = true;
+  const char *mapped_extension = config_find_extension_player(song_extension(song_name));
 
-  find_player_name(song_name);
+  find_player_name(song_name, 0);
   dialog_start_loading_status("Loading player: ", g_player_name);
 
   // Map player pages while loading and configuring the player
@@ -236,7 +242,17 @@ bool player_host_load_player(const char* const song_name)
 
   // Load the player binary into memory
   uint16_t bytes_read;
-  if(dos2_open(0, g_player_name) || dos2_read(PLAYER_BASE, MAX_PLAYER_SIZE, &bytes_read) || dos2_close())
+  uint8_t open_result = dos2_open(0, g_player_name);
+  if(open_result != _OK && mapped_extension)
+  {
+    page_mapping_restore_application_pages();
+    find_player_name(song_name, mapped_extension);
+    dialog_start_loading_status("Loading player: ", g_player_name);
+    page_mapping_activate_player_pages();
+    open_result = dos2_open(0, g_player_name);
+  }
+
+  if(open_result != _OK || dos2_read(PLAYER_BASE, MAX_PLAYER_SIZE, &bytes_read) || dos2_close())
   {
     result = false;
   }

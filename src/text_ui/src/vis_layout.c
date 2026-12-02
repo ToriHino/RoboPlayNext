@@ -86,7 +86,7 @@ uint8_t vis_build_layout(vis_group_t *layout)
 
   if (g_audio_selection.saa1099_backend != SAA1099_BACKEND_NONE &&
       (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_SAA1099)))
-    vis_add_group(layout, &count, VIS_SAA_BASE, 6, VIS_SOLID, "SAA", VIS_LBL_SAA);
+    vis_add_group(layout, &count, VIS_SAA_BASE, 6, VIS_SOLID, "SAA1099", VIS_LBL_SAA);
 
   if (g_audio_selection.sid_backend != SID_BACKEND_NONE &&
       (declared_types & (AUDIO_TYPE_BIT(AUDIO_TYPE_SID) |

@@ -42,7 +42,7 @@ void vis_opll (uint8_t reg, uint8_t val);                  /* YM2413 */
 void vis_scc  (uint8_t reg, uint8_t val);                  /* SCC offsets in the 0x9800 page */
 void vis_psg  (uint8_t chip, uint8_t reg, uint8_t val);    /* AY-3-8910 / YM2149, chip 0 or 1 */
 void vis_opl4w(uint8_t reg, uint8_t val);                  /* OPL4 wave (PCM) registers */
-void vis_saa  (uint8_t chip, uint8_t reg, uint8_t val);    /* SAA1099, chip 0 or 1 (reg = 0..31) */
+void vis_saa  (uint8_t reg, uint8_t val);                  /* SoundStar SAA1099 (reg = 0..31) */
 void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) */
 void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
 void vis_midi (uint8_t reg);                               /* MIDI */
@@ -65,8 +65,8 @@ void vis_midi (uint8_t reg);                               /* MIDI */
                                         vis_log_push((reg), VIS_TV(VIS_T_PSG0 + (chip), val)); } while (0)
 #define VIS_OPL4W(reg, val)        do { if ((g_vis_log_mask & VIS_M_OPL4W) && VIS_F_OPL4W(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_OPL4W, val)); } while (0)
-#define VIS_SAA(chip, reg, val)    do { if ((g_vis_log_mask & VIS_M_SAA) && VIS_F_SAA(reg)) \
-                                        vis_log_push((reg), VIS_TV(VIS_T_SAA0 + (chip), val)); } while (0)
+#define VIS_SAA(reg, val)          do { if ((g_vis_log_mask & VIS_M_SAA) && VIS_F_SAA(reg)) \
+                                        vis_log_push((reg), VIS_TV(VIS_T_SAA, val)); } while (0)
 #define VIS_SID(reg, val)          do { if ((g_vis_log_mask & VIS_M_SID) && VIS_F_SID(reg)) \
                                         vis_log_push((reg), VIS_TV(VIS_T_SID, val)); } while (0)
 #define VIS_ADPCM(reg, val)        do { if ((g_vis_log_mask & VIS_M_ADPCM) && VIS_F_ADPCM(reg)) \

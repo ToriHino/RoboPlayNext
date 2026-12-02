@@ -26,7 +26,7 @@ void soundstar_write_register(const uint8_t reg, const uint8_t value)
 {
   if (g_msx_devices_availability.soundstar_available)
   {
-    VIS_SAA(0, reg, value);
+    VIS_SAA(reg, value);
     soundstar_write_register_internal(reg, value);
   }
 }

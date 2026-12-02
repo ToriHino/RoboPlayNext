@@ -227,8 +227,7 @@ void vis_replay(void)
       case VIS_T_PSG0:  vis_psg  (0, reg, val); break;
       case VIS_T_PSG1:  vis_psg  (1, reg, val); break;
       case VIS_T_SCC:   vis_scc  (reg, val);    break;   /* reg already in SCC offsets (SCC+ is converted when logged) */
-      case VIS_T_SAA0:  vis_saa  (0, reg, val); break;
-      case VIS_T_SAA1:  vis_saa  (1, reg, val); break;
+      case VIS_T_SAA:   vis_saa  (reg, val);    break;
       case VIS_T_SID:   vis_sid  (reg, val);    break;
       case VIS_T_ADPCM: vis_adpcm(reg, val);    break;
       case VIS_T_MIDI:  vis_midi (reg);         break;

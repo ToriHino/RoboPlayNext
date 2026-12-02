@@ -21,7 +21,7 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-#define PROGRAM_VERSION		"3.0 beta 2"
+#define PROGRAM_VERSION		"3.0 RC1"
 #define YEAR "2026"
 
 #define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
@@ -262,7 +262,7 @@ void dialog_draw_main(void)
                DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
 	/* Author of RoboPlay */
-	VDP_PRINT_AT(34, 23, sizeof(authorStr) - 1, authorStr); // TODO
+	VDP_PRINT_AT(37, 23, sizeof(authorStr) - 1, authorStr); // TODO
 
 	/* Labels for player info panel */
 	VDP_PRINT_AT(2, 20, 7, "Player:");
