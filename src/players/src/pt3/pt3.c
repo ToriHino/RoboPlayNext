@@ -1029,6 +1029,5 @@ void update_registers(void)
 
     if(g_pt3[SUB_PT3].registers[13] != 0xff)
       PSG_2_WRITE(13, g_pt3[SUB_PT3].registers[13]);
-    }
   }
 }
