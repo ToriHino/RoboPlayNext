@@ -33,6 +33,7 @@ void entry_list_scroll_page_down(void);
 void entry_list_scroll_page_up(void);
 
 void entry_list_highlight_first(void);
+void entry_list_highlight_last(void);
 void entry_list_highlight_next(void);
 void entry_list_highlight_previous(void);
 

@@ -57,6 +57,11 @@ the `VIS_*` macros, which append the interesting registers to a small RAM log
 
 ## Visualizer flow
 
+The visualizer is enabled by default and can be disabled with
+`Visualizer=0` in the `[General]` section of `ROBOPLAY.INI`. When disabled,
+the app skips visualizer setup and per-tick updates; the register-log mask
+remains clear, so audio writes do not enqueue visualizer events.
+
 1. **Layout** — `vis_build_layout()` (in `src/text_ui/src/vis_layout.c`) maps
    the player's declared audio types to `vis_group_t` entries (slot ranges,
    channel counts, bar styles, labels) and ORs the matching chip bits into

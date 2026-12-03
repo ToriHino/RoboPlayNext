@@ -19,6 +19,7 @@ typedef struct
   int8_t stereo_detune;       /* F-number offset for the right chip, -32..32 */
   bool percussion_to_wave;    /* Play FM percussion over Wave */
   bool external_midi;         /* Play MIDI on external device */
+  bool visualizer;            /* Show the activity visualizer */
   uint8_t extension_mapping_count;
   rp_extension_mapping_t extension_mappings[CONFIG_MAX_EXTENSION_MAPPINGS];
 } rp_config_t;

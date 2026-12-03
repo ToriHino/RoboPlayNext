@@ -10,6 +10,7 @@
 #include "vis_layout.h"
 #include "timers.h"
 #include "player_host.h"
+#include "config.h"
 
 #define PLAYER_DIALOG_TEXT_SIZE 70
 #define PLAYER_DIALOG_DESCRIPTION_SIZE 128
@@ -123,9 +124,13 @@ static bool roboplay_app_start_playback(void)
   // Update the player dialog to reflect the new song
   roboplay_app_show_player_info();
 
-  g_vis_group_count = vis_build_layout(g_vis_layout);
-  if (g_vis_group_count)
-    vis_init(g_vis_layout, g_vis_group_count, 3);
+  g_vis_group_count = 0;
+  if (g_config.visualizer)
+  {
+    g_vis_group_count = vis_build_layout(g_vis_layout);
+    if (g_vis_group_count)
+      vis_init(g_vis_layout, g_vis_group_count, 3);
+  }
 
   // Start the timers to control playback timing
   timers_start();
@@ -147,7 +152,8 @@ static bool roboplay_app_start_playback(void)
 static void roboplay_app_stop_playback(void)
 {
   // Remove the visualizer
-  vis_off();
+  if (g_config.visualizer)
+    vis_off();
 
   // Make sure the ESC that stopped playback can't leak into the dialog
   flush_key_buffer();

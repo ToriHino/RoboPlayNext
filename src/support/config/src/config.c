@@ -118,6 +118,8 @@ static bool apply(const char *section, const char *key, const char *val)
     g_config.percussion_to_wave = parse_bool(val);
   else if(str_ieq(key, "ExternalMIDI"))
     g_config.external_midi = parse_bool(val);
+  else if (str_ieq(key, "Visualizer"))
+    g_config.visualizer = parse_bool(val);
 
   /* add new keys here */
   return true;
@@ -175,6 +177,7 @@ void config_defaults(void)
   g_config.stereo_detune = 0;
   g_config.percussion_to_wave = false;
   g_config.external_midi = false;
+  g_config.visualizer = true;
   g_config.extension_mapping_count = 0;
 }
 

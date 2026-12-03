@@ -492,6 +492,21 @@ void entry_list_highlight_first(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* entry_list_highlight_last                                          */
+/*                                                                    */
+/* Highlights the last visible entry in the list.                     */
+/* ------------------------------------------------------------------ */
+void entry_list_highlight_last(void)
+{
+  if (g_visible_count == 0)
+    return;
+
+  VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
+  g_selected_row = g_visible_count;
+  VDP_FILL_ATTR_BLINK(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
+}
+
+/* ------------------------------------------------------------------ */
 /* entry_list_highlight_next                                          */
 /*                                                                    */
 /* Highlights the next entry in the list, if any. Updates the         */

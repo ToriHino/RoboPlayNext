@@ -420,7 +420,7 @@ static bool dialog_handle_entry_list_key(int key)
 	{
 		entry_list_scroll_page_down();
 		entry_list_draw();
-		entry_list_highlight_first();
+		entry_list_highlight_last();
 	}
 	else if (key == DIALOG_KEY_HOME)
 	{
