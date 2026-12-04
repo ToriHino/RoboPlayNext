@@ -35,6 +35,7 @@ bool msx_audio_present(void)
 /* ------------------------------------------------------------------ */
 void msx_audio_reset(void)
 {
+  msx_audio_stop_timer();
   msx_audio_write_register_internal(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
   msx_audio_write_register_internal(OPL_REG_PERCUSSION, 0x00);
 

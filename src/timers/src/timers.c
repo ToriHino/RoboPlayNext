@@ -62,7 +62,7 @@ bool timers_next_tick_occurred(void)
     case TIMER_BACKEND_MOONSOUND:
       return (moonsound_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
     case TIMER_BACKEND_MSX_AUDIO:
-      return (sfg_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
+      return (msx_audio_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
     case TIMER_BACKEND_SFG:
       return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
     default:

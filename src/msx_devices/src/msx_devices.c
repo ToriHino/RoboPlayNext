@@ -26,7 +26,6 @@ typedef void (*device_reset_fn)(void);
 typedef struct
 {
   device_present_fn present;
-  device_reset_fn reset;
   bool *available;
 } PROBE_DEVICE_ENTRY;
 
@@ -48,19 +47,19 @@ void msx_devices_probe(MSX_DEVICES_AVAILABILITY * const availability)
 
   PROBE_DEVICE_ENTRY devices[] =
   {
-    { darky_present, darky_reset, &availability->darky_available },
-    { midi_pac_present, midi_pac_reset, &availability->midi_pac_available },
-    { moonsound_present, moonsound_reset, &availability->moonsound_available },
-    { msx_audio_present, msx_audio_reset, &availability->msx_audio_available },
-    { msx_midi_present, msx_midi_reset, &availability->msx_midi_available },
-    { msx_music_present, msx_music_reset, &availability->msx_music_available },
-    { music_module_present, music_module_reset, &availability->music_module_available },
-    { playsoniq_present, playsoniq_reset, &availability->playsoniq_available },
-    { scc_present, scc_reset, &availability->scc_available },
-    { psg_present, psg_reset, &availability->psg_available },
-    { psg_2_present, psg_2_reset, &availability->psg_2_available },
-    { sfg_present, sfg_reset, &availability->sfg_available },
-    { soundstar_present, soundstar_reset, &availability->soundstar_available }
+    { darky_present, &availability->darky_available },
+    { midi_pac_present, &availability->midi_pac_available },
+    { moonsound_present, &availability->moonsound_available },
+    { msx_audio_present, &availability->msx_audio_available },
+    { msx_midi_present, &availability->msx_midi_available },
+    { msx_music_present, &availability->msx_music_available },
+    { music_module_present, &availability->music_module_available },
+    { playsoniq_present, &availability->playsoniq_available },
+    { scc_present, &availability->scc_available },
+    { psg_present, &availability->psg_available },
+    { psg_2_present, &availability->psg_2_available },
+    { sfg_present, &availability->sfg_available },
+    { soundstar_present, &availability->soundstar_available }
   };
 
   for (uint8_t i = 0; i < (sizeof(devices) / sizeof(devices[0])); i++)

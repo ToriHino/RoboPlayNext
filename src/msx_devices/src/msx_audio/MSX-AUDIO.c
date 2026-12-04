@@ -14,19 +14,28 @@
 #include "msx_audio/MSX-AUDIO.h"
 #include "MSX-AUDIO_internal.h"
 
+/* Preserve the running timer configuration when resetting its flags. */
+static uint8_t g_msx_audio_timer_control;
+
 /* ------------------------------------------------------------------ */
+static void msx_audio_wait_until_ready(void)
+{
+  while (msx_audio_status_port & OPL_STATUS_BUSY_BIT)
+  {
+  }
+}
+
 /* Internal helper function to write a value to any MSX-AUDIO         */ 
 /* register. This function waits for the device to be ready before    */
 /* writing the value.                                                 */
 /* ------------------------------------------------------------------ */
 void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
 {
+  msx_audio_wait_until_ready();
   msx_audio_address_port = reg;
-  __asm__("in  a, (_msx_audio_status_port)");
-  __asm__("ld  a, l");
+  msx_audio_wait_until_ready();
   msx_audio_data_port = value;
-  __asm__("ex (sp), hl");
-  __asm__("ex (sp), hl");
+  msx_audio_wait_until_ready();
 } 
 
 /* ------------------------------------------------------------------ */
@@ -36,7 +45,8 @@ void msx_audio_reset_timer_flag(void)
 {
   if (g_msx_devices_availability.msx_audio_available)
   {
-    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL,
+                                      g_msx_audio_timer_control | OPL_IRQ_RESET);
   }
 }
 
@@ -59,8 +69,9 @@ void msx_audio_set_timer(const uint16_t deci_hz)
   }
 
   opl_timer_config(deci_hz, &reg, &value, &control);
+  g_msx_audio_timer_control = control | OPL_MASK_EDS_BIT | OPL_MASKBUF_RDY;
   msx_audio_write_register_internal(reg, value);
-  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, control);
+  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, g_msx_audio_timer_control);
 
   msx_audio_reset_timer_flag();
 }
@@ -72,7 +83,10 @@ void msx_audio_stop_timer(void)
 {
   if (g_msx_devices_availability.msx_audio_available)
   {
-    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, 0);
+    g_msx_audio_timer_control = OPL_TIMER1_MASK | OPL_TIMER2_MASK |
+                                OPL_MASK_EDS_BIT | OPL_MASKBUF_RDY;
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, g_msx_audio_timer_control);
+    msx_audio_reset_timer_flag();
   }
 }
 

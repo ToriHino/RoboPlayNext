@@ -9,7 +9,7 @@
 #pragma constseg CODE_PAGE_1
 
 #define CFG_FILENAME "ROBOPLAY.INI"
-#define CFG_MAX_SIZE 512            /* bytes of INI that are read; the rest is ignored */
+#define CFG_MAX_SIZE 1024           /* bytes of INI that are read; the rest is ignored */
 
 /* Scratch buffer in the free area at 0xC000-0xCFFF; only used during config_load() */
 static __at(0xC000) char cfg_buf[CFG_MAX_SIZE + 1];
