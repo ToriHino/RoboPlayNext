@@ -146,8 +146,29 @@ static bool apply(const char *section, const char *key, const char *val)
     g_config.percussion_to_wave = parse_bool(val);
   else if(str_ieq(key, "ExternalMIDI"))
     g_config.external_midi = parse_bool(val);
+  else if (str_ieq(key, "PreferExternalOPLL"))
+    g_config.prefer_external_opll = parse_bool(val);
+  else if (str_ieq(key, "DisableVisualizer"))
+    g_config.disable_visualizer = parse_bool(val);
   else if (str_ieq(key, "Visualizer"))
-    g_config.visualizer = parse_bool(val);
+    g_config.disable_visualizer = !parse_bool(val);
+  else if (str_ieq(key, "StartupDrive"))
+  {
+    char drive = to_lower(val[0]);
+    if (val[0] == '\0')
+      g_config.startup_drive = '\0';
+    else if (val[1] != '\0' || drive < 'a' || drive > 'p')
+      return false;
+    else
+      g_config.startup_drive = (char)(drive - 32);
+  }
+  else if (str_ieq(key, "StartupFolder"))
+  {
+    size_t length = strlen(val);
+    if (length >= sizeof(g_config.startup_folder))
+      return false;
+    memcpy(g_config.startup_folder, val, length + 1);
+  }
   else if (str_ieq(key, "HideKnownExtension"))
     g_config.hide_known_extension = parse_bool(val);
 
@@ -207,7 +228,10 @@ void config_defaults(void)
   g_config.stereo_detune = 0;
   g_config.percussion_to_wave = false;
   g_config.external_midi = false;
-  g_config.visualizer = true;
+  g_config.prefer_external_opll = false;
+  g_config.disable_visualizer = false;
+  g_config.startup_drive = '\0';
+  g_config.startup_folder[0] = '\0';
   g_config.hide_known_extension = false;
   g_config.extension_mapping_count = 0;
   g_config.known_extension_count = 0;

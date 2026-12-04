@@ -8,6 +8,7 @@
 #include "slot-detection.h"
 #include "opll_io.h"
 
+#include "config.h"
 #include "msx_music/MSX-MUSIC.h"
 #include "MSX-MUSIC_internal.h"
 
@@ -32,18 +33,14 @@ static uint16_t msx_music_call_address;
 static uint8_t msx_music_call_value;
 static uint8_t msx_music_call_result;
 
-/* ------------------------------------------------------------------ */
-/* Test a slot for a MSX-MUSIC device.                                */
-/* ------------------------------------------------------------------ */
-static bool test_slot(uint8_t slot)
+static bool test_slot_id(uint8_t slot, uint16_t address, const char *id, uint8_t length)
 {
-  bool result = true;
   g_msx_music_slot = slot;
   msx_music_call_slot = slot;
 
-  for (uint8_t i = 0; i < (sizeof(g_msx_music_internal_id) - 1); i++)
+  for (uint8_t i = 0; i < length; i++)
   {
-    msx_music_call_address = MSX_MUSIC_ID_ADDRESS_INTERNAL + i;
+    msx_music_call_address = address + i;
     __asm
       push bc
       push de
@@ -55,43 +52,43 @@ static bool test_slot(uint8_t slot)
       pop bc
     __endasm;
 
-    if (msx_music_call_result != g_msx_music_internal_id[i])
-    {
-      result = false;
-      break;
-    }
-
-    g_msx_music_external = false;
+    if (msx_music_call_result != id[i])
+      return false;
   }
 
-  if (!result)
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Test a slot for a MSX-MUSIC device.                                */
+/* ------------------------------------------------------------------ */
+static bool test_slot(uint8_t slot)
+{
+  if (test_slot_id(slot, MSX_MUSIC_ID_ADDRESS_INTERNAL, g_msx_music_internal_id,
+                   sizeof(g_msx_music_internal_id) - 1))
   {
-    result = true;
-    for (uint8_t i = 0; i < (sizeof(g_msx_music_external_id) - 1); i++)
-    {
-      msx_music_call_address = MSX_MUSIC_ID_ADDRESS_EXTERNAL + i;
-      __asm
-        push bc
-        push de
-        ld a, (#_msx_music_call_slot)
-        ld hl, (#_msx_music_call_address)
-        call RDSLT
-        ld (#_msx_music_call_result), a
-        pop de
-        pop bc
-      __endasm;
-
-      if (msx_music_call_result != g_msx_music_external_id[i])
-      {
-        result = false;
-        break;
-      }
-
-      g_msx_music_external = true;
-    }
+    g_msx_music_external = false;
+    return true;
   }
 
-  return result;
+  if (test_slot_id(slot, MSX_MUSIC_ID_ADDRESS_EXTERNAL, g_msx_music_external_id,
+                   sizeof(g_msx_music_external_id) - 1))
+  {
+    g_msx_music_external = true;
+    return true;
+  }
+
+  return false;
+}
+
+static bool test_external_slot(uint8_t slot)
+{
+  if (!test_slot_id(slot, MSX_MUSIC_ID_ADDRESS_EXTERNAL, g_msx_music_external_id,
+                    sizeof(g_msx_music_external_id) - 1))
+    return false;
+
+  g_msx_music_external = true;
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -99,7 +96,13 @@ static bool test_slot(uint8_t slot)
 /* ------------------------------------------------------------------ */
 bool msx_music_present(void)
 {
-  bool found = find_device_in_slots(test_slot);
+  bool found = false;
+
+  if (g_config.prefer_external_opll)
+    found = find_device_in_slots(test_external_slot);
+
+  if (!found)
+    found = find_device_in_slots(test_slot);
 
   if (found && g_msx_music_external)
   {

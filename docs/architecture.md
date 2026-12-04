@@ -71,11 +71,23 @@ releases player memory.
 
 ## Visualizer
 
-The visualizer is enabled by default. Set `Visualizer=0` in the `[General]`
-section of `ROBOPLAY.INI` to skip visualizer setup and per-loop updates.
+The visualizer is enabled by default. Set `DisableVisualizer=1` in the
+`[General]` section of `ROBOPLAY.INI` to skip visualizer setup and per-loop updates.
 With it disabled, no layout is built and the visualizer log mask remains
 clear, so audio writes do not enqueue visualizer events. The INI parser accepts
-the MSX-DOS CRLF line endings used by the distributed file.
+the MSX-DOS CRLF line endings used by the distributed file. The previous
+`Visualizer` option is still accepted with its original polarity.
+
+Set `PreferExternalOPLL=1` to prefer an external OPLL over an internal one
+when both are available. If no external OPLL is found, the internal device is
+used if present.
+
+Set `StartupDrive` to a logged-in drive letter (`A`-`P`) and `StartupFolder`
+to a directory on that drive to choose the initial file browser location.
+Either value may be left empty; an empty drive uses the current drive and an
+empty folder uses that drive's current directory. Unavailable settings leave
+the browser at its previous location and display a message. The drive and
+directory RoboPlay was launched from are restored when it exits.
 
 When enabled:
 

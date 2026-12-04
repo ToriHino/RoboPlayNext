@@ -4,9 +4,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define CONFIG_MAX_EXTENSION_MAPPINGS 8
+#define CONFIG_MAX_EXTENSION_MAPPINGS 16
 #define CONFIG_MAX_KNOWN_EXTENSIONS 16
 #define CONFIG_EXTENSION_NAME_SIZE 9
+#define CONFIG_STARTUP_FOLDER_SIZE 64
 
 typedef struct
 {
@@ -20,7 +21,10 @@ typedef struct
   int8_t stereo_detune;       /* F-number offset for the right chip, -32..32 */
   bool percussion_to_wave;    /* Play FM percussion over Wave */
   bool external_midi;         /* Play MIDI on external device */
-  bool visualizer;            /* Show the activity visualizer */
+  bool prefer_external_opll;  /* Prefer external OPLL over internal */
+  bool disable_visualizer;    /* Skip visualizer setup and updates */
+  char startup_drive;         /* Optional drive letter, A-P */
+  char startup_folder[CONFIG_STARTUP_FOLDER_SIZE];
   bool hide_known_extension;
   uint8_t extension_mapping_count;
   rp_extension_mapping_t extension_mappings[CONFIG_MAX_EXTENSION_MAPPINGS];

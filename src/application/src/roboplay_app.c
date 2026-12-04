@@ -125,7 +125,7 @@ static bool roboplay_app_start_playback(void)
   roboplay_app_show_player_info();
 
   g_vis_group_count = 0;
-  if (g_config.visualizer)
+  if (!g_config.disable_visualizer)
   {
     g_vis_group_count = vis_build_layout(g_vis_layout);
     if (g_vis_group_count)
@@ -166,7 +166,7 @@ static bool roboplay_app_start_next_playback(void)
 static void roboplay_app_stop_playback(void)
 {
   // Remove the visualizer
-  if (g_config.visualizer)
+  if (!g_config.disable_visualizer)
     vis_off();
 
   // Make sure the ESC that stopped playback can't leak into the dialog

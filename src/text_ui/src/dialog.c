@@ -13,6 +13,7 @@
 #include "dos2_functions.h"
 #include "vdp_text80.h"
 
+#include "config.h"
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
 #include "page_mapping.h"
@@ -36,6 +37,10 @@ extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 static char dialog_tmp_selected_name[DOS2_MAX_PATH_SIZE];
 static char dialog_tmp_current_dir[DOS2_MAX_PATH_SIZE];
 static char dialog_tmp_tmp[128];
+static const char *dialog_start_location_error;
+static uint8_t dialog_original_drive;
+static char dialog_original_directory[DOS2_MAX_PATH_SIZE];
+static bool dialog_original_location_saved;
 
 const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
 
@@ -193,6 +198,54 @@ static const DIALOG_EXPECTED_DEVICE_RULE dialog_expected_device_rules[] =
 #define DIALOG_EXPECTED_DEVICE_RULE_COUNT (sizeof(dialog_expected_device_rules) / sizeof(dialog_expected_device_rules[0]))
 
 /* ------------------------------------------------------------------ */
+static const char *dialog_save_and_apply_start_location(void)
+{
+	dialog_original_drive = dos2_get_current_drive();
+	if (dos2_get_current_directory(0, dialog_original_directory) != _OK)
+		return "Could not save original directory";
+	dialog_original_directory[DOS2_MAX_PATH_SIZE - 1] = '\0';
+	dialog_original_location_saved = true;
+
+	uint8_t target_drive = dialog_original_drive;
+	bool drive_changed = false;
+
+	if (g_config.startup_drive != '\0')
+	{
+		target_drive = (uint8_t)(g_config.startup_drive - 'A');
+		if (!(dos2_get_login_vector() & (uint16_t)(1U << target_drive)))
+			return "Startup drive is unavailable";
+
+		if (target_drive != dialog_original_drive)
+		{
+			dos2_set_current_drive(target_drive);
+			drive_changed = true;
+		}
+	}
+
+	if (g_config.startup_folder[0] != '\0' &&
+	    dos2_change_current_directory(g_config.startup_folder) != _OK)
+	{
+		if (drive_changed)
+			dos2_set_current_drive(dialog_original_drive);
+		return "Startup folder is unavailable";
+	}
+
+	return 0;
+}
+
+void dialog_restore_start_location(void)
+{
+	if (!dialog_original_location_saved)
+		return;
+
+	dos2_set_current_drive(dialog_original_drive);
+	if (dos2_change_current_directory(dialog_original_directory[0] != '\0'
+	                                  ? dialog_original_directory : "\\") != _OK)
+		dialog_show_message("Could not restore original directory");
+	dialog_original_location_saved = false;
+}
+
+/* ------------------------------------------------------------------ */
 /* dialog_init                                                        */
 /*                                                                    */
 /* Initializes the dialog system. This function sets up the necessary */
@@ -216,6 +269,7 @@ void dialog_init(void)
   // Set the highlighted text attribute to a default value (yellow on blue background)
   vdp_set_colors(0x4bf4);
 
+  dialog_start_location_error = dialog_save_and_apply_start_location();
 }
 
 /* ------------------------------------------------------------------ */
@@ -312,6 +366,11 @@ void dialog_draw_file_list(void)
 	page_mapping_activate_entry_list_page();
 	dialog_draw_file_list_on_entry_list_page();
 	page_mapping_restore_application_page_2();
+	if (dialog_start_location_error)
+	{
+		dialog_show_message(dialog_start_location_error);
+		dialog_start_location_error = 0;
+	}
 }
 
 /* ------------------------------------------------------------------ */

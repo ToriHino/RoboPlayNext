@@ -8,6 +8,7 @@
 #include "page_mapping.h"
 #include "config.h"
 
+#include "dialog.h"
 #include "roboplay_app.h"
 
 /* ------------------------------------------------------------------ */
@@ -22,6 +23,9 @@ void app_bootstrap_abort_exit(void)
 
   // Stop page mapping support
   page_mapping_deinit();
+
+  // Restore the DOS location from before RoboPlay changed it
+  dialog_restore_start_location();
  
 }
 
@@ -48,6 +52,8 @@ int main(char **argv, int argc)
 
   // Enter the main application loop
   roboplay_app_main_loop();
+
+  dialog_restore_start_location();
 
   // Return to DOS
   return 0;

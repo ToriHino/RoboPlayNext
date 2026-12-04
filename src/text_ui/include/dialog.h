@@ -38,6 +38,7 @@ typedef enum
 /* Public functions                                                   */
 /* ------------------------------------------------------------------ */
 void dialog_init(void);
+void dialog_restore_start_location(void);
 void dialog_draw_main(void);
 void dialog_draw_file_list(void);
 void dialog_refresh_file_list(void);
