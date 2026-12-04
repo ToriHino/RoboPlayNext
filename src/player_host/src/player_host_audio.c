@@ -556,6 +556,7 @@ void player_host_audio_reset(void)
   g_audio_selection.set_opl_mode = false;
   g_audio_selection.expected_devices = 0;
   g_audio_selection.declared_types = 0;
+  g_audio_selection.opl2_stereo_converted = false;
 
   g_opl_stereo_active = false;
   g_opl_force_pan = false;
@@ -579,6 +580,7 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
 
   if(g_opl_stereo_active)
   {
+    g_audio_selection.opl2_stereo_converted = true;
     type = AUDIO_TYPE_OPL2_DUAL;
 
     moonsound_write_fm_register_array_1(OPL_REG_CONNECTION_SELECT, 0);

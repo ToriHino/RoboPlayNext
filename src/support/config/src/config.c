@@ -103,12 +103,40 @@ static bool add_extension_mapping(const char *extension, const char *player)
   return true;
 }
 
+static bool add_known_extension(const char *extension)
+{
+  uint8_t i;
+  size_t extension_length = strlen(extension);
+
+  if (extension_length == 0 || extension_length >= CONFIG_EXTENSION_NAME_SIZE)
+    return false;
+
+  for (i = 0; i < g_config.known_extension_count; i++)
+  {
+    if (str_ieq(g_config.known_extensions[i], extension))
+      return true;
+  }
+
+  if (g_config.known_extension_count >= CONFIG_MAX_KNOWN_EXTENSIONS)
+    return false;
+
+  for (i = 0; i < extension_length; i++)
+    g_config.known_extensions[g_config.known_extension_count][i] =
+      (extension[i] >= 'a' && extension[i] <= 'z') ? (char)(extension[i] - 32) : extension[i];
+  g_config.known_extensions[g_config.known_extension_count][extension_length] = '\0';
+  g_config.known_extension_count++;
+
+  return true;
+}
+
 /* ---- key dispatch ----------------------------------------------- */
 
 static bool apply(const char *section, const char *key, const char *val)
 {
   if (str_ieq(section, "ExtensionMappings"))
     return add_extension_mapping(key, val);
+  if (str_ieq(section, "KnownExtensions"))
+    return add_known_extension(key);
 
   if (str_ieq(key, "ConvertToStereo"))
     g_config.convert_to_stereo = parse_bool(val);
@@ -120,6 +148,8 @@ static bool apply(const char *section, const char *key, const char *val)
     g_config.external_midi = parse_bool(val);
   else if (str_ieq(key, "Visualizer"))
     g_config.visualizer = parse_bool(val);
+  else if (str_ieq(key, "HideKnownExtension"))
+    g_config.hide_known_extension = parse_bool(val);
 
   /* add new keys here */
   return true;
@@ -178,7 +208,9 @@ void config_defaults(void)
   g_config.percussion_to_wave = false;
   g_config.external_midi = false;
   g_config.visualizer = true;
+  g_config.hide_known_extension = false;
   g_config.extension_mapping_count = 0;
+  g_config.known_extension_count = 0;
 }
 
 bool config_load(void)
@@ -223,4 +255,14 @@ const char *config_find_extension_player(const char *extension)
       return g_config.extension_mappings[i].player;
   }
   return 0;
+}
+
+bool config_is_known_extension(const char *extension)
+{
+  for (uint8_t i = 0; i < g_config.known_extension_count; i++)
+  {
+    if (str_ieq(g_config.known_extensions[i], extension))
+      return true;
+  }
+  return false;
 }

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #define CONFIG_MAX_EXTENSION_MAPPINGS 8
+#define CONFIG_MAX_KNOWN_EXTENSIONS 16
 #define CONFIG_EXTENSION_NAME_SIZE 9
 
 typedef struct
@@ -20,8 +21,11 @@ typedef struct
   bool percussion_to_wave;    /* Play FM percussion over Wave */
   bool external_midi;         /* Play MIDI on external device */
   bool visualizer;            /* Show the activity visualizer */
+  bool hide_known_extension;
   uint8_t extension_mapping_count;
   rp_extension_mapping_t extension_mappings[CONFIG_MAX_EXTENSION_MAPPINGS];
+  uint8_t known_extension_count;
+  char known_extensions[CONFIG_MAX_KNOWN_EXTENSIONS][CONFIG_EXTENSION_NAME_SIZE];
 } rp_config_t;
 
 extern rp_config_t g_config;
@@ -29,5 +33,6 @@ extern rp_config_t g_config;
 void config_defaults(void);
 bool config_load(void);   /* false if the file is missing or unreadable; defaults stay in effect */
 const char *config_find_extension_player(const char *extension);
+bool config_is_known_extension(const char *extension);
 
 #endif /* __CONFIG_H */

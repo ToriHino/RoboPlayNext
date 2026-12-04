@@ -144,6 +144,20 @@ static bool roboplay_app_start_playback(void)
   return true;
 }
 
+static bool roboplay_app_start_next_playback(void)
+{
+  while (dialog_select_next_file())
+  {
+    if (roboplay_app_start_playback())
+      return true;
+
+    player_host_reset();
+  }
+
+  dialog_clear_loading_status();
+  return false;
+}
+
 /* ------------------------------------------------------------------ */
 /* roboplay_app_stop_playback                                         */
 /*                                                                    */
@@ -169,9 +183,9 @@ static void roboplay_app_stop_playback(void)
 /*                                                                    */
 /* Handle the play loop of a song                                     */
 /* ------------------------------------------------------------------ */
-static void roboplay_app_play_loop(void)
+static bool roboplay_app_play_loop(void)
 {
-  // Keep playing until ESC; rewind whenever the player reports the song ended.
+  // Keep playing until ESC or SPACE; rewind whenever the player reports the song ended.
   while (true)
   {
     // Loop the player if finished
@@ -186,7 +200,8 @@ static void roboplay_app_play_loop(void)
     kbd_scan(keys);
 
     // Exit playback if ESC is pressed
-    if(KBD_DOWN(keys, MSXKEY_ESC)) break;
+    if(KBD_DOWN(keys, MSXKEY_ESC)) return false;
+    if(KBD_DOWN(keys, MSXKEY_SPACE)) return true;
 
     // Wait for the next timer tick to occur
     while (!timers_next_tick_occurred());
@@ -218,11 +233,17 @@ void roboplay_app_main_loop(void)
       // Play the selected path
       if(roboplay_app_start_playback())
       {
-        roboplay_app_play_loop();
-        roboplay_app_stop_playback();
+        while (true)
+        {
+          bool play_next = roboplay_app_play_loop();
+          roboplay_app_stop_playback();
 
-        // Reset the player host after playback to ensure a clean state for the next selection
-        player_host_reset();
+          // Reset the player host after playback to ensure a clean state for the next selection
+          player_host_reset();
+
+          if (!play_next || !roboplay_app_start_next_playback())
+            break;
+        }
 
         // Refresh file list after playback
         dialog_clear_player_info();

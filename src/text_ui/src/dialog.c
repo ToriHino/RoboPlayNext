@@ -351,6 +351,53 @@ static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const 
 }
 
 /* ------------------------------------------------------------------ */
+/* dialog_set_selected_path                                           */
+/*                                                                    */
+/* Builds the full path for the currently selected file.              */
+/* ------------------------------------------------------------------ */
+static void dialog_set_selected_path(void)
+{
+	const char *name = entry_list_get_selected_name();
+	uint8_t pos = 3;
+
+	strncpy(dialog_tmp_selected_name, name, sizeof(dialog_tmp_selected_name) - 1);
+	dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
+	dos2_get_current_directory(0, dialog_tmp_current_dir);
+
+	dialog_tmp_tmp[0] = (char)(dos2_get_current_drive() + 'A');
+	dialog_tmp_tmp[1] = ':';
+	dialog_tmp_tmp[2] = '\\';
+	dialog_tmp_tmp[3] = '\0';
+	if (dialog_tmp_current_dir[0] != '\0')
+	{
+		dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_current_dir, false);
+		dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, "\\", false);
+	}
+	dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_selected_name, false);
+
+	memset(g_dialog_selected_path, 0, sizeof(g_dialog_selected_path));
+	strncpy(g_dialog_selected_path, dialog_tmp_tmp, sizeof(g_dialog_selected_path) - 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* dialog_select_next_file                                            */
+/*                                                                    */
+/* Advances the file-list selection and updates the selected path.     */
+/* ------------------------------------------------------------------ */
+bool dialog_select_next_file(void)
+{
+	bool selected;
+
+	page_mapping_activate_entry_list_page();
+	selected = entry_list_select_next_file();
+	if (selected)
+		dialog_set_selected_path();
+	page_mapping_restore_application_page_2();
+
+	return selected;
+}
+
+/* ------------------------------------------------------------------ */
 /* change_to_selected_dir                                             */
 /*                                                                    */
 /* Changes the current working directory to the selected directory.   */
@@ -443,35 +490,7 @@ static bool dialog_handle_entry_list_key(int key)
 		}
 		else if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_FILE)
 		{
-			/* Build full path: DRIVE:\[current_dir\]filename */
-			const char *name = entry_list_get_selected_name();
-			if (name)
-			{
-				strncpy(dialog_tmp_selected_name, name, sizeof(dialog_tmp_selected_name) - 1);
-				dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
-			}
-			dos2_get_current_directory(0, dialog_tmp_current_dir);
-			/* Drive letter */
-			{
-				uint8_t pos = 3;
-				dialog_tmp_tmp[0] = (char)(dos2_get_current_drive() + 'A');
-				dialog_tmp_tmp[1] = ':';
-				dialog_tmp_tmp[2] = '\\';
-				dialog_tmp_tmp[3] = '\0';
-				if (dialog_tmp_current_dir[0] != '\0')
-				{
-					dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_current_dir, false);
-					dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, "\\", false);
-				}
-				/* File names are kept exactly as listed (no trimming), as before */
-				dialog_path_append(dialog_tmp_tmp, sizeof(dialog_tmp_tmp), &pos, dialog_tmp_selected_name, false);
-			}
-
-			/* Copy into resident buffer */
-      memset(g_dialog_selected_path, 0, sizeof(g_dialog_selected_path));
-      
-      /* Ensure we never write more than size-1 */
-      strncpy(g_dialog_selected_path, dialog_tmp_tmp, sizeof(g_dialog_selected_path) - 1);
+			dialog_set_selected_path();
 
 			/* Indicate to caller that dialog should exit so the application
 			 * can use `dialog_get_selected_path()` to retrieve the path. */

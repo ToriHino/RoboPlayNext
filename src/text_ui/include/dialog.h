@@ -8,6 +8,7 @@
 #ifndef __DIALOG_H
 #define __DIALOG_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "msx_devices_availability.h"
@@ -42,6 +43,7 @@ void dialog_draw_file_list(void);
 void dialog_refresh_file_list(void);
 DIALOG_RESULT dialog_poll(void);
 DIALOG_RESULT dialog_process_key(int key);
+bool dialog_select_next_file(void);
 void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY * const availability);
 
 void dialog_draw_memory_info(uint16_t total_ram_in_kb, uint16_t used_ram_in_kb);

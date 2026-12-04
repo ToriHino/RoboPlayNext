@@ -11,6 +11,7 @@
 #ifndef __ENTRY_LIST_H
 #define __ENTRY_LIST_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* ------------------------------------------------------------------ */
@@ -36,6 +37,7 @@ void entry_list_highlight_first(void);
 void entry_list_highlight_last(void);
 void entry_list_highlight_next(void);
 void entry_list_highlight_previous(void);
+bool entry_list_select_next_file(void);
 
 FOLDER_ENTRY_TYPE entry_list_get_selected_type(void);
 const char *entry_list_get_selected_name(void);

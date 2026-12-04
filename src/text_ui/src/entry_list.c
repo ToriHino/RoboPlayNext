@@ -16,6 +16,7 @@
 
 #include "dos2_functions.h"
 #include "vdp_text80.h"
+#include "config.h"
 
 #include "entry_list.h"
 
@@ -25,7 +26,7 @@
 #define ROW_TEXT_LENGTH 18
 
 #define MAX_DRIVES 8
-#define MAX_DIRS   64
+#define MAX_DIRS   99
 #define MAX_FILES  148
 #define MAX_ROWS   18           /* rows 1..18 on screen */
 
@@ -60,6 +61,8 @@ static ENTRY * const g_files  = (ENTRY *)(ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_
 /* Fails to compile (negative array size) if the arrays do not fit in page 2 */
 typedef char entry_arrays_fit_check[
   (ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS + MAX_FILES) * sizeof(ENTRY) <= 0xC000u) ? 1 : -1];
+typedef char entry_count_fits_check[
+  (MAX_DRIVES + MAX_DIRS + MAX_FILES <= 255) ? 1 : -1];
 
 static uint8_t g_drive_count;
 static uint8_t g_dir_count;
@@ -285,6 +288,16 @@ void entry_list_build(void)
     {
       errb = dos2_find_next();
       continue;
+    }
+
+    if (!is_dir && g_config.hide_known_extension)
+    {
+      const char *extension = strrchr(name, '.');
+      if (extension && config_is_known_extension(extension + 1))
+      {
+        errb = dos2_find_next();
+        continue;
+      }
     }
 
     if (is_dir)
@@ -556,6 +569,54 @@ void entry_list_highlight_previous(void)
       entry_list_draw();
     }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* entry_list_select_next_file                                        */
+/*                                                                    */
+/* Selects the next file in the list without wrapping at the end.     */
+/* ------------------------------------------------------------------ */
+bool entry_list_select_next_file(void)
+{
+  ENTRY *selected;
+  uint8_t file_index;
+
+  if (g_visible_count == 0 || g_selected_row == 0 ||
+      g_selected_row > g_visible_count)
+    return false;
+
+  selected = g_visible_entries[g_selected_row - 1];
+  if (selected->type != FOLDER_ENTRY_TYPE_FILE)
+    return false;
+
+  for (file_index = 0; file_index < g_file_count; file_index++)
+  {
+    if (&g_files[file_index] == selected)
+      break;
+  }
+
+  if (file_index + 1 >= g_file_count)
+    return false;
+
+  {
+    uint8_t next_index = g_drive_count + g_dir_count + file_index + 1;
+
+    if (next_index >= g_first_visible_index &&
+        next_index < g_first_visible_index + g_visible_count)
+    {
+      VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
+      g_selected_row = next_index - g_first_visible_index + 1;
+      VDP_FILL_ATTR_BLINK(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
+    }
+    else
+    {
+      entry_list_set_first_visible_index(next_index);
+      entry_list_draw();
+      entry_list_highlight_first();
+    }
+  }
+
+  return true;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,94 +1,99 @@
 # RoboPlayNext Architecture
 
-## Memory layout
+## Runtime and memory model
 
-The application is an MSX-DOS2 program. The Z80 address space is split into
-four 16 KB CPU pages (0..3) managed by the MSX-DOS2 mapper; only pages 0, 1
-and 2 are used by RoboPlay.
+RoboPlayNext runs as an MSX-DOS2 program. The Z80 address space has four
+16-KB pages. The application mapper switches pages 1 and 2; pages 0 and 3
+remain mapped while player pages are active.
 
-* **Page 0** — the resident part of the application. It is never swapped: it
-  holds the main loop, the player host glue, the audio device write
-  wrappers, the VDP text-80 helpers, and the visualizer's register-write log
-  (`vis_log.c`: `vis_log_push`, `vis_log_mask`, `g_vis_log_buf`,
-  `g_vis_log_wp`, `g_vis_idle`, `g_vis_log_end`, `g_vis_f_sid_tab`).
-  Anything that must stay mapped while the player runs lives here.
-* **Pages 1 and 2** — the non-resident part of the application. All of it is
-  compiled with `#pragma codeseg CODE_PAGE_1`, which places it in the
-  `CODE_PAGE_1` linker section; there is no longer a separate `CODE_PAGE_APP`
-  section, and no need to divide functions between page 1 and page 2. This
-  covers the entry list, the dialog UI, the visualizer hooks and renderer
-  (`vis.c`: `vis_init`, `vis_reset`, `vis_tick`, `vis_off`), the replay
-  (`vis_replay.c`), the chip hooks, the audio backend configuration, the
-  device setup routines, and the layout builder (`vis_layout.c`, whose
-  label strings are kept out of page 0 with `#pragma constseg CODE_PAGE_1`).
-  Pages 1 and 2 also hold the player binary and its song data while they are
-  playing.
+* **Page 0** — resident application code, including the main loop, player-host
+  callbacks, timer and device-write wrappers, and `vis_log_push()`. This code
+  remains available while the player is mapped.
+* **Pages 1 and 2** — the application segments hold the `CODE_PAGE_1` section
+  and application data while the UI is active. `CODE_PAGE_1` is linked at
+  `0x4000` and spans both pages; its name does not mean it is confined to P1.
+  The section contains the dialog and entry-list UI, configuration and device
+  setup, audio backend selection, and visualizer renderer and hooks. P2 is
+  reused for three mutually exclusive mappings: the application segment
+  (including any continuation of `CODE_PAGE_1`), the dedicated entry-list
+  segment while browsing, or the player's active data segment during
+  playback. P1 holds the player binary during playback. Player memory callbacks
+  can change which data segment is active.
+* **Page 3** — remains mapped. Fixed-address buffers at `0xC000` are shared by
+  the configuration reader, player metadata, and visualizer register log.
+  These buffers overlap, so changes to their use or lifetime must account for
+  the alias. Visualizer level/rate/floor arrays are at `0xB000` in page 2.
 
-Pages 1 and 2 are *always* callable from the main application: `player_host`
-only swaps them internally to access the player and its song data, and swaps
-them back to the application segments before returning. So from the
-application's point of view pages 1 and 2 simply hold the non-resident parts
-of RoboPlay itself.
+The linker places ordinary application code at `0x0180` and the
+`CODE_PAGE_1` section at `0x4000` (see `src/application/makefile`). Only
+resident code can run while the player segments occupy pages 1 and 2; host
+entry points restore the application pages before calling UI or visualizer
+code.
 
-## Page swapping
+## Page mapping
 
-`page_mapping` (in `src/support/page_mapping`) owns the mapper handles:
+`src/support/page_mapping` stores the mapper handles and provides the page
+switching helpers:
 
 | Handle | Purpose |
 | --- | --- |
-| `g_application_page_1` | application code segment (page 1) |
-| `g_application_page_2` | application data segment (page 2) |
-| `g_player_page` | player binary (page 1) |
-| `g_song_page` | player song data (page 2) |
-| `g_entry_list_page` | file/directory listing (page 2) |
+| `g_application_page_1` | Original application segment on page 1 |
+| `g_application_page_2` | Original application segment on page 2 |
+| `g_player_page` | Player binary on page 1 |
+| `g_song_page` | Initial player data segment on page 2 |
+| `g_player_data_page` | Current player data segment on page 2 |
+| `g_entry_list_page` | File and directory entries on page 2 |
 
-Swaps happen around player calls, e.g. `player_host_update()`:
+`page_mapping_init()` saves the application segments and allocates the player,
+song, and entry-list segments. The dialog maps the entry-list segment while it
+builds or draws entries, then restores application page 2. Player-host calls
+map the player and its current data segment, invoke the player, and restore
+the application pages. Restoring after a player call also remembers the
+player's current page-2 segment, which may have changed through the memory
+callbacks.
 
-```c
-page_mapping_activate_player_pages();   // put player on P1, song data on P2
-bool updated = g_player_interface->update();
-page_mapping_restore_application_pages(); // back to application P1/P2
-```
+## Playback and audio devices
 
-While the player runs it writes to the audio chips through the device
-wrappers in `src/msx_devices`. Those wrappers are resident (page 0) and call
-the `VIS_*` macros, which append the interesting registers to a small RAM log
-(`g_vis_log_buf`) instead of running the visualizer hooks immediately.
+At startup, `main()` initializes mapping, loads `ROBOPLAY.INI`, and starts the
+application. The player host detects available devices and resets them. When a
+player declares an audio type, `player_host_audio` selects and binds the
+appropriate hardware backend to the player's interface callbacks.
 
-## Visualizer flow
+If Darky is detected, both PSG callbacks are routed to its two ePSG chips;
+otherwise they use the built-in PSG and, when requested, the optional second
+PSG. Darky's reset routine also sets its master levels and default left/middle/
+right (ABC) channel routing.
 
-The visualizer is enabled by default and can be disabled with
-`Visualizer=0` in the `[General]` section of `ROBOPLAY.INI`. When disabled,
-the app skips visualizer setup and per-tick updates; the register-log mask
-remains clear, so audio writes do not enqueue visualizer events.
+The playback loop calls the player with its pages mapped, restores the
+application pages, then handles the visualizer and keyboard. Timers control
+the playback cadence. When playback stops, the host resets the devices and
+releases player memory.
 
-1. **Layout** — `vis_build_layout()` (in `src/text_ui/src/vis_layout.c`) maps
-   the player's declared audio types to `vis_group_t` entries (slot ranges,
-   channel counts, bar styles, labels) and ORs the matching chip bits into
-   `g_vis_log_mask` so only the chips that are on screen get logged.
-2. **Init** — `vis_init()` (page 1) draws the blank bars and resets
-   `g_vis_log_wp`; `g_vis_log_mask` is already set by `vis_build_layout()`.
-3. **Per tick** — `vis_tick()` (page 1) checks the log; if there is something
-   to replay it calls `vis_replay()` (page 1) to run the chip hooks and then
-   decays the levels and redraws. All of this runs while the application
-   pages are mapped.
-4. **Off** — `vis_off()` (page 1) blanks the area and disables logging.
+## Visualizer
 
-The page swap in step 2/3 is the whole point of the log: instead of one swap
-per register write there is at most one per tick, and `g_vis_idle` lets the tick
-skip the swap entirely when nothing is decaying and nothing was logged.
+The visualizer is enabled by default. Set `Visualizer=0` in the `[General]`
+section of `ROBOPLAY.INI` to skip visualizer setup and per-loop updates.
+With it disabled, no layout is built and the visualizer log mask remains
+clear, so audio writes do not enqueue visualizer events. The INI parser accepts
+the MSX-DOS CRLF line endings used by the distributed file.
 
-## Resident vs. swapped
+When enabled:
 
-* **Resident** (page 0, never swapped): `vis_log.c` — `vis_log_push`,
-  `g_vis_log_mask`, `g_vis_log_buf`, `g_vis_log_wp`, `g_vis_idle`, `g_vis_log_end`,
-  `g_vis_f_sid_tab`. `vis_log_push` is called from the device wrappers while
-  the player is mapped, so it must be resident. This is the only resident
-  part of the visualizer; `vis_ctl.c` has been removed.
-* **Non-resident** (`#pragma codeseg CODE_PAGE_1`, page 1/2, swapped out
-  during player playback but always restored): `vis.c` (the renderer:
-  `vis_init`, `vis_reset`, `vis_tick`, `vis_off`), `vis_replay.c`, all
-  `vis_<chip>.c` hooks, `vis_hooks.c`, `entry_list.c`, `dialog.c`,
-  `vis_layout.c` (with `#pragma constseg CODE_PAGE_1` for the label
-  strings). These run only from the main loop, which runs while the
-  application pages are mapped.
+1. `vis_build_layout()` in `src/text_ui/src/vis_layout.c` maps the player's
+   declared audio types and selected backends to on-screen channel groups. It
+   sets the log mask for the chips represented in the layout.
+2. `vis_init()` in `src/text_ui/src/visualizer.c` draws the initial bars and
+   resets the per-song visualizer state.
+3. While player pages are active, resident device wrappers use the `VIS_*`
+   macros in `src/text_ui/include/vis_hooks.h` to filter writes and append
+   relevant register events to the fixed-address log. They do not call the
+   page-1 visualizer hooks from the player context.
+4. After the application pages are restored, `vis_tick()` replays logged
+   events through the chip hooks, decays channel levels, and redraws changed
+   bars. Replay and rendering are implemented in `visualizer.c`; there is no
+   separate replay source file.
+5. `vis_off()` clears the display and disables logging after playback.
+
+The log batches relevant writes for processing from the application context.
+`vis_tick()` rate-limits redraw work and skips replay when there are no pending
+writes and no bars to decay.

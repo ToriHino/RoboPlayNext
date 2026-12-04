@@ -47,7 +47,7 @@ uint8_t vis_build_layout(vis_group_t *layout)
                                            AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))) ? 18 : 9;
 
     if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL2_DUAL))
-      label = "2x OPL2";
+      label = g_audio_selection.opl2_stereo_converted ? "OPL2 -> 2x OPL2" : "2x OPL2";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL3))
       label = "OPL3";
     else if (declared_types & AUDIO_TYPE_BIT(AUDIO_TYPE_OPL4_FM))
