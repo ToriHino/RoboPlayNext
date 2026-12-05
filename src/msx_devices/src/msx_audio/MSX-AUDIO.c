@@ -5,16 +5,11 @@
  *
  * Register write timing
  * ---------------------
- * The Y8950 has no "ready for write" flag. The chip needs a minimum delay after each write:
- *
- *   - after the address write: 12 clocks of 3.58 MHz  (~ 3.4 us)
- *   - after the data write:    84 clocks of 3.58 MHz  (~ 23.5 us)
- *
- * On a Z80 (3.58 MHz) this is done with short instruction delays. On a
- * turbo R the R800 runs much faster, and the CPU can be switched between Z80
- * and R800 mode at any time, so instruction counting is not usable there.
- * The turbo R has a free running 3.911 us system timer (port 0xE6/0xE7)
- * that is independent of the CPU mode, which is used for the delays instead.
+ * The Y8950 has no "ready for write" flag. The required delays after each
+ * register access (and the choice between the turbo R system timer and plain
+ * Z80 delays) are handled in msx_audio_io.c on top of the generic io_timing
+ * module. This file only uses msx_audio_write_register_internal() and
+ * msx_audio_read_register_internal().
  */
 
 #include "msx_devices_availability.h"
@@ -25,13 +20,7 @@
 #include "vis_hooks.h"
 
 #include "msx_audio/MSX-AUDIO.h"
-#include "MSX-AUDIO_internal.h"
-
-/* turbo R system timer: free running, 1 tick = 3.911 us, low byte at 0xE6. */
-__sfr __at 0xE6 s1990_counter_low;
-
-#define S1990_TICKS_SHORT 2   /* >= 1 full tick period  = >= 3.9 us  (need 3.4 us)  */
-#define S1990_TICKS_LONG  8   /* >= 7 full tick periods = >= 27 us   (need 23.5 us) */
+#include "MSX-AUDIO_io.h"
 
 /* All timers and the buffer ready flag masked. */
 #define MSX_AUDIO_DEFAULT_TIMER_CONTROL \
@@ -39,9 +28,6 @@ __sfr __at 0xE6 s1990_counter_low;
 
 /* Preserve the running timer configuration when resetting its flags. */
 static uint8_t g_msx_audio_timer_control = MSX_AUDIO_DEFAULT_TIMER_CONTROL;
-
-static uint8_t g_msx_audio_timing_detected;
-static uint8_t g_msx_audio_use_s1990_timer;
 
 /* Interrupt state saved by msx_audio_irq_save(). Not static: it is used from asm. */
 uint8_t g_msx_audio_saved_iff;
@@ -79,122 +65,15 @@ static void msx_audio_irq_restore(void) __naked
 }
 
 /* ------------------------------------------------------------------ */
-/* Plain Z80 delays (3.58 MHz).                                       */
-/* ------------------------------------------------------------------ */
-static void msx_audio_z80_delay_short(void) __naked
-{
-  __asm
-    nop
-    ret
-  __endasm;
-}
-
-static void msx_audio_z80_delay_long(void) __naked
-{
-  __asm
-    push bc
-    ld b,#5
-  1$:
-    djnz 1$
-    pop bc
-    ret
-  __endasm;
-}
-
-/* ------------------------------------------------------------------ */
-/* turbo R delay using the system timer.                              */
-/* Waiting until the counter advanced by N guarantees at least N-1    */
-/* full tick periods, because the starting phase is unknown.          */
-/* The loop is bounded so it can never hang.                          */
-/* ------------------------------------------------------------------ */
-static void msx_audio_s1990_wait(const uint8_t ticks)
-{
-  const uint8_t start = s1990_counter_low;
-  uint8_t guard = 0;
-
-  while ((uint8_t)(s1990_counter_low - start) < ticks)
-  {
-    if (++guard == 0) break;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Detect the turbo R system timer: the counter must advance in every */
-/* round. On other MSX computers the port reads a constant value.     */
-/* ------------------------------------------------------------------ */
-static void msx_audio_detect_timing(void)
-{
-  uint8_t previous = s1990_counter_low;
-  uint8_t present = 1;
-
-  for (uint8_t round = 0; round < 8; round++)
-  {
-    for (volatile uint8_t i = 0; i < 16; i++)
-    {
-    }
-
-    const uint8_t now = s1990_counter_low;
-    if (now == previous)
-    {
-      present = 0;
-      break;
-    }
-    previous = now;
-  }
-
-  g_msx_audio_use_s1990_timer = present;
-  g_msx_audio_timing_detected = 1;
-}
-
-static void msx_audio_delay_short(void)
-{
-  if (g_msx_audio_use_s1990_timer)
-  {
-    msx_audio_s1990_wait(S1990_TICKS_SHORT);
-  }
-  else
-  {
-    msx_audio_z80_delay_short();
-  }
-}
-
-static void msx_audio_delay_long(void)
-{
-  if (g_msx_audio_use_s1990_timer)
-  {
-    msx_audio_s1990_wait(S1990_TICKS_LONG);
-  }
-  else
-  {
-    msx_audio_z80_delay_long();
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Internal helper function to write a value to any MSX-AUDIO         */
-/* register. Waits the minimum time the Y8950 requires after the      */
-/* address and after the data write. Do not poll the BSY bit here.    */
-/* ------------------------------------------------------------------ */
-void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
-{
-  if (!g_msx_audio_timing_detected)
-  {
-    msx_audio_detect_timing();
-  }
-
-  msx_audio_address_port = reg;
-  msx_audio_delay_short();
-  msx_audio_data_port = value;
-  msx_audio_delay_long();
-} 
-
-/* ------------------------------------------------------------------ */
 /* Reset timer flags.                                                 */
 /* ------------------------------------------------------------------ */
 void msx_audio_reset_timer_flag(void)
 {
-  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL,
-                                    g_msx_audio_timer_control | OPL_IRQ_RESET);
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL,
+                                      g_msx_audio_timer_control | OPL_IRQ_RESET);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -203,8 +82,19 @@ void msx_audio_reset_timer_flag(void)
 void msx_audio_set_timer(const uint16_t deci_hz)
 {
   uint8_t reg, value, control;
-  opl_timer_config(deci_hz, &reg, &value, &control);
 
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return;
+  }
+
+  if (deci_hz == 0)
+  {
+    msx_audio_stop_timer();
+    return;
+  }
+
+  opl_timer_config(deci_hz, &reg, &value, &control);
   g_msx_audio_timer_control = control | OPL_MASK_EDS_BIT | OPL_MASKBUF_RDY;
   msx_audio_write_register_internal(reg, value);
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, g_msx_audio_timer_control);
@@ -217,9 +107,12 @@ void msx_audio_set_timer(const uint16_t deci_hz)
 /* ------------------------------------------------------------------ */
 void msx_audio_stop_timer(void)
 {
-  g_msx_audio_timer_control = MSX_AUDIO_DEFAULT_TIMER_CONTROL;
-  msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, g_msx_audio_timer_control);
-  msx_audio_reset_timer_flag();
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    g_msx_audio_timer_control = MSX_AUDIO_DEFAULT_TIMER_CONTROL;
+    msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, g_msx_audio_timer_control);
+    msx_audio_reset_timer_flag();
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -227,6 +120,12 @@ void msx_audio_stop_timer(void)
 /* ------------------------------------------------------------------ */
 uint8_t msx_audio_read_status_register(void)
 {
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return 0;
+  }
+
+  msx_audio_io_settle();
   return msx_audio_status_port;
 }
 
@@ -237,6 +136,11 @@ uint8_t msx_audio_read_status_register(void)
 /* ------------------------------------------------------------------ */
 void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value)
 {
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return;
+  }
+
   if (reg < OPL_REG_AM_VIB && reg != OPL_REG_KBD_SPLIT) return;
 
   VIS_OPL0(reg, value);
@@ -244,14 +148,14 @@ void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value)
   msx_audio_write_register_internal(reg, value);
 }
 
-/* ------------------------------------------------------------------ */
-/* Read FM register array                                             */
-/* ------------------------------------------------------------------ */
 uint8_t msx_audio_read_fm_register(const uint8_t reg)
 {
-  msx_audio_address_port = reg;
-  msx_audio_delay_short();
-  return msx_audio_data_port;
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return 0;
+  }
+
+  return msx_audio_read_register_internal(reg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -259,8 +163,33 @@ uint8_t msx_audio_read_fm_register(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 void msx_audio_write_adpcm(const uint8_t reg, const uint8_t value)
 {
-  VIS_ADPCM(reg, value);
-  msx_audio_write_register_internal(reg, value);
+  if (g_msx_devices_availability.msx_audio_available)
+  {
+    VIS_ADPCM(reg, value);
+    msx_audio_write_register_internal(reg, value);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Wait for the ADPCM data buffer to be ready for the next byte.      */
+/* Bounded so a missing or stuck chip can't hang the player.          */
+/* ------------------------------------------------------------------ */
+static uint8_t msx_audio_wait_buffer_ready(void)
+{
+  uint16_t timeout = 0xFFFF;
+
+  /* The chip only updates BUF_RDY after the data write delay has passed. */
+  msx_audio_io_settle();
+
+  while (!(msx_audio_status_port & OPL_STATUS_BUF_RDY_BIT))
+  {
+    if (--timeout == 0)
+    {
+      return 0;
+    }
+  }
+
+  return 1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -269,6 +198,11 @@ void msx_audio_write_adpcm(const uint8_t reg, const uint8_t value)
 /* ------------------------------------------------------------------ */
 void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
 {
+  if (!g_msx_devices_availability.msx_audio_available)
+  {
+    return;
+  }
+
   msx_audio_irq_save();
 
   /* The buffer ready flag is only visible in the status register while it is unmasked. */
@@ -279,7 +213,12 @@ void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
   for (uint16_t i = 0; i < size; i++)
   {
     msx_audio_write_register_internal(OPL_ADPCM_DATA, data[i]);
-    while (!(msx_audio_status_port & OPL_STATUS_BUF_RDY_BIT));
+ 
+    if (!msx_audio_wait_buffer_ready())
+    {
+      break;
+    }
+
     msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL, OPL_IRQ_RESET);
   }
 

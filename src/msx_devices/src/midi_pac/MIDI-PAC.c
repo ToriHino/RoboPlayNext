@@ -8,18 +8,43 @@
 #include "msx_devices_availability.h"
 
 #include "vis_hooks.h"
+#include "io_timing.h"
 
 #include "midi_pac/MIDI-PAC.h"
 #include "MIDI-PAC_internal.h"
 
 #define MIDI_PAC_REG_DATA_OUT 0xEE
+
+/*
+ * Minimum time between selecting a register (OUT to port 0x7C) and the
+ * following access: 24 clock cycles of 3.58 MHz = 6.7 us. The original
+ * MIDI-PAC player source waits this out to overcome turbo R speed.
+ */
+#define MIDI_PAC_NS_AFTER_SELECT    6705UL
+#define MIDI_PAC_TICKS_AFTER_SELECT IO_TICKS_FROM_NS(MIDI_PAC_NS_AFTER_SELECT)  /* 3 */
+
+/* Z80 mode: loops of io_z80_delay(). The call overhead alone (~30 T-states)
+   already covers the 24 clock cycles. */
+#define MIDI_PAC_Z80_LOOPS_AFTER_SELECT 0
+
+static IO_DELAY g_midi_pac_delay;
  
 void midi_pac_select_register_internal(const uint8_t address)
 {
   midi_pac_register_address = address;
 
-  // A delay is needed for Turbo-R
-  for(uint8_t i = 0; i < 16; i++);
+  /* The next access follows immediately, so there is nothing to overlap with:
+     the delay is paid right here. Requires io_timing_init() to have run
+     (call it from midi_pac_present). */
+  if (io_timing_has_timer())
+  {
+    io_delay_start(&g_midi_pac_delay, MIDI_PAC_TICKS_AFTER_SELECT);
+    io_delay_wait(&g_midi_pac_delay);
+  }
+  else
+  {
+    io_z80_delay(MIDI_PAC_Z80_LOOPS_AFTER_SELECT);
+  }
 }
 
 void midi_pac_send_byte_internal(const uint8_t data)
