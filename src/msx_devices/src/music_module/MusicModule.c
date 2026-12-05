@@ -13,15 +13,11 @@
 #include "music_module/MusicModule.h"
 #include "MusicModule_internal.h"
 
-#define MIDI_MUSIC_MODULE_TX_READY  0x02
-
 void music_module_send_midi_byte_internal(const uint8_t data)
 {
   VIS_MIDI(data);
   
-  // Wait until the Music Module is ready to transmit the next byte
-  while (!(music_module_midi_readback & MIDI_MUSIC_MODULE_TX_READY));
-  
+  while (!(music_module_midi_readback & ACIA_STATUS_TX_EMPTY));
   music_module_midi_data = data;
 }
 

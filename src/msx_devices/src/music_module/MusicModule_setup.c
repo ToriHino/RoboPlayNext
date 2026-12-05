@@ -24,26 +24,27 @@ bool music_module_present(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Send a three byte MIDI control change message.                     */
+/* ------------------------------------------------------------------ */
+static void music_module_send_control_change(const uint8_t channel, const uint8_t controller, const uint8_t value)
+{
+  music_module_send_midi_byte_internal(MIDI_CONTROL_CHANGE + channel);
+  music_module_send_midi_byte_internal(controller);
+  music_module_send_midi_byte_internal(value);
+}
+
+/* ------------------------------------------------------------------ */
 /* Reset Music Module to the initial state.                           */
 /* ------------------------------------------------------------------ */
 void music_module_reset(void)
 {
-  // Reset Music Module MIDI interface
-  music_module_midi_cmd = 3;                          ; 
-  
-  // Configure 31250 baud
-  music_module_midi_cmd = 21;
-  
-  for (uint8_t channel = 0; channel < 16; channel++)
+  music_module_midi_cmd = ACIA_MASTER_RESET;
+  music_module_midi_cmd = ACIA_DIV16_8N1;
+
+  for (uint8_t channel = 0; channel < MIDI_NR_OF_CHANNELS; channel++)
   {
-    music_module_send_midi_byte_internal(0xB0 + channel);
-    music_module_send_midi_byte_internal(123);
-    music_module_send_midi_byte_internal(0);
-    music_module_send_midi_byte_internal(0xB0 + channel);
-    music_module_send_midi_byte_internal(120);
-    music_module_send_midi_byte_internal(0);
-    music_module_send_midi_byte_internal(0xB0 + channel);
-    music_module_send_midi_byte_internal(121);
-    music_module_send_midi_byte_internal(0);
+    music_module_send_control_change(channel, MIDI_CC_ALL_NOTES_OFF,         0);
+    music_module_send_control_change(channel, MIDI_CC_ALL_SOUND_OFF,         0);
+    music_module_send_control_change(channel, MIDI_CC_RESET_ALL_CONTROLLERS, 0);
   }
 }
