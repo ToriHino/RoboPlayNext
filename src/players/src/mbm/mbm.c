@@ -972,9 +972,6 @@ bool load_sample_kit(const char* file_name)
     // Reset ADPCM
     ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
-    // Sample RAM type
-    ADPCM_WRITE(0x08, 0x00);
-
     // Set sample RAM address
     ADPCM_WRITE(0x09, 0x00);
     ADPCM_WRITE(0x0a, 0x00);

@@ -157,9 +157,6 @@ bool load(const char *file_name)
   // Reset ADPCM
   ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
-  // Set correct RAM size
-  ADPCM_WRITE(0x08, 0x02);
-
   // Set sample RAM address
   ADPCM_WRITE(0x09, 0x00);
   ADPCM_WRITE(0x0a, 0x00);
