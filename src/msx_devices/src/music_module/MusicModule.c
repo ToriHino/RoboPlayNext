@@ -13,11 +13,15 @@
 #include "music_module/MusicModule.h"
 #include "MusicModule_internal.h"
 
-void music_module_send_midi_byte_internal(const uint8_t data, const uint8_t ready_mask)
+#define MIDI_MUSIC_MODULE_TX_READY  0x02
+
+void music_module_send_midi_byte_internal(const uint8_t data)
 {
   VIS_MIDI(data);
   
-  while (!(music_module_midi_readback & ready_mask));
+  // Wait until the Music Module is ready to transmit the next byte
+  while (!(music_module_midi_readback & MIDI_MUSIC_MODULE_TX_READY));
+  
   music_module_midi_data = data;
 }
 
@@ -28,7 +32,7 @@ void music_module_send_midi_data_1(uint8_t data)
 {
   if (g_msx_devices_availability.music_module_available)
   {
-    music_module_send_midi_byte_internal(data, 0x01);
+    music_module_send_midi_byte_internal(data);
   }
 }
 

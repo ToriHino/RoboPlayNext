@@ -36,14 +36,14 @@ void music_module_reset(void)
   
   for (uint8_t channel = 0; channel < 16; channel++)
   {
-    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
-    music_module_send_midi_byte_internal(123, 0x02);
-    music_module_send_midi_byte_internal(0, 0x02);
-    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
-    music_module_send_midi_byte_internal(120, 0x02);
-    music_module_send_midi_byte_internal(0, 0x02);
-    music_module_send_midi_byte_internal(0xB0 + channel, 0x02);
-    music_module_send_midi_byte_internal(121, 0x02);
-    music_module_send_midi_byte_internal(0, 0x02);
+    music_module_send_midi_byte_internal(0xB0 + channel);
+    music_module_send_midi_byte_internal(123);
+    music_module_send_midi_byte_internal(0);
+    music_module_send_midi_byte_internal(0xB0 + channel);
+    music_module_send_midi_byte_internal(120);
+    music_module_send_midi_byte_internal(0);
+    music_module_send_midi_byte_internal(0xB0 + channel);
+    music_module_send_midi_byte_internal(121);
+    music_module_send_midi_byte_internal(0);
   }
 }
