@@ -154,7 +154,6 @@ bool load(const char *file_name)
   
   g_song_end = (uint8_t *)(SONG_BASE_ADDRESS + song_length);
 
-\
   // Reset ADPCM
   ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
@@ -385,8 +384,11 @@ bool load_sample_kit(const char* file_name, const char* extension)
   uint8_t l = strlen(sample_kit_name);
   uint8_t c = 0;
 
-  while(g_mus_header->sample_kit_name[c] != ' ' && c < 8)
-    sample_kit_name[l + c] = g_mus_header->sample_kit_name[c++];
+  while(c < 8 && g_mus_header->sample_kit_name[c] != ' ')
+  {
+    sample_kit_name[l + c] = g_mus_header->sample_kit_name[c];
+    c++;
+  }
   sample_kit_name[l + c] = '\0';
 
   strcat(sample_kit_name, extension);
@@ -425,21 +427,23 @@ bool load_sample_kit(const char* file_name, const char* extension)
 
 void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
 {
+  if(sample_number == 0 || sample_number > sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0])) return;
+  if(frequency == 0 || frequency > sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0])) return;
+
   sample_number--;
   frequency--;
 
-  ADPCM_WRITE(0x12, volume);
-
-  ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
-  ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
+  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
   ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
   ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
-
   ADPCM_WRITE(0x0b, g_sample_blocks[sample_number].end_address_low);
   ADPCM_WRITE(0x0c, g_sample_blocks[sample_number].end_address_high);
 
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+  ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
+  ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
+  ADPCM_WRITE(0x12, volume);
+
   ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
 }
 
