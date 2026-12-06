@@ -48,6 +48,12 @@ typedef enum
 
 typedef enum
 {
+  OPNA_BACKEND_NONE,
+  OPNA_BACKEND_MAKOTO
+} OPNA_BACKEND;
+  
+typedef enum
+{
   PSG_BACKEND_NONE,
   PSG_BACKEND_SINGLE,
   PSG_BACKEND_DUAL,
@@ -119,7 +125,7 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   uint8_t opl_mode;
   bool set_opl_mode;
   uint16_t expected_devices;
-  uint16_t declared_types; /* bit n is set when the player declares AUDIO_TYPE n */
+  uint32_t declared_types;    /* bit n is set when the player declares AUDIO_TYPE n */
   bool opl2_stereo_converted; /* Player declared OPL2 and the host converted it to dual OPL2 */
 } PLAYER_HOST_AUDIO_SELECTION;
 

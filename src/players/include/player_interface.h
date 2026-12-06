@@ -34,12 +34,13 @@ typedef enum
   AUDIO_TYPE_OPL4_WAVE,
   AUDIO_TYPE_OPLL,
   AUDIO_TYPE_OPM,
+  AUDIO_TYPE_OPNA,
   AUDIO_TYPE_PSG,
   AUDIO_TYPE_PSG_DUAL,
   AUDIO_TYPE_SAA1099,
   AUDIO_TYPE_SCC,
   AUDIO_TYPE_SID,
-  AUDIO_TYPE_SID_DUAL /* SID with a second 3-voice bank */
+  AUDIO_TYPE_SID_DUAL
 } AUDIO_TYPE;
 
 // Used for file navigation
@@ -334,6 +335,32 @@ typedef struct
    * Reads the OPM status register.
    */
   uint8_t (*read_opm_status)(void);
+
+  /* -------------------------------------------------------------------------
+   * OPNA support
+   * ---------------------------------------------------------------------- */
+
+  /*
+   * Writes a value to an OPNA register.
+   * bank 0: SSG, common registers, rhythm, FM channels 1-3.
+   * bank 1: ADPCM registers, FM channels 4-6.
+   */
+  void (*write_opna_register)(const uint8_t bank, const uint8_t reg, const uint8_t value);
+
+  /*
+   * Reads the OPNA status register 0.
+   */
+  uint8_t (*read_opna_status_0)(void);
+
+  /*
+   * Reads the OPNA status register 1.
+   */
+  uint8_t (*read_opna_status_1)(void);
+
+  /*
+   * Reads an OPNA SSG register.
+   */
+  uint8_t read_opna_ssg_register(const uint8_t reg);
 
   /* -------------------------------------------------------------------------
    * PSG support

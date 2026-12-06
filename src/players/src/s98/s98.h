@@ -43,6 +43,11 @@
 #define S98_TARGET_OPL_1 5          /* first OPL/OPL2 chip  -> OPL_1_WRITE */
 #define S98_TARGET_OPL_2 6          /* second OPL/OPL2 chip -> OPL_2_WRITE */
 #define S98_TARGET_OPL3  7          /* OPL3: port 0 -> OPL_1_WRITE, port 1 -> OPL_2_WRITE */
+#define S98_TARGET_OPNA  8          /* OPN/OPNA: port -> OPNA bank (SSG is in bank 0) */
+
+#ifndef OPNA_WRITE
+#define OPNA_WRITE(bank, reg, val) g_player_interface->write_opna_register((bank), (reg), (val))
+#endif
  
 #define S98_TAG_SIZE     256
 #define S98_TEXT_SIZE    40
@@ -112,4 +117,3 @@ uint8_t* g_song_data;
 uint8_t  get_s98_data(void);
  
 #endif /* __S98_H */
- 

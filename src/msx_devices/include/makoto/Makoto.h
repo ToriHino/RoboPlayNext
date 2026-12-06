@@ -69,8 +69,8 @@ void makoto_reset(void);
 void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t value);
 
 /* Read the two status ports. */
-uint8_t makoto_read_status_0(void);
-uint8_t makoto_read_status_1(void);
+uint8_t makoto_read_status_register_0(void);
+uint8_t makoto_read_status_register_1(void);
 
 /* Read SSG register 0x00-0x0F. */
 uint8_t makoto_read_ssg_register(const uint8_t reg);

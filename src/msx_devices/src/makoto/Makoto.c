@@ -1,8 +1,8 @@
 /*
- * Makoto.h - Driver for Makoto by Supersoniqs 
+ * Makoto.c - Driver for Makoto by Supersoniqs
  *
  * Makoto is a MSX sound expansion featuring a Yamaha YM2608 (OPNA) FM/SSG/ADPCM chip.
- * 
+ *
  * The Makoto exposes the YM2608 through four consecutive MSX I/O ports:
  *   0x14: status 0 / address 0
  *   0x15: SSG, common, and FM data (bank 0)
@@ -72,7 +72,7 @@ bool makoto_is_available(void)
   return g_makoto_available;
 }
 
-uint8_t makoto_read_status_0(void)
+uint8_t makoto_read_status_register_0(void)
 {
   if (!g_makoto_available)
   {
@@ -82,7 +82,7 @@ uint8_t makoto_read_status_0(void)
   return makoto_status_0;
 }
 
-uint8_t makoto_read_status_1(void)
+uint8_t makoto_read_status_register_1(void)
 {
   if (!g_makoto_available)
   {
@@ -92,13 +92,12 @@ uint8_t makoto_read_status_1(void)
   return makoto_status_1;
 }
 
-void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t value)
+/* ------------------------------------------------------------------ */
+/* Internal register write: no availability check, no filtering.      */
+/* Used by the driver itself (reset / setup).                         */
+/* ------------------------------------------------------------------ */
+void makoto_write_register_internal(const uint8_t bank, const uint8_t reg, const uint8_t value)
 {
-  if (!g_makoto_available)
-  {
-    return;
-  }
-
   if (bank == MAKOTO_BANK_0)
   {
     makoto_wait_ready();
@@ -115,6 +114,68 @@ void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t 
     makoto_wait_ready();
     makoto_data_1 = value;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Decide if a public write may reach the chip. May change *value.    */
+/* Returns false when the write must be dropped.                      */
+/* ------------------------------------------------------------------ */
+static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *value)
+{
+  if (bank == MAKOTO_BANK_0)
+  {
+    switch (reg)
+    {
+      case 0x24:                /* Timer A high */
+      case 0x25:                /* Timer A low */
+      case 0x26:                /* Timer B */
+        return false;
+
+      case 0x27:                /* Channel 3 mode + timer control */
+        *value &= 0xC0;         /* keep the channel 3 mode, drop timer enable/load/reset */
+        return true;
+
+      case 0x29:                /* 6-channel mode + IRQ enables */
+        *value &= 0x80;         /* keep the OPNA mode, drop the IRQ enables */
+        return true;
+
+      case 0x2D:                /* Prescaler select */
+      case 0x2E:
+      case 0x2F:
+        return false;           /* the host owns the chip clock */
+
+      default:
+        return true;
+    }
+  }
+
+  /* Bank 1: ADPCM flag control (IRQ masks / flag reset) */
+  if (reg == 0x10)
+  {
+    return false;
+  }
+
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Public register write: filtered.                                   */
+/* ------------------------------------------------------------------ */
+void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t value)
+{
+  uint8_t filtered = value;
+
+  if (!g_makoto_available)
+  {
+    return;
+  }
+
+  if (!makoto_filter_write(bank, reg, &filtered))
+  {
+    return;
+  }
+
+  makoto_write_register_internal(bank, reg, filtered);
 }
 
 uint8_t makoto_read_ssg_register(const uint8_t reg)

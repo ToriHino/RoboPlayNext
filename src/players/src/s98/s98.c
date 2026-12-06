@@ -1,11 +1,12 @@
 /*
  * S98: S98 (v0-v3) register log player implementation for RoboPlay
  *
- * Supported devices: PSG (AY, up to 2), OPM, OPLL, OPL, OPL2 (up to 2), OPL3
- * OPN, OPN2 and OPNA are listed in the description but not played; DCSG is skipped.
+ * Supported devices: PSG (AY, up to 2), OPM, OPLL, OPL, OPL2 (up to 2), OPL3,
+ * OPN and OPNA (one chip, played on the OPNA; an OPN log is a subset of it).
+ * OPN2 is listed in the description but not played; DCSG is skipped.
  *
- * v0-v2 files have no device table and are OPN-family only (OPN/OPNA), so they
- * load and show the song name but are silent until OPN playback is added.
+ * v0-v2 files have no device table and are OPN-family only, so they are
+ * played as a single OPNA.
  */
 
 #include <string.h>
@@ -153,7 +154,7 @@ bool load(const char* const file_name)
   if(!g_s98_header.timerDenominator) g_s98_header.timerDenominator = 1000;
   g_refresh_rate = (float)g_s98_header.timerDenominator / (float)g_s98_header.timerNumerator;
 
-  /* Device table; for v3 a count of 0 means one OPNA, which is not supported */
+  /* Device table */
   memset(g_device_target, S98_TARGET_NONE, sizeof(g_device_target));
   g_device_count = 0;
   g_opl_count = 0;
@@ -164,8 +165,10 @@ bool load(const char* const file_name)
 
   if(g_s98_header.deviceCount == 0)
   {
+    /* v0-v2, or v3 with a count of 0: a single OPN/OPNA, played on the OPNA */
     g_device_count = 1;
-    if(!legacy) has_opna = true;
+    g_device_target[0] = S98_TARGET_OPNA;
+    has_opna = true;
   }
 
   for(i = 0; i < g_s98_header.deviceCount; i++)
@@ -183,13 +186,14 @@ bool load(const char* const file_name)
           target = (g_psg_count++ == 0) ? S98_TARGET_PSG_1 : S98_TARGET_PSG_2;
         break;
       case S98_DEV_OPN:
-        has_opn = true;
+        /* Only one OPN/OPNA chip; an OPN log is a subset of the OPNA registers */
+        if(!has_opn && !has_opna) { target = S98_TARGET_OPNA; has_opn = true; }
         break;
       case S98_DEV_OPN2:
         has_opn2 = true;
         break;
       case S98_DEV_OPNA:
-        has_opna = true;
+        if(!has_opn && !has_opna) { target = S98_TARGET_OPNA; has_opna = true; }
         break;
       case S98_DEV_OPM:
         if(!g_has_opm) { target = S98_TARGET_OPM; g_has_opm = true; }
@@ -212,9 +216,9 @@ bool load(const char* const file_name)
     g_device_target[i] = target;
   }
 
-  /* Files with only OPN-family devices still load (silent) until OPN playback exists */
+  /* Files without any device we know about are rejected (OPN2 only files are listed but silent) */
   if(!g_psg_count && !g_has_opm && !g_has_opll && !g_opl_count &&
-     !has_opn && !has_opn2 && !has_opna && !legacy)
+     !has_opn && !has_opn2 && !has_opna)
   {
     g_player_interface->file_close();
     return false;
@@ -297,6 +301,18 @@ bool load(const char* const file_name)
   g_description[5] = g_s98_header.magic[3];
   g_description[6] = 0;
   strcat(g_description, " capture:");
+
+  if(has_opna)
+  {
+    strcat(g_description, " OPNA");
+    g_player_interface->use_audio_type(AUDIO_TYPE_OPNA);
+  }
+  else if(has_opn)
+  {
+    strcat(g_description, " OPN");
+    g_player_interface->use_audio_type(AUDIO_TYPE_OPNA);
+  }
+
   if(g_has_opm)
   {
     strcat(g_description, " OPM");
@@ -336,10 +352,8 @@ bool load(const char* const file_name)
     g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
   }
 
-  if(legacy)   strcat(g_description, " OPN/OPNA");
-  if(has_opn)  strcat(g_description, " OPN");
+  /* Listed but not played */
   if(has_opn2) strcat(g_description, " OPN2");
-  if(has_opna) strcat(g_description, " OPNA");
 
   return true;
 }
@@ -425,6 +439,18 @@ static void s98_write(uint8_t device, uint8_t port, uint8_t reg, uint8_t val)
       else
         OPL_2_WRITE(reg, val);
       break;
+    // case S98_TARGET_OPNA:
+    //   /* Port = OPNA bank. The SSG (registers 0x00-0x0F) lives in bank 0 */
+    //   if(port == 0)
+    //   {
+    //     /* Keep captured timers and IRQs from running on the host */
+    //     if(reg >= 0x24 && reg <= 0x26)      /* timer A/B values */
+    //       break;
+    //     if(reg == 0x27)      val &= 0xC0;   /* keep channel 3 mode, drop timer control */
+    //     else if(reg == 0x29) val &= 0x80;   /* keep OPNA mode, drop IRQ enables */
+    //   }
+    //   OPNA_WRITE(port, reg, val);
+    //   break;
     default:
       break;
   }
