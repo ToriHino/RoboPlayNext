@@ -61,7 +61,9 @@ const char* get_song_description(void)
     "AY8910 PSG capture",
     "AY8930 EPSG capture",
     "SAA1099 capture",
-    "YM2413 OPLL capture"
+    "YM2413 OPLL capture",
+    "YM2203 OPN capture",
+    "YM2608 OPNA capture"
   };
 
   return (g_device_type < VGM_DEVICE_ID_CARD) ? deviceDescriptions[g_device_type] : "-";
@@ -154,9 +156,9 @@ bool load(const char* const file_name)
   /* The audio hardware has to be claimed before OPL4 RAM can be written */
   use_audio_types();
 
-  /* OPL4 RAM blocks are uploaded once, here, and are not kept in memory */
-  if(g_device_type == VGM_DEVICE_ID_YMF278B)
-    data_abs = upload_opl4_blocks(data_abs, end_abs);
+  /* OPL4 RAM and YM2608 ADPCM blocks are uploaded once, here, and are not kept in memory */
+  if(g_device_type == VGM_DEVICE_ID_YMF278B || g_device_type == VGM_DEVICE_ID_YM2608)
+    data_abs = upload_data_blocks(data_abs, end_abs);
 
   g_vgm_size = end_abs - data_abs;
 
@@ -326,6 +328,14 @@ bool update(void)
         if(reg != 0x14)
           OPM_WRITE(reg, val);
         break;
+      case CMD_OPN:
+      case CMD_OPNA_PORT0:
+      case CMD_OPNA_PORT1:
+        /* OPN logs only use port 0; the SSG registers (0x00-0x0F) are part of bank 0 */
+        reg = get_vgm_data();
+        val = get_vgm_data();
+        OPNA_WRITE((cmd == CMD_OPNA_PORT1) ? 1 : 0, reg, val);
+        break;
       case CMD_SCC:
         port = get_vgm_data();
         reg = get_vgm_data();
@@ -375,7 +385,7 @@ bool update(void)
         add_wait(882);
         break;
       case CMD_DATA_BLOCK:
-        /* OPL4 RAM blocks at the start of the data are uploaded in load().
+        /* OPL4 RAM / YM2608 ADPCM blocks at the start of the data are uploaded in load().
          * Any other data block is skipped. */
         get_vgm_data();                 /* compatibility byte (0x66) */
         get_vgm_data();                 /* data type */
@@ -593,11 +603,65 @@ static void upload_opl4_ram(uint8_t block_type, uint32_t block_size)
   OPL_WAVE_WRITE(0x02, 0x10);
 }
 
+/* Uploads one YM2608 ADPCM-B (type 0x81) data block to the OPNA ADPCM RAM.
+ * The file is positioned right after the 7 byte block header; block_size is the
+ * size from that header. The initial song segment is used as staging buffer,
+ * it is overwritten by the song data afterwards.
+ *
+ * NOTE: the register sequence follows the YM2608 memory write procedure (control 1
+ * = 0x60, addresses in 32 byte units) but is not verified on hardware yet. Data
+ * bytes are only paced by the BUSY wait of the driver, there is no BRDY check. */
+static void upload_opna_adpcm(uint32_t block_size)
+{
+  uint32_t header[2];                   /* total size, start address */
+  uint32_t start;
+  uint32_t stop;
+  uint32_t length;
+  uint16_t i;
+
+  if(block_size < 8 || g_player_interface->file_read(header, 8) != 8)
+    return;
+
+  start = header[1];
+  length = block_size - 8;
+  if(length == 0) return;
+  stop = start + length - 1;
+
+  g_player_interface->memory_activate_segment(g_player_interface->memory_get_initial_segment());
+
+  OPNA_WRITE(1, OPNA_ADPCM_CONTROL1, 0x01);                  /* reset */
+  OPNA_WRITE(1, OPNA_ADPCM_CONTROL1, 0x60);                  /* external memory, write */
+  OPNA_WRITE(1, OPNA_ADPCM_CONTROL2, 0x02);                  /* 8 bit DRAM */
+  OPNA_WRITE(1, OPNA_ADPCM_START_L, (uint8_t)(start >> 5));
+  OPNA_WRITE(1, OPNA_ADPCM_START_H, (uint8_t)(start >> 13));
+  OPNA_WRITE(1, OPNA_ADPCM_STOP_L,  (uint8_t)(stop >> 5));
+  OPNA_WRITE(1, OPNA_ADPCM_STOP_H,  (uint8_t)(stop >> 13));
+  OPNA_WRITE(1, OPNA_ADPCM_LIMIT_L, 0xFF);
+  OPNA_WRITE(1, OPNA_ADPCM_LIMIT_H, 0xFF);
+
+  while(length > 0)
+  {
+    const uint16_t request = (length < SONG_DATA_SIZE) ? (uint16_t)length : SONG_DATA_SIZE;
+    const uint16_t got = g_player_interface->file_read_to_segment(0, request);
+
+    if(got == 0) break;
+
+    for(i = 0; i < got; i++)
+      OPNA_WRITE(1, OPNA_ADPCM_DATA, SONG_BASE[i]);
+
+    length -= got;
+  }
+
+  OPNA_WRITE(1, OPNA_ADPCM_CONTROL1, 0x01);                  /* back to idle */
+  OPNA_WRITE(1, OPNA_ADPCM_CONTROL1, 0x00);
+}
+
 /* Scans the setup commands at the start of the VGM data (everything before the
- * first wait) and uploads every OPL4 RAM block found (see upload_opl4_ram). Returns the file position
+ * first wait) and uploads every OPL4 RAM block (see upload_opl4_ram) or YM2608
+ * ADPCM block (see upload_opna_adpcm) found. Returns the file position
  * where the song data to keep in memory starts: past the data blocks that sit at
  * the very start. Blocks further in are not kept either way: update() skips them. */
-static uint32_t upload_opl4_blocks(uint32_t pos, uint32_t end)
+static uint32_t upload_data_blocks(uint32_t pos, uint32_t end)
 {
   uint8_t  header[6];                   /* 0x66, type, size (u32) */
   uint8_t  cmd;
@@ -622,8 +686,11 @@ static uint32_t upload_opl4_blocks(uint32_t pos, uint32_t end)
 
       if(end - scan < 7 || size > end - scan - 7) break;   /* corrupt block */
 
-      if(header[1] == VGM_BLOCK_OPL4_RAM || header[1] == VGM_BLOCK_OPL4_ROM)
+      if(g_device_type == VGM_DEVICE_ID_YMF278B &&
+         (header[1] == VGM_BLOCK_OPL4_RAM || header[1] == VGM_BLOCK_OPL4_ROM))
         upload_opl4_ram(header[1], size);
+      else if(g_device_type == VGM_DEVICE_ID_YM2608 && header[1] == VGM_BLOCK_YM2608_DELTAT)
+        upload_opna_adpcm(size);
 
       scan += 7 + size;
       if(leading) keep = scan;
@@ -732,6 +799,10 @@ static void use_audio_types(void)
     case VGM_DEVICE_ID_SAA1099:
       g_player_interface->use_audio_type(AUDIO_TYPE_SAA1099);
       break;
+    case VGM_DEVICE_ID_YM2203:      /* an OPN log is a subset of the OPNA registers */
+    case VGM_DEVICE_ID_YM2608:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPNA);
+      break;
     default:
       break;
   }
@@ -762,6 +833,8 @@ static bool detect_device(void)
   if(h->ymf262Clock & VGM_CLOCK_MASK)  { g_device_type = VGM_DEVICE_ID_YMF262;  return true; }
   if(h->ymf278bClock & VGM_CLOCK_MASK) { g_device_type = VGM_DEVICE_ID_YMF278B; return true; }
   if(h->ym2151Clock & VGM_CLOCK_MASK)  { g_device_type = VGM_DEVICE_ID_YM2151;  return true; }
+  if(h->ym2608Clock & VGM_CLOCK_MASK)  { g_device_type = VGM_DEVICE_ID_YM2608;  return true; }
+  if(h->ym2203Clock & VGM_CLOCK_MASK)  { g_device_type = VGM_DEVICE_ID_YM2203;  return true; }
   if(h->k051649Clock & VGM_CLOCK_MASK) { g_device_type = VGM_DEVICE_ID_K051649; return true; }
 
   if(h->ay8910Clock & VGM_CLOCK_MASK)

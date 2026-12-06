@@ -70,6 +70,9 @@
 
 #define CMD_OPLL        0x51        /* YM2413, write value dd to register aa */
 #define CMD_OPM         0x54        /* YM2151, write value dd to register aa */
+#define CMD_OPN         0x55        /* YM2203, write value dd to register aa (SSG included) */
+#define CMD_OPNA_PORT0  0x56        /* YM2608 port 0, write value dd to register aa (bank 0) */
+#define CMD_OPNA_PORT1  0x57        /* YM2608 port 1, write value dd to register aa (bank 1) */
 
 #define CMD_SCC         0xD2        /* SCC port pp, write value dd to register aa */
 
@@ -87,6 +90,25 @@
 #define VGM_FREQUENCY   44100.0     /* VGM base sample frequency */
 #define VGM_REPLAY_FREQ 735         /* VGM replay frequency (ticks per second) */
 #define VGM_STEP_VALUE  60          /* samples per tick: VGM_FREQUENCY / VGM_REPLAY_FREQ */
+
+/* YM2608 data block 0x81: ADPCM-B (DELTA-T) sample data. Holds the total size (u32),
+ * the start address (u32) and then the data. Uploaded to the OPNA ADPCM RAM in load(). */
+#define VGM_BLOCK_YM2608_DELTAT 0x81
+
+/* YM2608 ADPCM-B registers (bank 1) used for the RAM upload */
+#define OPNA_ADPCM_CONTROL1     0x00
+#define OPNA_ADPCM_CONTROL2     0x01
+#define OPNA_ADPCM_START_L      0x02
+#define OPNA_ADPCM_START_H      0x03
+#define OPNA_ADPCM_STOP_L       0x04
+#define OPNA_ADPCM_STOP_H       0x05
+#define OPNA_ADPCM_DATA         0x08
+#define OPNA_ADPCM_LIMIT_L      0x0C
+#define OPNA_ADPCM_LIMIT_H      0x0D
+
+#ifndef OPNA_WRITE
+#define OPNA_WRITE(bank, reg, val) g_player_interface->write_opna_register((bank), (reg), (val))
+#endif
 
 #define SCC_WAVEFORM    0x00
 #define SCC_FREQUENCY   0x80
@@ -111,6 +133,8 @@ typedef enum
     VGM_DEVICE_ID_AY8930,
     VGM_DEVICE_ID_SAA1099,
     VGM_DEVICE_ID_YM2413,
+    VGM_DEVICE_ID_YM2203,
+    VGM_DEVICE_ID_YM2608,
 
     VGM_DEVICE_ID_CARD
 } VGM_DEVICE_ID;
@@ -253,7 +277,8 @@ static bool restart_or_stop(void);
 static void add_wait(uint16_t samples);
 static uint8_t operand_count(uint8_t cmd);
 static void upload_opl4_ram(uint8_t block_type, uint32_t block_size);
-static uint32_t upload_opl4_blocks(uint32_t pos, uint32_t end);
+static uint32_t upload_data_blocks(uint32_t pos, uint32_t end);
+static void upload_opna_adpcm(uint32_t block_size);
 static void use_audio_types(void);
 
 
