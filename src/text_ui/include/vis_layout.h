@@ -10,17 +10,18 @@
 
 /* Chip bit index for vis_add_group(): matches the VIS_*_BASE order in vis.h
  * (OPL, OPLL, OPM, OPL4W, PSG, SCC, SAA, SID, ADPCM) and the VIS_M_* mask bits. */
-enum {
-    VIS_LBL_OPL,
-    VIS_LBL_OPLL,
-    VIS_LBL_OPM,
-    VIS_LBL_OPL4W,
-    VIS_LBL_PSG,
-    VIS_LBL_SCC,
-    VIS_LBL_SAA,
-    VIS_LBL_SID,
-    VIS_LBL_ADPCM,
-    VIS_LBL_MIDI
+enum
+{
+  VIS_LBL_OPL,
+  VIS_LBL_OPLL,
+  VIS_LBL_OPM,
+  VIS_LBL_OPL4W,
+  VIS_LBL_PSG,
+  VIS_LBL_SCC,
+  VIS_LBL_SAA,
+  VIS_LBL_SID,
+  VIS_LBL_ADPCM,
+  VIS_LBL_MIDI
 };
 
 /* Fills `layout` with one vis_group_t per active audio backend and returns the group count.

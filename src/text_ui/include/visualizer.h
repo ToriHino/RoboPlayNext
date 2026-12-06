@@ -17,27 +17,29 @@
 #define VIS_BUFFER       0xB000
 
 /* Fixed slot ranges in vis_level[]; hooks write here, layouts select from here */
-enum {
-    VIS_OPL_BASE   = 0,                    /* 18 FM + 5 rhythm  (2 OPL arrays x 9 channels, then BD/SD/TOM/CY/HH) */
-    VIS_OPLL_BASE  = VIS_OPL_BASE   + 23,  /* 9 melodic + 5 rhythm */
-    VIS_OPM_BASE   = VIS_OPLL_BASE  + 14,  /* 8 */
-    VIS_OPL4W_BASE = VIS_OPM_BASE   + 8,   /* 24 wave channels */
-    VIS_PSG_BASE   = VIS_OPL4W_BASE + 24,  /* 3 per PSG, 2 PSGs */
-    VIS_SCC_BASE   = VIS_PSG_BASE   + 6,   /* 5 */
-    VIS_SAA_BASE   = VIS_SCC_BASE   + 5,   /* 6 SoundStar channels */
-    VIS_SID_BASE   = VIS_SAA_BASE   + 6,   /* 3 voices per SID bank */
-    VIS_ADPCM_BASE = VIS_SID_BASE   + 6,   /* 1 MSX-AUDIO ADPCM */
-    VIS_MIDI_BASE  = VIS_ADPCM_BASE + 1,   /* 16 MIDI */
-    VIS_MAX_CH     = VIS_MIDI_BASE  + 16
+enum
+{
+  VIS_OPL_BASE   = 0,                    /* 18 FM + 5 rhythm  (2 OPL arrays x 9 channels, then BD/SD/TOM/CY/HH) */
+  VIS_OPLL_BASE  = VIS_OPL_BASE   + 23,  /* 9 melodic + 5 rhythm */
+  VIS_OPM_BASE   = VIS_OPLL_BASE  + 14,  /* 8 */
+  VIS_OPL4W_BASE = VIS_OPM_BASE   + 8,   /* 24 wave channels */
+  VIS_PSG_BASE   = VIS_OPL4W_BASE + 24,  /* 3 per PSG, 2 PSGs */
+  VIS_SCC_BASE   = VIS_PSG_BASE   + 6,   /* 5 */
+  VIS_SAA_BASE   = VIS_SCC_BASE   + 5,   /* 6 SoundStar channels */
+  VIS_SID_BASE   = VIS_SAA_BASE   + 6,   /* 3 voices per SID bank */
+  VIS_ADPCM_BASE = VIS_SID_BASE   + 6,   /* 1 MSX-AUDIO ADPCM */
+  VIS_MIDI_BASE  = VIS_ADPCM_BASE + 1,   /* 16 MIDI */
+  VIS_MAX_CH     = VIS_MIDI_BASE  + 16
 };
 
 enum { VIS_SOLID, VIS_DITHER, VIS_HOLLOW };
 
-typedef struct {
-    uint8_t     first;   /* first slot in vis_level[] */
-    uint8_t     count;   /* channels to show */
-    uint8_t     style;   /* VIS_SOLID / VIS_DITHER / VIS_HOLLOW */
-    const char *label;   /* short tag under the bars, clipped to count */
+typedef struct
+{
+  uint8_t     first;   /* first slot in vis_level[] */
+  uint8_t     count;   /* channels to show */
+  uint8_t     style;   /* VIS_SOLID / VIS_DITHER / VIS_HOLLOW */
+  const char *label;   /* short tag under the bars, clipped to count */
 } vis_group_t;
 
 #define VIS_RATE_HOLD  2    /* decay per tick while the key is held: none (the tests also run with 2 so retriggers are visible) */
