@@ -6,6 +6,7 @@
 typedef struct
 {
   bool darky_available;
+  bool makoto_available;
   bool midi_pac_available;
   bool moonsound_available;
   bool msx_audio_available;

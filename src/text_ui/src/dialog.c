@@ -70,6 +70,7 @@ typedef enum
   DIALOG_DEVICE_SOUNDSTAR,
   DIALOG_DEVICE_DARKY,
   DIALOG_DEVICE_PLAYSONIQ,
+  DIALOG_DEVICE_MAKOTO,
   DIALOG_DEVICE_COUNT
 } DIALOG_DEVICE_ID;
 
@@ -106,7 +107,8 @@ static const DIALOG_DEVICE_ENTRY dialog_device_table[] =
   DIALOG_DEVICE_ENTRY_INIT(12, 67, "Second PSG", psg_2_available),		      /* DIALOG_DEVICE_PSG_2        */
   DIALOG_DEVICE_ENTRY_INIT(13, 67, "SoundStar", soundstar_available),		    /* DIALOG_DEVICE_SOUNDSTAR    */
   DIALOG_DEVICE_ENTRY_INIT(14, 67, "Darky", darky_available),				        /* DIALOG_DEVICE_DARKY        */
-  DIALOG_DEVICE_ENTRY_INIT(15, 67, "PlaySoniq", playsoniq_available)			  /* DIALOG_DEVICE_PLAYSONIQ    */
+  DIALOG_DEVICE_ENTRY_INIT(15, 67, "PlaySoniq", playsoniq_available),		  /* DIALOG_DEVICE_PLAYSONIQ    */
+  DIALOG_DEVICE_ENTRY_INIT(16, 67, "Makoto", makoto_available)			      /* DIALOG_DEVICE_MAKOTO       */
 };
 
 /* Fails to compile (negative array size) if table and enum drift apart */
@@ -172,6 +174,7 @@ static const DIALOG_USED_RULE dialog_used_rules[] =
   DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SCC,          scc_backend,     SCC_BACKEND_KONAMI),
   DIALOG_USED_RULE_INIT(DIALOG_DEVICE_DARKY,        psg_backend,     PSG_BACKEND_DARKY),
   DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PLAYSONIQ,    sid_backend,     SID_BACKEND_PLAYSONIQ),
+  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MAKOTO,       psg_backend,     PSG_BACKEND_MAKOTO),
   DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND,    sid_backend,     SID_BACKEND_MOONSOUND)
 };
 

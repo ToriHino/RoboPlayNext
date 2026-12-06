@@ -51,7 +51,8 @@ typedef enum
   PSG_BACKEND_NONE,
   PSG_BACKEND_SINGLE,
   PSG_BACKEND_DUAL,
-  PSG_BACKEND_DARKY
+  PSG_BACKEND_DARKY,
+  PSG_BACKEND_MAKOTO
 } PSG_BACKEND;
 
 typedef enum
@@ -89,6 +90,7 @@ typedef enum
 typedef struct PLAYER_HOST_AUDIO_DEVICE_FLAGS
 {
   bool darky_available;
+  bool makoto_available;
   bool msx_audio_available;
   bool moonsound_available;
   bool msx_midi_available;

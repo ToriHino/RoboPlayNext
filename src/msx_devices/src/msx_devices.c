@@ -6,6 +6,7 @@
 #pragma codeseg CODE_PAGE_1
 
 #include "darky/Darky.h"
+#include "makoto/Makoto.h"
 #include "midi_pac/MIDI-PAC.h"
 #include "moonsound/MoonSound.h"
 #include "msx_audio/MSX-AUDIO.h"
@@ -48,6 +49,7 @@ void msx_devices_probe(MSX_DEVICES_AVAILABILITY * const availability)
   PROBE_DEVICE_ENTRY devices[] =
   {
     { darky_present, &availability->darky_available },
+    { makoto_present, &availability->makoto_available },
     { midi_pac_present, &availability->midi_pac_available },
     { moonsound_present, &availability->moonsound_available },
     { msx_audio_present, &availability->msx_audio_available },
@@ -83,6 +85,7 @@ void msx_devices_reset(MSX_DEVICES_AVAILABILITY * const availability)
   RESET_DEVICE_ENTRY devices[] =
   {
     { darky_reset, &availability->darky_available },
+    { makoto_reset, &availability->makoto_available },
     { midi_pac_reset, &availability->midi_pac_available },
     { moonsound_reset, &availability->moonsound_available },
     { msx_audio_reset, &availability->msx_audio_available },

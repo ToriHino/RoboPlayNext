@@ -8,6 +8,7 @@
 #include "vis_hooks.h"
  
 #include "moonsound/MoonSound.h"
+#include "moonsound/MoonSound_percussion_to_wave.h"
 #include "msx_music/MSX-MUSIC.h"
 #include "MSX-MUSIC_io.h"
  
@@ -29,10 +30,14 @@ void msx_music_write_register_with_wave(const uint8_t reg, const uint8_t value)
  
   if (reg == OPLL_REG_RHYTHM_MODE)
   {
-    moonsound_write_percussion_to_wave(value);
+    moonsound_write_percussion_to_wave_stub(value);
   }
   else
   {
     msx_music_write_register_internal(reg, value);
+    if (reg >= OPLL_REG_VOLUME_BASE + 6 && reg <= OPLL_REG_VOLUME_BASE + 8)
+    {
+      moonsound_percussion_to_wave_volume_stub(reg, value);
+    }
   }
 }

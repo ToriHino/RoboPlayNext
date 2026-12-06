@@ -1,8 +1,10 @@
 #include "player_interface.h"
 
 #include "darky/Darky.h"
+#include "makoto/Makoto.h"
 #include "midi_pac/MIDI-PAC.h"
 #include "moonsound/MoonSound.h"
+#include "moonsound/MoonSound_percussion_to_wave.h"
 #include "msx_audio/MSX-AUDIO.h"
 #include "msx_midi/MSX-MIDI.h"
 #include "msx_music/MSX-MUSIC.h"
@@ -477,6 +479,13 @@ static void player_host_bind_psg(const PSG_BACKEND backend)
     g_player_interface->write_psg_register_1 = darky_epsg2_write_register;
     g_player_interface->read_psg_register_1 = darky_epsg2_read_register;
   }
+  else if(backend == PSG_BACKEND_MAKOTO)
+  {
+    g_player_interface->write_psg_register = makoto_write_ssg_register;
+    g_player_interface->read_psg_register = makoto_read_ssg_register;
+    g_player_interface->write_psg_register_1 = stub_write_register;
+    g_player_interface->read_psg_register_1 = stub_read_register;
+  }
   else
   {
     g_player_interface->write_psg_register = stub_write_register;
@@ -509,6 +518,7 @@ static void player_host_bind_backends(void)
 static void player_host_fill_device_flags(PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags)
 {
   flags->darky_available = g_msx_devices_availability.darky_available;
+  flags->makoto_available = g_msx_devices_availability.makoto_available;
   flags->msx_audio_available = g_msx_devices_availability.msx_audio_available;
   flags->moonsound_available = g_msx_devices_availability.moonsound_available;
   flags->msx_midi_available = g_msx_devices_availability.msx_midi_available;

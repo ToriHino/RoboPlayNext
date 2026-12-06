@@ -130,6 +130,10 @@ static void player_host_select_psg_backend(const AUDIO_TYPE type, const PLAYER_H
   {
     selection->psg_backend = PSG_BACKEND_DARKY;
   }
+  else if (type == AUDIO_TYPE_PSG && flags->makoto_available)
+  {
+    selection->psg_backend = PSG_BACKEND_MAKOTO;
+  }
   else
   {
     // Since PSG is always present and second PSG not always detectable, do not use the PSG flags

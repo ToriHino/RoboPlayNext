@@ -66,10 +66,6 @@ void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size);
 
 void moonsound_stereo_init(void);
 void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value);
-
-void moonsound_percussion_to_wave_init(void);
-void moonsound_write_percussion_to_wave(const uint8_t drums);
-
 void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value);
 
 void moonsound_adpcm_reset(void);
