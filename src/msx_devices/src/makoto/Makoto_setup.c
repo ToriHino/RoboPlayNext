@@ -1,8 +1,6 @@
 /*
  * Makoto_setup.c - Detection entry point and YM2608 initialization.
  *
- * Kept separate from Makoto.c to match the RoboPlay MoonSound layout.
- *
  * Uses makoto_write_register_internal() so the reset can program the timer
  * and IRQ registers that the public write path blocks.
  */
@@ -59,4 +57,27 @@ void makoto_reset(void)
 
   /* Reset the ADPCM playback/recording engine. */
   makoto_write_register_internal(MAKOTO_BANK_1, 0x00, 0x01);
+}
+
+/*
+ * Called by the host each time a player declares AUDIO_TYPE_OPNA.
+ *
+ * FM output of the YM2608 is only audible when the L/R bits of the pan registers
+ * (0xB4-0xB6, both banks) are set. OPN logs never write these registers, and OPNA
+ * logs that care about panning overwrite them, so set both outputs on first.
+ */
+void makoto_init_pan(void)
+{
+  uint8_t reg;
+
+  if (!makoto_is_available())
+  {
+    return;
+  }
+
+  for (reg = 0xB4; reg <= 0xB6; reg++)
+  {
+    makoto_write_register_internal(MAKOTO_BANK_0, reg, 0xC0);
+    makoto_write_register_internal(MAKOTO_BANK_1, reg, 0xC0);
+  }
 }

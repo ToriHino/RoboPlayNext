@@ -118,6 +118,7 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   ADPCM_BACKEND adpcm_backend;
   MIDI_BACKEND midi_backend;
   OPM_BACKEND opm_backend;
+  OPNA_BACKEND opna_backend;
   PSG_BACKEND psg_backend;
   SAA1099_BACKEND saa1099_backend;
   SCC_BACKEND scc_backend;

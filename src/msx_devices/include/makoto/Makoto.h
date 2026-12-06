@@ -54,9 +54,8 @@ bool makoto_is_available(void);
 /* Stop voices and put the sound generators into a quiet initial state. */
 void makoto_reset(void);
 
-/* ------------------------------------------------------------------ */
-/* Low-level register access                                          */
-/* ------------------------------------------------------------------ */
+/* Initialize the Makoto pan bits to a default state. */
+void makoto_init_pan(void);
 
 /*
  * Write a YM2608 register.

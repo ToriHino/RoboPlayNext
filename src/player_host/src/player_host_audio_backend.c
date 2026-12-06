@@ -124,6 +124,11 @@ static void player_host_select_opm_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS 
   selection->opm_backend = flags->sfg_available ? OPM_BACKEND_SFG : OPM_BACKEND_NONE;
 }
 
+static void player_host_select_opna_backend(const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
+{
+  selection->opna_backend = flags->makoto_available ? OPNA_BACKEND_MAKOTO : OPNA_BACKEND_NONE;
+}
+
 static void player_host_select_psg_backend(const AUDIO_TYPE type, const PLAYER_HOST_AUDIO_DEVICE_FLAGS * const flags, PLAYER_HOST_AUDIO_SELECTION * const selection)
 {
   if (flags->darky_available)
@@ -265,6 +270,9 @@ void player_host_audio_configure_backend(const AUDIO_TYPE type, const PLAYER_HOS
       break;
     case AUDIO_TYPE_OPM:
       player_host_select_opm_backend(flags, selection);
+      break;
+    case AUDIO_TYPE_OPNA:
+      player_host_select_opna_backend(flags, selection);
       break;
     case AUDIO_TYPE_PSG:
     case AUDIO_TYPE_PSG_DUAL:

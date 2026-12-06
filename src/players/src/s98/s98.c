@@ -439,18 +439,10 @@ static void s98_write(uint8_t device, uint8_t port, uint8_t reg, uint8_t val)
       else
         OPL_2_WRITE(reg, val);
       break;
-    // case S98_TARGET_OPNA:
-    //   /* Port = OPNA bank. The SSG (registers 0x00-0x0F) lives in bank 0 */
-    //   if(port == 0)
-    //   {
-    //     /* Keep captured timers and IRQs from running on the host */
-    //     if(reg >= 0x24 && reg <= 0x26)      /* timer A/B values */
-    //       break;
-    //     if(reg == 0x27)      val &= 0xC0;   /* keep channel 3 mode, drop timer control */
-    //     else if(reg == 0x29) val &= 0x80;   /* keep OPNA mode, drop IRQ enables */
-    //   }
-    //   OPNA_WRITE(port, reg, val);
-    //   break;
+    case S98_TARGET_OPNA:
+      /* Port = OPNA bank. The SSG (registers 0x00-0x0F) lives in bank 0 */
+      OPNA_WRITE(port, reg, val);
+      break;
     default:
       break;
   }
