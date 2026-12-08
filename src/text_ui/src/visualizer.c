@@ -140,6 +140,7 @@ void vis_reset(void)
   vis_saa_reset();
   vis_sid_reset();
   vis_midi_reset();
+  vis_opna_reset();
 
   /* Bars may still be on screen: let the next tick clear them */
   g_vis_idle = 0;
@@ -231,6 +232,9 @@ void vis_replay(void)
       case VIS_T_SID:   vis_sid  (reg, val);    break;
       case VIS_T_ADPCM: vis_adpcm(reg, val);    break;
       case VIS_T_MIDI:  vis_midi (reg);         break;
+      case VIS_T_OPNA0: vis_opna (0, reg, val); break;
+      case VIS_T_OPNA1: vis_opna (1, reg, val); break;
+
       default: break;
     }
   }

@@ -28,7 +28,8 @@ enum
   VIS_SAA_BASE   = VIS_SCC_BASE   + 5,   /* 6 SoundStar channels */
   VIS_SID_BASE   = VIS_SAA_BASE   + 6,   /* 3 voices per SID bank */
   VIS_ADPCM_BASE = VIS_SID_BASE   + 6,   /* 1 MSX-AUDIO ADPCM */
-  VIS_MIDI_BASE  = VIS_ADPCM_BASE + 1,   /* 16 MIDI */
+  VIS_OPNA_BASE  = VIS_ADPCM_BASE + 1,   /* 16: 6 FM, 3 SSG, 6 rhythm (ADPCM-A), 1 ADPCM-B */
+  VIS_MIDI_BASE  = VIS_OPNA_BASE  + 16,  /* 16 MIDI */
   VIS_MAX_CH     = VIS_MIDI_BASE  + 16
 };
 
