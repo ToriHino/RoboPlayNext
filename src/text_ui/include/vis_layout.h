@@ -21,7 +21,8 @@ enum
   VIS_LBL_SAA,
   VIS_LBL_SID,
   VIS_LBL_ADPCM,
-  VIS_LBL_MIDI
+  VIS_LBL_MIDI,
+  VIS_LBL_OPNA
 };
 
 /* Fills `layout` with one vis_group_t per active audio backend and returns the group count.

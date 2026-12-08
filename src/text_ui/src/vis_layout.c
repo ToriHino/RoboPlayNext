@@ -74,6 +74,15 @@ uint8_t vis_build_layout(vis_group_t *layout)
       vis_has_type(AUDIO_TYPE_OPM))
     vis_add_group(layout, &count, VIS_OPM_BASE, 8, VIS_DITHER, "OPM", VIS_LBL_OPM);
 
+  if (g_audio_selection.opna_backend != OPNA_BACKEND_NONE &&
+      vis_has_type(AUDIO_TYPE_OPNA))
+  {
+    /* 6 FM, 3 SSG, then 6 rhythm (ADPCM-A) + 1 ADPCM-B in one group */
+    vis_add_group(layout, &count, VIS_OPNA_BASE,     6, VIS_DITHER, "OPN FM ", VIS_LBL_OPNA);
+    vis_add_group(layout, &count, VIS_OPNA_BASE + 6, 3, VIS_SOLID,  "SSG",     VIS_LBL_OPNA);
+    vis_add_group(layout, &count, VIS_OPNA_BASE + 9, 7, VIS_HOLLOW, "RHY+PCM", VIS_LBL_OPNA);
+  }
+ 
   if (g_audio_selection.opl_backend == OPL_BACKEND_MOONSOUND &&
       vis_has_type(AUDIO_TYPE_OPL4_WAVE))
     vis_add_group(layout, &count, VIS_OPL4W_BASE, 24, VIS_SOLID, "OPL4 WAVE", VIS_LBL_OPL4W);
