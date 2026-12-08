@@ -10,6 +10,8 @@
  *   0x17: ADPCM and FM data (bank 1)
  */
 
+#include "vis_hooks.h"
+
 #include "makoto/Makoto.h"
 
 static bool g_makoto_available = false;
@@ -175,7 +177,17 @@ void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t 
     return;
   }
 
-  makoto_write_register_internal(bank, reg, filtered);
+  /* Visualizer: the mask and register filter are in the macros */
+  if (bank == MAKOTO_BANK_0)
+  {
+    VIS_OPNA0(reg, filtered);
+  }
+  else
+  {
+    VIS_OPNA1(reg, filtered);
+  }
+
+  makoto_write_register_internal(bank, reg, filtered);  
 }
 
 uint8_t makoto_read_ssg_register(const uint8_t reg)

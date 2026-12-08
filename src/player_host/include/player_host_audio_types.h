@@ -125,7 +125,6 @@ typedef struct PLAYER_HOST_AUDIO_SELECTION
   SID_BACKEND sid_backend;
   uint8_t opl_mode;
   bool set_opl_mode;
-  uint16_t expected_devices;
   uint32_t declared_types;    /* bit n is set when the player declares AUDIO_TYPE n */
   bool opl2_stereo_converted; /* Player declared OPL2 and the host converted it to dual OPL2 */
 } PLAYER_HOST_AUDIO_SELECTION;

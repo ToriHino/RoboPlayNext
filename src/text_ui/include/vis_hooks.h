@@ -34,6 +34,10 @@
 #define VIS_F_SID(r)         (((r) <= 0x18 && g_vis_f_sid_tab[(r)]) || \
                               ((r) >= 0x20 && (r) <= 0x38 && g_vis_f_sid_tab[(r) - 0x20]))
 #define VIS_F_MIDI(b)        ((b) < 0xF8)
+#define VIS_F_OPNA0(r)       (((r) >= 0x07 && (r) <= 0x0A) || (r) == 0x10 || ((r) >= 0x18 && (r) <= 0x1D) || \
+                              (r) == 0x28 || ((r) >= 0x40 && (r) <= 0x4E) || ((r) >= 0xB0 && (r) <= 0xB2))
+#define VIS_F_OPNA1(r)       ((r) == 0x00 || (r) == 0x0B || ((r) >= 0x40 && (r) <= 0x4E) || \
+                              ((r) >= 0xB0 && (r) <= 0xB2))
 
 /* ---- the hooks (page 1) ---- */
 void vis_opl  (uint8_t array, uint8_t reg, uint8_t val);   /* OPL2/OPL3/OPL4 FM, array 0 or 1 */
@@ -46,6 +50,7 @@ void vis_saa  (uint8_t reg, uint8_t val);                  /* SoundStar SAA1099 
 void vis_sid  (uint8_t reg, uint8_t val);                  /* SID (reg = 0..24) */
 void vis_adpcm(uint8_t reg, uint8_t val);                  /* MSX-AUDIO ADPCM */
 void vis_midi (uint8_t reg);                               /* MIDI */
+void vis_opna (uint8_t bank, uint8_t reg, uint8_t val);    /* YM2608 FM, SSG, rhythm, ADPCM-B; bank 0 or 1 */
 
 /* ---- the macros for the resident driver wrappers ---- */
 #define VIS_OPL0(reg, val)         do { if ((g_vis_log_mask & VIS_M_OPL) && VIS_F_OPL0(reg)) \
@@ -73,7 +78,11 @@ void vis_midi (uint8_t reg);                               /* MIDI */
                                         vis_log_push((reg), VIS_TV(VIS_T_ADPCM, val)); } while (0)
 #define VIS_MIDI(byte)             do { if ((g_vis_log_mask & VIS_M_MIDI) && VIS_F_MIDI(byte)) \
                                         vis_log_push((byte), VIS_TV(VIS_T_MIDI, 0)); } while (0)
-
+#define VIS_OPNA0(reg, val)        do { if ((g_vis_log_mask & VIS_M_OPNA) && VIS_F_OPNA0(reg)) \
+                                        vis_log_push((reg), VIS_TV(VIS_T_OPNA0, val)); } while (0)
+#define VIS_OPNA1(reg, val)        do { if ((g_vis_log_mask & VIS_M_OPNA) && VIS_F_OPNA1(reg)) \
+                                        vis_log_push((reg), VIS_TV(VIS_T_OPNA1, val)); } while (0)
+                                        
 /* per-chip state resets, called from vis_hook_reset() (page 1) */
 void vis_opl_reset  (void);
 void vis_opm_reset  (void);
@@ -84,5 +93,6 @@ void vis_opl4w_reset(void);
 void vis_saa_reset  (void);
 void vis_sid_reset  (void);
 void vis_midi_reset (void);
+void vis_opna_reset (void);
 
 #endif /* __VIS_HOOKS_H */

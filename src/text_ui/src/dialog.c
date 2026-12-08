@@ -180,26 +180,6 @@ static const DIALOG_USED_RULE dialog_used_rules[] =
 
 #define DIALOG_USED_RULE_COUNT	(sizeof(dialog_used_rules) / sizeof(dialog_used_rules[0]))
 
-typedef struct
-{
-  uint8_t device;
-  uint16_t expected_device;
-} DIALOG_EXPECTED_DEVICE_RULE;
-
-static const DIALOG_EXPECTED_DEVICE_RULE dialog_expected_device_rules[] =
-{
-  { DIALOG_DEVICE_MSX_AUDIO, PLAYER_HOST_AUDIO_EXPECT_MSX_AUDIO },
-  { DIALOG_DEVICE_MOONSOUND, PLAYER_HOST_AUDIO_EXPECT_MOONSOUND },
-  { DIALOG_DEVICE_MSX_MIDI, PLAYER_HOST_AUDIO_EXPECT_MSX_MIDI },
-  { DIALOG_DEVICE_MSX_MUSIC, PLAYER_HOST_AUDIO_EXPECT_MSX_MUSIC },
-  { DIALOG_DEVICE_SFG, PLAYER_HOST_AUDIO_EXPECT_SFG },
-  { DIALOG_DEVICE_SOUNDSTAR, PLAYER_HOST_AUDIO_EXPECT_SOUNDSTAR },
-  { DIALOG_DEVICE_SCC, PLAYER_HOST_AUDIO_EXPECT_SCC },
-  { DIALOG_DEVICE_PLAYSONIQ, PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ }
-};
-
-#define DIALOG_EXPECTED_DEVICE_RULE_COUNT (sizeof(dialog_expected_device_rules) / sizeof(dialog_expected_device_rules[0]))
-
 /* ------------------------------------------------------------------ */
 static const char *dialog_save_and_apply_start_location(void)
 {
@@ -710,17 +690,6 @@ void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selectio
       dialog_highlight_device(rule->device);
     }
   }
-
-  // TODO: what about 'missing expected'
-  // for (i = 0; i < DIALOG_EXPECTED_DEVICE_RULE_COUNT; i++)
-  // {
-  // 	const DIALOG_EXPECTED_DEVICE_RULE *rule = &dialog_expected_device_rules[i];
-
-  // 	if (selection->expected_devices & rule->expected_device)
-  // 	{
-  // 		dialog_highlight_device(rule->device);
-  // 	}
-  // }
 }
 
 /* ------------------------------------------------------------------ */

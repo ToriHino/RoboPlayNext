@@ -25,6 +25,7 @@
 #define VIS_M_SID    0x80
 #define VIS_M_ADPCM  0x100
 #define VIS_M_MIDI   0x200
+#define VIS_M_OPNA   0x400
 
 #define VIS_TV(tag, val)  ((uint16_t)(((uint16_t)(tag) << 8) | (uint8_t)(val)))
 
@@ -33,7 +34,7 @@ enum
 {
   VIS_T_OPL0, VIS_T_OPL1, VIS_T_OPLL, VIS_T_OPM, VIS_T_OPL4W,
   VIS_T_PSG0, VIS_T_PSG1, VIS_T_SCC, VIS_T_SAA, VIS_T_SID, VIS_T_ADPCM,
-  VIS_T_MIDI
+  VIS_T_MIDI, VIS_T_OPNA0, VIS_T_OPNA1
 };
 
 extern const uint8_t g_vis_f_sid_tab[25];                              /* register filter of the SID hook, see VIS_F_SID */

@@ -69,7 +69,6 @@ void player_host_audio_reset(void)
   g_audio_selection.sid_backend = SID_BACKEND_NONE;
   g_audio_selection.opl_mode = OPL_MODE_OPL4;
   g_audio_selection.set_opl_mode = false;
-  g_audio_selection.expected_devices = 0;
   g_audio_selection.declared_types = 0;
   g_audio_selection.opl2_stereo_converted = false;
 
