@@ -24,11 +24,134 @@ The build places `ROBOPLAY.COM` under `msx/` and player modules under
 `msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI).
 Copy those files to an MSX-DOS2 system and run `ROBOPLAY`.
 
-The current player modules cover: AMD, ASC, D00, DRO, ETC, HSC, IMF, IMS, MBM,
-MDX, MFM, MID, MOD, MWM, MUS, PRO, PT3, RAD, RAW, ROL, S98, SA2, SBM, SNG,
-SOP, SSY, TFC, VGM, and ZSM. `.MUS` files are dispatched to the FAC or SID
-player based on the file contents. The external MIDI player is selected for
-`.MID` when `ExternalMIDI=1`.
+The supported music formats are grouped below by their primary playback
+hardware. Some formats can also be played through another device by conversion
+or by selecting an original-hardware player. Companion sample files are listed
+separately; they are data used by a music player, not standalone songs.
+
+## Supported music formats by audio chip
+
+### OPL4 — MoonSound
+
+| Extension | Format |
+| --- | --- |
+| `.AMD` | AMUSiC Adlib Tracker modules. |
+| `.D00` | EdLib packed AdLib modules. |
+| `.DRO` | DOSBox Raw OPL register logs (versions 0.1 and 2.0). |
+| `.HSC` | HSC AdLib Composer songs. |
+| `.IMF` | id Software Music Format register streams. `.WLF` is also accepted as an IMF variant with 700 Hz replay. |
+| `.IMS` | Iyagi Music Sound modules. |
+| `.MBM` | MoonBlaster 1.4 songs; supports PSG drums and ADPCM sample data. |
+| `.MFM` | MoonBlaster for MoonSound FM; supports USER, EDIT and RAW companion data. |
+| `.MID` | Standard MIDI Files, rendered using OPL4 wavetable or FM. |
+| `.MOD` | Amiga ProTracker modules (up to 24 channels). |
+| `.MWM` | MoonBlaster for MoonSound Wave; supports USER and EDIT companion data. |
+| `.PRO` | Tyfoon Pro-Tracker songs. |
+| `.RAD` | Reality AdLib Tracker 1.x and 2.x modules. |
+| `.RAW` | Rdos AdLib Capture register data. |
+| `.ROL` | AdLib Visual Composer songs. |
+| `.SA2` | Surprise! Adlib Tracker v2 modules (supported file versions 8 and 9). |
+| `.SOP` | Note OPL3 Music Sequencer songs. |
+| `.SSY` | Petscii Robots AdLib music (commonly distributed as `.ADL`). |
+| `.VGM` | Video Game Music register logs. |
+| `.ZSM` | Commander X16 ZSM music; its VERA PSG part is rendered through OPL4. |
+
+### MSX-AUDIO — Y8950 / OPL1
+
+| Extension | Format |
+| --- | --- |
+| `.MBM` | MoonBlaster 1.4 songs using the original MSX-AUDIO hardware. |
+| `.MUS` | FAC SoundTracker 1.0, 2.0 and PRO songs using the original MSX-AUDIO hardware. |
+
+### MSX-MUSIC — YM2413 / OPLL
+
+| Extension | Format |
+| --- | --- |
+| `.PRO` | Tyfoon Pro-Tracker songs using the original MSX-MUSIC hardware. |
+
+### OPN — YM2203 (Makoto)
+
+| Extension | Format |
+| --- | --- |
+| `.M` | PMD compiled music data intended primarily for OPN/YM2203. |
+| `.OPI` | FMP music data for OPN/YM2203. |
+| `.OZI` | FMP music data configured for PPZ/PPZ8 PCM playback; used with OPN as well as OPNA setups. |
+
+### OPNA — YM2608 (Makoto)
+
+| Extension | Format |
+| --- | --- |
+| `.M2` | PMD compiled music data for OPNA/YM2608 (PMDB2 configuration). |
+| `.OVI` | FMP music data for OPNA/YM2608, using its ADPCM capability. |
+| `.OZI` | FMP music data configured for PPZ/PPZ8 PCM playback on an OPNA setup. |
+
+PMD has other related variants, including `.MZ` (PMDPPZ) and `.M86`
+(PMD86/86-PCM). These are part of the wider PMD format family but are not
+listed as separate RoboPlay player modules in the current module list above.
+
+#### OPN/OPNA companion sample files
+
+These extensions identify sample banks referenced by some PMD/FMP songs. They
+are not music files and are not selected as player modules on their own. This
+is a reference to the wider PMD/FMP file ecosystem; the current RoboPlay player
+list does not by itself guarantee that every player variant loads every sample
+type listed here.
+
+| Extension | Sample data | Typical use |
+| --- | --- | --- |
+| `.PVI` | ADPCM-origin sample data; can also be used as PCM data by PPZ8. | FMP ADPCM on OPNA, PMDB2, or PPZ/PPZ8 sample playback. The interpretation depends on the driver configuration. |
+| `.PPC` | 4-bit ADPCM sample data. | PMDB2 playback through the OPNA ADPCM-B channel. |
+| `.PZI` | 8-bit PCM sample data for PPZ8. | PMDPPZ and FMP PPZ/PPZ8 playback. |
+| `.PPS` | SSGPCM sample data. | PPSDRV/PDR playback through SSG channels; separate from OPNA ADPCM-B. |
+| `.P86` | 8-bit PCM sample data for the PC-9801-86 PCM system. | PMD86/P86DRV; requires the corresponding 86-board playback environment. |
+
+`.PVI` is context-dependent: it is associated with OPNA ADPCM in some
+configurations and can also supply PCM samples to PPZ8. Do not infer the
+playback engine from the extension alone.
+
+### OPM — YM2151 (SFG-01 / SFG-05)
+
+| Extension | Format |
+| --- | --- |
+| `.MDX` | MXDRV music format for the Sharp X68000. |
+| `.TFC` | TurboSound FM compiled music; originally targets two YM2203 chips. |
+| `.ZSM` | Commander X16 ZSM music (the VERA PSG portion is handled through OPL4 in this player). |
+
+### PSG — AY-3-8910
+
+| Extension | Format |
+| --- | --- |
+| `.ASC` | ASC Sound Master for the ZX Spectrum (versions 0.xx and 1.xx). |
+| `.PT3` | ProTracker 3 / Vortex Tracker II modules (three-channel and supported six-channel playback). |
+
+### Darky — dual AY-8930 ePSG
+
+`.PT3` is also supported with six-channel playback distributed across the
+left, middle and right stereo positions. Darky can replace the regular PSG
+output path.
+
+### SCC — Konami K051649
+
+| Extension | Format |
+| --- | --- |
+| `.SBM` | SCC Blaffer NT songs, including PSG drums. |
+| `.SNG` | SCC Musixx songs. |
+
+### SoundStar — SAA1099
+
+| Extension | Format |
+| --- | --- |
+| `.ETC` | E-Tracker compiled songs. The player also accepts `.COP` and `.SAA` files, with or without embedded player code. |
+
+### External MIDI
+
+| Extension | Format |
+| --- | --- |
+| `.MID` | Standard MIDI File sent to external MIDI hardware when `ExternalMIDI=1` selects `MID_EXT.PLY`. |
+
+`.MUS` is content-detected and dispatched to the FAC or SID player as
+appropriate. The `.M3U` extension is used for playlists, not as a music
+format/player module.
 
 ## Audio chips and MSX hardware
 
@@ -46,6 +169,7 @@ used devices in the UI.
 | OPLL | MSX-MUSIC | Uses the detected MSX-MUSIC OPLL. `PreferExternalOPLL` changes which slot locations are searched first. |
 | OPM | SFG-01/05 | Uses the OPM chip on an SFG device. |
 | ADPCM | MSX-AUDIO; MoonSound fallback | Prefers MSX-AUDIO, then uses MoonSound if available. |
+| OPN / OPNA | Makoto | Uses the Makoto sound card. |
 | MIDI | MSX-MIDI, MIDI-PAC, Music Module | Uses the first available backend in that order. `ExternalMIDI` selects the separate external-MIDI player for Standard MIDI files. |
 | SAA1099 | SoundStar | Uses the SoundStar sound card. |
 | SCC | Konami SCC | Uses the detected SCC device. |
