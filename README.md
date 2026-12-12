@@ -22,7 +22,8 @@ make
 
 The build places `ROBOPLAY.COM` under `msx/` and player modules under
 `msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI).
-Copy those files to an MSX-DOS2 system and run `ROBOPLAY`.
+Next to that, also additional data files are placed under `msx/DATA/`
+Copy all contents of the `msx` folder to an MSX-DOS2 system and run `ROBOPLAY`.
 
 The supported music formats are grouped below by their primary playback
 hardware. Some formats can also be played through another device by conversion
