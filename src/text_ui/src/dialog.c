@@ -22,7 +22,7 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-#define PROGRAM_VERSION		"3.0 RC2"
+#define PROGRAM_VERSION		"3.0 RC3"
 #define YEAR "2026"
 
 #define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
