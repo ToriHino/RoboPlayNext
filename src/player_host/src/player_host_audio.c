@@ -507,13 +507,6 @@ static void player_host_bind_psg(const PSG_BACKEND backend)
     g_player_interface->write_psg_register_1 = darky_epsg2_write_register;
     g_player_interface->read_psg_register_1 = darky_epsg2_read_register;
   }
-  else if(backend == PSG_BACKEND_MAKOTO)
-  {
-    g_player_interface->write_psg_register = makoto_write_ssg_register;
-    g_player_interface->read_psg_register = makoto_read_ssg_register;
-    g_player_interface->write_psg_register_1 = stub_write_register;
-    g_player_interface->read_psg_register_1 = stub_read_register;
-  }
   else
   {
     g_player_interface->write_psg_register = stub_write_register;
