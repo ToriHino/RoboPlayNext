@@ -57,7 +57,7 @@ typedef struct
   /* -------------------------------------------------------------------------
    * Player identification and version
    * ---------------------------------------------------------------------- */
-  const char signature[10]; // Always "ROBOPLAYER" in ASCII
+  const char signature[10];       // Always "ROBOPLAYER" in ASCII
   const uint8_t major_version;
   const uint8_t minor_version;
 
@@ -68,30 +68,30 @@ typedef struct
   /*
    * Get descriptive information about the loaded player
    */
-  const char *get_player_info(void);
+  const char * (*get_player_info)(void);
 
   /*
    * Get the song tile of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  const char *get_song_title(void);
+  const char * (*get_song_title)(void);
 
   /*
    * Get the song author of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  const char *get_song_author(void);
+  const char * (*get_song_author)(void);
 
   /*
    * Get additional description of the song currently loaded. When the music format does not
    * support meta data, the player can fill in additional data or returns a '-' string.
    */
-  const char *get_song_description(void);
+  const char * (*get_song_description)(void);
 
   /*
    * Returns the number of subsongs
    */
-  uint8_t get_subsongs(void);
+  uint8_t (*get_subsongs)(void);
 
   /*
    * Get the playback refresh rate required by the player.
@@ -284,23 +284,23 @@ typedef struct
   void (*write_opll_fm_register)(const uint8_t reg, const uint8_t value);
 
   /* -------------------------------------------------------------------------
-   * ADPCM support
+   * OPL ADPCM support
    * ---------------------------------------------------------------------- */
 
   /*
-   * Writes an ADPCM control/data register.
+   * Writes an OPL ADPCM control/data register.
    */
-  void (*write_adpcm_register)(const uint8_t reg, const uint8_t value);
+  void (*write_opl_adpcm_register)(const uint8_t reg, const uint8_t value);
 
   /*
-   * Writes ADPCM sample data.
+   * Writes OPL ADPCM sample data.
    */
-  void (*write_adpcm_data)(const uint8_t* const data, const uint16_t size);
+  void (*write_opl_adpcm_data)(const uint8_t* const data, const uint16_t size);
 
   /*
-   * List of start/stop addresses for each ADPCM sample
+   * List of start/stop addresses for each OPL ADPCM sample
    */
-  void (*set_adpcm_sample_table)(const uint16_t *start_stop, uint8_t count);
+  void (*set_opl_adpcm_sample_table)(const uint16_t *start_stop, uint8_t count);
 
 
   /* -------------------------------------------------------------------------
@@ -360,7 +360,7 @@ typedef struct
   /*
    * Reads an OPNA SSG register.
    */
-  uint8_t read_opna_ssg_register(const uint8_t reg);
+  uint8_t (*read_opna_ssg_register)(const uint8_t reg);
 
   /* -------------------------------------------------------------------------
    * PSG support
@@ -450,14 +450,15 @@ typedef struct
 static PLAYER_INTERFACE * const g_player_interface = (PLAYER_INTERFACE *)PLAYER_BASE_ADDRESS;
 
 // Convenience macro's
-#define OPL_1_WRITE(reg, val)  g_player_interface->write_opl_fm_register((reg), (val))
-#define OPL_2_WRITE(reg, val)  g_player_interface->write_opl_fm_register_1((reg), (val))
-#define OPL_WAVE_WRITE(reg, val) g_player_interface->write_opl_wave_register((reg), (val))
-#define ADPCM_WRITE(reg, val)  g_player_interface->write_adpcm_register((reg), (val))
-#define OPM_WRITE(reg, val)    g_player_interface->write_opm_register((reg), (val))
-#define SCC_WRITE(reg, val)    g_player_interface->write_scc_register((reg), (val))
-#define PSG_1_WRITE(reg, val)  g_player_interface->write_psg_register((reg), (val))
-#define PSG_2_WRITE(reg, val)  g_player_interface->write_psg_register_1((reg), (val))
-#define OPLL_WRITE(reg, val)   g_player_interface->write_opll_fm_register((reg), (val))
+#define OPL_1_WRITE(reg, val)      g_player_interface->write_opl_fm_register((reg), (val))
+#define OPL_2_WRITE(reg, val)      g_player_interface->write_opl_fm_register_1((reg), (val))
+#define OPL_WAVE_WRITE(reg, val)   g_player_interface->write_opl_wave_register((reg), (val))
+#define OPL_ADPCM_WRITE(reg, val)  g_player_interface->write_opl_adpcm_register((reg), (val))
+#define OPLL_WRITE(reg, val)       g_player_interface->write_opll_fm_register((reg), (val))
+#define OPM_WRITE(reg, val)        g_player_interface->write_opm_register((reg), (val))
+#define OPNA_WRITE(bank, reg, val) g_player_interface->write_opna_register((bank), (reg), (val))
+#define SCC_WRITE(reg, val)        g_player_interface->write_scc_register((reg), (val))
+#define PSG_1_WRITE(reg, val)      g_player_interface->write_psg_register((reg), (val))
+#define PSG_2_WRITE(reg, val)      g_player_interface->write_psg_register_1((reg), (val))
 
 #endif /* __PLAYER_INTERFACE_H */

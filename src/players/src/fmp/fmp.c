@@ -102,20 +102,6 @@ uint8_t get_subsongs(void)
   return result.value;
 }
 
-/* Octave and semitone of a note, without a division */
-static uint8_t split_note(uint8_t note, uint8_t *semitone)
-{
-  uint8_t octave = 0;
-
-  while(note >= 12)
-  {
-    note -= 12;
-    octave++;
-  }
-  *semitone = note;
-  return octave;
-}
-
 /* =========================================================
  * Player interface: load
  *
@@ -367,6 +353,20 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
+ /* Octave and semitone of a note, without a division */
+static uint8_t split_note(uint8_t note, uint8_t *semitone)
+{
+  uint8_t octave = 0;
+
+  while(note >= 12)
+  {
+    note -= 12;
+    octave++;
+  }
+  *semitone = note;
+  return octave;
+}
+
 /* =========================================================
  * Song data access (positions are file positions)
  * ========================================================= */
@@ -434,11 +434,9 @@ static uint8_t load8_rhythm(FMP_PART *p)
 
 static void read_table(const uint16_t first, const uint8_t count, uint16_t *dest)
 {
-  uint8_t i;
-  for(i = 0; i < count; i++)
+  for(uint8_t i = 0; i < count; i++)
     dest[i] = read_word(first + i * 2);
 }
-
 
 /* =========================================================
  * Register access
@@ -555,12 +553,6 @@ static void fm_update_slot_vol(const FMP_PART *p)
     fm_write(p, 0x40 + 4 * s, svol);
   }
 }
-
-/* ((volume - 1) << 8) / volume for volume 1-16 */
-static const uint8_t ssg_vol_table[16] =
-{
-  0, 128, 170, 192, 204, 213, 219, 224, 227, 230, 232, 234, 236, 237, 238, 240
-};
 
 static void ssg_vol(FMP_PART *p)
 {

@@ -340,6 +340,10 @@ static uint16_t div_rem(uint16_t n, const uint8_t d, uint8_t *rem)
   return q;
 }
 
+/* =========================================================
+ * Register access
+ * ========================================================= */
+
 static void fm_write(const PMD_PART *part, const uint8_t reg, const uint8_t value)
 {
   OPNA_WRITE(part->bank, reg + part->ch, value);

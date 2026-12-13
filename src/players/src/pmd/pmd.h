@@ -22,8 +22,6 @@
 #define PMD_DEFAULT_TB    200
 #define PMD_MAX_STEPS     2048    /* commands per part per tick, loop-without-notes guard */
 #define PMD_RHYTHM_STACK  1       /* nested rhythm subroutine depth */
- 
-#define OPNA_WRITE(bank, reg, val) g_player_interface->write_opna_register((bank), (reg), (val))
 
 /* F-numbers C..B */
 static const uint16_t fnum[12] =

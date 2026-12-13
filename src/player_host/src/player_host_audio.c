@@ -370,10 +370,10 @@ static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
 {
   if (backend == ADPCM_BACKEND_MSX_AUDIO)
   {
-    g_player_interface->write_adpcm_register = msx_audio_write_adpcm;
-    g_player_interface->write_adpcm_data = msx_audio_write_adpcm_data;
+    g_player_interface->write_opl_adpcm_register = msx_audio_write_adpcm;
+    g_player_interface->write_opl_adpcm_data = msx_audio_write_adpcm_data;
     /* The Y8950 takes start/stop from its registers on every trigger */
-    g_player_interface->set_adpcm_sample_table = stub_adpcm_sample_table;
+    g_player_interface->set_opl_adpcm_sample_table = stub_adpcm_sample_table;
   }
   else if (backend == ADPCM_BACKEND_MOONSOUND)
   {
@@ -390,15 +390,15 @@ static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
       moonsound_set_opl_mode(OPL_MODE_OPL4);
     }
 
-    g_player_interface->write_adpcm_register = moonsound_write_adpcm;
-    g_player_interface->write_adpcm_data = player_host_moonsound_adpcm_write_data;
-    g_player_interface->set_adpcm_sample_table = player_host_moonsound_adpcm_sample_table;
+    g_player_interface->write_opl_adpcm_register = moonsound_write_adpcm;
+    g_player_interface->write_opl_adpcm_data = player_host_moonsound_adpcm_write_data;
+    g_player_interface->set_opl_adpcm_sample_table = player_host_moonsound_adpcm_sample_table;
   }
   else
   {
-    g_player_interface->write_adpcm_register = stub_write_register;
-    g_player_interface->write_adpcm_data = stub_write_data;
-    g_player_interface->set_adpcm_sample_table = stub_adpcm_sample_table;
+    g_player_interface->write_opl_adpcm_register = stub_write_register;
+    g_player_interface->write_opl_adpcm_data = stub_write_data;
+    g_player_interface->set_opl_adpcm_sample_table = stub_adpcm_sample_table;
   }
 }
 

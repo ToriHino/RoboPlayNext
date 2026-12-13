@@ -155,16 +155,16 @@ bool load(const char *file_name)
   g_song_end = (uint8_t *)(SONG_BASE_ADDRESS + song_length);
 
   // Reset ADPCM
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
   // Set sample RAM address
-  ADPCM_WRITE(0x09, 0x00);
-  ADPCM_WRITE(0x0a, 0x00);
-  ADPCM_WRITE(0x0b, 0xff);
-  ADPCM_WRITE(0x0c, 0x1f);
+  OPL_ADPCM_WRITE(0x09, 0x00);
+  OPL_ADPCM_WRITE(0x0a, 0x00);
+  OPL_ADPCM_WRITE(0x0b, 0xff);
+  OPL_ADPCM_WRITE(0x0c, 0x1f);
 
   // Enable sample RAM write after setting the address; this latches the start address
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, 0x60);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, 0x60);
 
   g_play_samples = false;
   g_play_samples = load_sample_kit(file_name, ".SM1");
@@ -410,14 +410,14 @@ bool load_sample_kit(const char* file_name, const char* extension)
     for(int i = 0; i < 4; i++)
     {
       g_player_interface->file_read((uint8_t *)READ_BUFFER, READ_BUFFER_SIZE);
-      g_player_interface->write_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->write_opl_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
     }
     g_player_interface->file_close();
   }
 
   
   /* Sample block table: {start, stop} Y8950 register values */
-  g_player_interface->set_adpcm_sample_table((const uint16_t *)g_sample_blocks, sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]));
+  g_player_interface->set_opl_adpcm_sample_table((const uint16_t *)g_sample_blocks, sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]));
 
   return result;
 }
@@ -430,18 +430,18 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
   sample_number--;
   frequency--;
 
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
-  ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
-  ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
-  ADPCM_WRITE(0x0b, g_sample_blocks[sample_number].end_address_low);
-  ADPCM_WRITE(0x0c, g_sample_blocks[sample_number].end_address_high);
+  OPL_ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
+  OPL_ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
+  OPL_ADPCM_WRITE(0x0b, g_sample_blocks[sample_number].end_address_low);
+  OPL_ADPCM_WRITE(0x0c, g_sample_blocks[sample_number].end_address_high);
 
-  ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
-  ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
-  ADPCM_WRITE(0x12, volume);
+  OPL_ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
+  OPL_ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
+  OPL_ADPCM_WRITE(0x12, volume);
 
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
 }
 
 void frequency_up(uint8_t channel, uint8_t value)

@@ -143,9 +143,9 @@ void rewind(int8_t subsong)
   OPL_1_WRITE(0xBD, g_mbm_header.sustain & 0xC0);
 
   /* Default sample delta-N (0x51F0) and level, so a sample without frequency / volume has defined values */
-  ADPCM_WRITE(0x10, 0xF0);
-  ADPCM_WRITE(0x11, 0x51);
-  ADPCM_WRITE(0x12, 0xFF);
+  OPL_ADPCM_WRITE(0x10, 0xF0);
+  OPL_ADPCM_WRITE(0x11, 0x51);
+  OPL_ADPCM_WRITE(0x12, 0xFF);
 
   for(uint8_t i = 0; i < STEREO_SETTING_SIZE; i++)
       g_stereo_settings[i] = g_mbm_header.channel_chip_set[i];
@@ -905,13 +905,13 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
 
     if(frequency < sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0]))
     {
-      ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
-      ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
+      OPL_ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
+      OPL_ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
     }
   }
 
   if(volume)
-    ADPCM_WRITE(0x12, (uint8_t)((volume << 1) | 1));
+    OPL_ADPCM_WRITE(0x12, (uint8_t)((volume << 1) | 1));
 
   /* Sample 0 = no new sample, 1 - 14 select a block from the sample kit header */
   if(!sample_number) return;
@@ -919,14 +919,14 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
   sample_number--;
   if(sample_number >= NR_OF_SAMPLE_BLOCKS) return;
 
-  ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
-  ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
+  OPL_ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
+  OPL_ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
 
-  ADPCM_WRITE(0x0b, g_sample_blocks[sample_number].end_address_low);
-  ADPCM_WRITE(0x0c, g_sample_blocks[sample_number].end_address_high);
+  OPL_ADPCM_WRITE(0x0b, g_sample_blocks[sample_number].end_address_low);
+  OPL_ADPCM_WRITE(0x0c, g_sample_blocks[sample_number].end_address_high);
 
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
-  ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+  OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
 }
 
 bool load_sample_kit(const char* file_name)
@@ -970,16 +970,16 @@ bool load_sample_kit(const char* file_name)
     g_player_interface->file_open(sample_kit_name);
 
     // Reset ADPCM
-    ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+    OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
     // Set sample RAM address
-    ADPCM_WRITE(0x09, 0x00);
-    ADPCM_WRITE(0x0a, 0x00);
-    ADPCM_WRITE(0x0b, 0xff);
-    ADPCM_WRITE(0x0c, 0x1f);
+    OPL_ADPCM_WRITE(0x09, 0x00);
+    OPL_ADPCM_WRITE(0x0a, 0x00);
+    OPL_ADPCM_WRITE(0x0b, 0xff);
+    OPL_ADPCM_WRITE(0x0c, 0x1f);
 
     // Enable sample RAM write after setting the address; this latches the start address
-    ADPCM_WRITE(OPL_ADPCM_CONTROL, 0x60);
+    OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, 0x60);
 
     /* The kit starts with a 56 byte block table (14 x start/end), which is not sample data */
     g_player_interface->file_read((uint8_t *)g_sample_blocks, SAMPLE_FILE_HEADER_SIZE);
@@ -988,17 +988,17 @@ bool load_sample_kit(const char* file_name)
     for(uint8_t i = 0; i < NR_OF_SAMPLE_BLOCK_CHUNKS; i++)
     {
       g_player_interface->file_read((uint8_t *)READ_BUFFER, READ_BUFFER_SIZE);
-      g_player_interface->write_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->write_opl_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
     }
     g_player_interface->file_close();
 
     /* Finish the RAM write: clear flags, reset ADPCM */
-    ADPCM_WRITE(0x04, 0x78);
-    ADPCM_WRITE(0x04, 0x80);
-    ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
+    OPL_ADPCM_WRITE(0x04, 0x78);
+    OPL_ADPCM_WRITE(0x04, 0x80);
+    OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
     /* Sample block table: {start, stop} Y8950 register values */
-    g_player_interface->set_adpcm_sample_table((const uint16_t *)g_sample_blocks, NR_OF_SAMPLE_BLOCKS);
+    g_player_interface->set_opl_adpcm_sample_table((const uint16_t *)g_sample_blocks, NR_OF_SAMPLE_BLOCKS);
   }
 
   return result;

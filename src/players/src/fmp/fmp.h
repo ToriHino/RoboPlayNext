@@ -18,8 +18,6 @@
 #define FMP_DEFAULT_TB 0xCA
 #define FMP_MAX_STEPS  2048     /* commands per part per tick, loop-without-notes guard */
 
-#define OPNA_WRITE(bank, reg, val) g_player_interface->write_opna_register((bank), (reg), (val))
-
 static const uint16_t fm_freq_table[12] =
 {
   0x026A, 0x028F, 0x02B6, 0x02DF, 0x030B, 0x0339,
@@ -38,6 +36,12 @@ static const uint8_t alg_vol_table[8] = { 0x8, 0x8, 0x8, 0x8, 0xC, 0xE, 0xE, 0xF
 static const uint8_t vol_table[16] =
 {
   64, 59, 56, 52, 48, 42, 40, 37, 34, 32, 29, 26, 24, 21, 18, 16
+};
+
+/* ((volume - 1) << 8) / volume for volume 1-16 */
+static const uint8_t ssg_vol_table[16] =
+{
+  0, 128, 170, 192, 204, 213, 219, 224, 227, 230, 232, 234, 236, 237, 238, 240
 };
 
 /* =========================================================
@@ -153,8 +157,10 @@ static uint8_t read_byte(const uint16_t pos);
 static void write_byte(const uint16_t pos, const uint8_t value);
 static uint16_t read_word(const uint16_t pos);
 static void read_table(const uint16_t first, const uint8_t count, uint16_t *dest);
+
 static void fm_write(const FMP_PART *p, const uint8_t reg, const uint8_t value);
 static void fm_key(const FMP_PART *p, const bool on);
+
 static void ssg_vol(FMP_PART *p);
 static void rhythm_pan_vol(const uint8_t i);
 
