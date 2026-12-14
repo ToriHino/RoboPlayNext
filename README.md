@@ -209,10 +209,6 @@ All settings below are optional. Boolean values accept `1`/`0`, `true`/`false`,
 | `StartupFolder` | empty | Initial directory on the selected/current drive. |
 | `HideKnownExtension` | `0` | Hide file-list entries whose extension is listed in `[KnownExtensions]`. |
 
-The older `Visualizer` setting is also accepted with the opposite polarity:
-`Visualizer=1` enables the visualizer and `Visualizer=0` disables it. Prefer
-`DisableVisualizer` in new configurations.
-
 ### `[ExtensionMappings]`
 
 Each `EXT=PLAYER` entry maps a file extension to a player extension, with a

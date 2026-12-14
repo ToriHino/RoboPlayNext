@@ -150,8 +150,6 @@ static bool apply(const char *section, const char *key, const char *val)
     g_config.prefer_external_opll = parse_bool(val);
   else if (str_ieq(key, "DisableVisualizer"))
     g_config.disable_visualizer = parse_bool(val);
-  else if (str_ieq(key, "Visualizer"))
-    g_config.disable_visualizer = !parse_bool(val);
   else if (str_ieq(key, "StartupDrive"))
   {
     char drive = to_lower(val[0]);
