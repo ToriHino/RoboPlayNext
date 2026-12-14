@@ -241,13 +241,13 @@ void roboplay_app_main_loop(void)
           // Reset the player host after playback to ensure a clean state for the next selection
           player_host_reset();
 
+          // Clean up the dialog after playback ends
+          dialog_clear_player_info();
+          dialog_reset_used_devices();
+
           if (!play_next || !roboplay_app_start_next_playback())
             break;
         }
-
-        // Refresh file list after playback
-        dialog_clear_player_info();
-        dialog_reset_used_devices();
 
         // Redraw memory info after playback
         roboplay_app_draw_memory_info();

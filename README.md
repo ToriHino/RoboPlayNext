@@ -69,6 +69,7 @@ separately; they are data used by a music player, not standalone songs.
 | Extension | Format |
 | --- | --- |
 | `.PRO` | Tyfoon Pro-Tracker songs using the original MSX-MUSIC hardware. |
+| `.BGM` | MuSICA, can also use PSG and SCC. Old and new layout supported. |
 
 ### OPN — YM2203 (Makoto)
 
@@ -124,6 +125,7 @@ playback engine from the extension alone.
 | --- | --- |
 | `.ASC` | ASC Sound Master for the ZX Spectrum (versions 0.xx and 1.xx). |
 | `.PT3` | ProTracker 3 / Vortex Tracker II modules (three-channel and supported six-channel playback). |
+| `.BGM` | MuSICA, can also use OPLL and SCC |
 
 ### Darky — dual AY-8930 ePSG
 
@@ -137,12 +139,16 @@ output path.
 | --- | --- |
 | `.SBM` | SCC Blaffer NT songs, including PSG drums. |
 | `.SNG` | SCC Musixx songs. |
+| `.BGM` | MuSICA, can also use OPLL and PSG |
 
-### SoundStar — SAA1099
+### SAA1099 (SoundStar)
 
 | Extension | Format |
 | --- | --- |
 | `.ETC` | E-Tracker compiled songs. The player also accepts `.COP` and `.SAA` files, with or without embedded player code. |
+
+### SID - 6581/8580 (PlaySoniq or MoonSound)
+| `.MUS` | COMPUTE!'s Enhanced Sidplayer, including sing along song text support. Dual-SID supported when using MoonSound |
 
 ### External MIDI
 

@@ -561,8 +561,11 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
     moonsound_stereo_init();
   }
 
-  if(g_config.percussion_to_wave)
+  if(type == AUDIO_TYPE_OPLL && g_config.percussion_to_wave && g_msx_devices_availability.moonsound_available)
+  {
+    g_audio_selection.opl_backend = OPL_BACKEND_MOONSOUND;
     moonsound_percussion_to_wave_init();
+  }
 
   if ((uint8_t)type <= AUDIO_TYPE_SID_DUAL)
     g_audio_selection.declared_types |= (uint32_t)1 << type;
