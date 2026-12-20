@@ -1,8 +1,8 @@
  /*
- * MDX: MXDRV music format player implementation for RoboPlay
- */
+  * MDX: MXDRV music format player implementation for RoboPlay
+  */
 
- #ifndef __MDX_H
+#ifndef __MDX_H
 #define __MDX_H
 
 #include <stdbool.h>
@@ -141,16 +141,6 @@ static const int8_t g_step_adjust[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
  * Data structures
  * ========================================================= */
 
-static uint16_t g_pdx_header_slot[PDX_NUM_SAMPLES];
-static bool     g_pdx_loaded;
-
-static uint8_t volume_to_tl(uint8_t vol)
-{
-  if (vol <= 15u)       return g_volume_to_tl[vol];
-  else if (vol >= 128u) return (uint8_t)(vol - 128u);
-  return 0u;
-}
-
 typedef struct
 {
   int16_t last;
@@ -239,6 +229,9 @@ static uint8_t      g_timer_b;
 static char        *g_title_str;
 static char        *g_pdx_filename;   /* points into loaded MDX data, segment 0 */
 static char         g_empty_str[1];
+
+static uint16_t     g_pdx_header_slot[PDX_NUM_SAMPLES];
+static bool         g_pdx_loaded;
 
 /* =========================================================
  * Function declarations

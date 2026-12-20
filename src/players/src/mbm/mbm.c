@@ -1,4 +1,4 @@
- /*
+/*
  * MBM: MoonBlaster player implementation for RoboPlay
  */
 

@@ -1,6 +1,6 @@
  /*
- * MID: Standard MIDI file player implementation for RoboPlay
- */
+  * MID: Standard MIDI file player implementation for RoboPlay
+  */
 
 #ifndef __MID_H
 #define __MID_H

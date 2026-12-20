@@ -1,7 +1,5 @@
 /*
- * ZSM: Commander X16 zsound player
- *
- * VERA PSG (16 voices) is emulated on the OPL4 FM section, the YM2151 stream goes to the OPM.
+ * ZSM: Commander X16 zsound player for RoboPlay
  */
 
 #ifndef __ZSM_H

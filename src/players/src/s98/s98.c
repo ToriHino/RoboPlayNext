@@ -8,7 +8,7 @@
  * v0-v2 files have no device table and are OPN-family only, so they are
  * played as a single OPNA.
  */
-
+ 
 #include <string.h>
 
 #include "player_interface.h"

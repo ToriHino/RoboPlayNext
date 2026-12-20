@@ -1,6 +1,6 @@
  /*
- * MOD: Amiga MOD player implementation for RoboPlay
- */
+  * MOD: Amiga MOD player implementation for RoboPlay
+  */
  
 #ifndef __MOD_H
 #define __MOD_H

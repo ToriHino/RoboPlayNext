@@ -61,15 +61,17 @@ separately; they are data used by a music player, not standalone songs.
 
 | Extension | Format |
 | --- | --- |
-| `.MBM` | MoonBlaster 1.4 songs using the original MSX-AUDIO hardware. |
+| `.MBM` | MoonBlaster 1.4 songs using the original MSX-AUDIO ans MSX-MUSIC hardware. |
 | `.MUS` | FAC SoundTracker 1.0, 2.0 and PRO songs using the original MSX-AUDIO hardware. |
 
 ### MSX-MUSIC — YM2413 / OPLL
 
 | Extension | Format |
 | --- | --- |
-| `.PRO` | Tyfoon Pro-Tracker songs using the original MSX-MUSIC hardware. |
 | `.BGM` | MuSICA, can also use PSG and SCC. Old and new layout supported. |
+| `.MGS` | MGSDRV, can also use PSG and SCC, multiple versions supported. |
+| `.PRO` | Tyfoon Pro-Tracker songs using the original MSX-MUSIC hardware. |
+| `.SOK` | SokSoft Koustracker songs using the original MSX-MUSIC hardware. |
 
 ### OPN — YM2203 (Makoto)
 
@@ -124,8 +126,9 @@ playback engine from the extension alone.
 | Extension | Format |
 | --- | --- |
 | `.ASC` | ASC Sound Master for the ZX Spectrum (versions 0.xx and 1.xx). |
-| `.PT3` | ProTracker 3 / Vortex Tracker II modules (three-channel and supported six-channel playback). |
 | `.BGM` | MuSICA, can also use OPLL and SCC |
+| `.MGS` | MGSDRV, can also use OPLL and SCC |
+| `.PT3` | ProTracker 3 / Vortex Tracker II modules (three-channel and supported six-channel playback). |
 
 ### Darky — dual AY-8930 ePSG
 
@@ -137,9 +140,10 @@ output path.
 
 | Extension | Format |
 | --- | --- |
+| `.BGM` | MuSICA, can also use OPLL and PSG |
+| `.MGS` | MGSDRV, can also use OPLL and PSG |
 | `.SBM` | SCC Blaffer NT songs, including PSG drums. |
 | `.SNG` | SCC Musixx songs. |
-| `.BGM` | MuSICA, can also use OPLL and PSG |
 
 ### SAA1099 (SoundStar)
 

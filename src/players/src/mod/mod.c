@@ -1,6 +1,6 @@
  /*
- * MOD: Amiga MOD player implementation for RoboPlay
- */
+  * MOD: Amiga MOD player implementation for RoboPlay
+  */
 
 #include "player_interface.h"
 #include "mod.h"

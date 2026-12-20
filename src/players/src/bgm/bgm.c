@@ -1,5 +1,5 @@
 /*
- * MuSICA / BGM player implementation for RoboPlay
+ * BGM: MuSICA player implementation for RoboPlay
  */
 
 #include <string.h>

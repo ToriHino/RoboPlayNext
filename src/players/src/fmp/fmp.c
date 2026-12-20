@@ -4,7 +4,8 @@
  * Not yet done: ADPCM and FM3 extension parts, PPZ8/PDZF. Commands for those
  * are skipped with the right size.
  */
-#include <string.h>
+
+ #include <string.h>
 
 #include "player_interface.h"
 #include "fmp.h"

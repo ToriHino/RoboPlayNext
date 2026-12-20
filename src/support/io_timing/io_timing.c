@@ -6,9 +6,9 @@
 
 __sfr __at 0xE6 S1990_TIMER;   /* read: low byte of free-running counter */
 
-static uint8_t g_io_msxver;
-static uint8_t g_io_use_timer;
-static uint8_t g_io_initialized;
+static uint8_t g_io_msxver = 0;
+static uint8_t g_io_use_timer = 0;
+static uint8_t g_io_initialized = 0;
 
 /* Read MSXVER (#002D in main ROM) via RDSLT; page 0 may be RAM under DOS. */
 static void read_msxver(void)

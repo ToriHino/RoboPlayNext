@@ -1,10 +1,5 @@
 /*
- * RoboPlay for MSX
- * Created by RoboSoft in 2026
- *
- * rol.c
- *
- * ROL: AdLib Visual Composer music format
+ * ROL: AdLib Visual Composer music format player for RoboPlay
  */
 
 #ifndef __ROL_H
@@ -80,6 +75,13 @@
 #define ROL_TOMTOM_NOTE         24
 #define ROL_TOMTOM_TO_SNARE     7
 #define ROL_SNARE_NOTE          (ROL_TOMTOM_NOTE + ROL_TOMTOM_TO_SNARE)
+
+/* Collected instrument name: read from segments before BNK file is opened */
+#define MAX_COLLECTED_INSTRS  (ROL_MAX_VOICES * ROL_MAX_INSTR_EVENTS)
+
+/* g_bnk_names and g_collected_instrs are NOT in static BSS.
+ * They use READ_BUFFER (0xC000) as load-time scratch. */
+#define INSTR_SCRATCH  ((CollectedInstr *)0xC000)
 
 /* op_table[9]: melodic voice -> OPL modulator register offset */
 static const uint8_t g_op_table[9] =

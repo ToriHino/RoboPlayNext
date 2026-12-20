@@ -1,6 +1,6 @@
  /*
- * MWM: MoonBlaster Wave player implementation for RoboPlay
- */
+  * MWM: MoonBlaster Wave player implementation for RoboPlay
+  */
 
 #include <string.h>
 

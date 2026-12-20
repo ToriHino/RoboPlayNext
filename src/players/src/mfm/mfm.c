@@ -1,6 +1,6 @@
  /*
- * MFM: MoonBlaster FM player implementation for RoboPlay
- */
+  * MFM: MoonBlaster FM player implementation for RoboPlay
+  */
 
 #include <string.h>
 

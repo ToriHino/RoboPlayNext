@@ -1,6 +1,6 @@
  /*
- * MWM: MoonBlaster Wave player implementation for RoboPlay
- */
+  * MWM: MoonBlaster Wave player implementation for RoboPlay
+  */
 
 #ifndef __MWM_H
 #define __MWM_H

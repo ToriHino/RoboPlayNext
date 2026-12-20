@@ -28,7 +28,6 @@
  
 /* Z80 mode: loops of io_z80_delay(). The call overhead alone (~30 T) covers
    the address delay; the data delay needs the loop on top. */
-#define MSX_AUDIO_Z80_LOOPS_AFTER_ADDRESS 0
 #define MSX_AUDIO_Z80_LOOPS_AFTER_DATA    6
  
 static IO_DELAY g_msx_audio_delay;
@@ -64,10 +63,12 @@ void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
   else
   {
     msx_audio_address_port = reg;
-    io_z80_delay(MSX_AUDIO_Z80_LOOPS_AFTER_ADDRESS);
+    __asm__("in  a, (_msx_audio_status_port)");
+    __asm__("ld  a, (hl)");
     msx_audio_data_port = value;
-    io_z80_delay(MSX_AUDIO_Z80_LOOPS_AFTER_DATA);
-  }
+    __asm__("in  a, (0x9a)");
+    __asm__("in  a, (0x9a)");
+ }
 }
  
 uint8_t msx_audio_read_register_internal(const uint8_t reg)
@@ -82,7 +83,6 @@ uint8_t msx_audio_read_register_internal(const uint8_t reg)
   else
   {
     msx_audio_address_port = reg;
-    io_z80_delay(MSX_AUDIO_Z80_LOOPS_AFTER_ADDRESS);
   }
  
   return msx_audio_data_port;

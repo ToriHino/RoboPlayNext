@@ -1,6 +1,6 @@
  /*
- * SOP: Note OPL3 Music Sequencer player implementation for RoboPlay
- */
+  * SOP: Note OPL3 Music Sequencer player implementation for RoboPlay
+  */
 
 #include <string.h>
 

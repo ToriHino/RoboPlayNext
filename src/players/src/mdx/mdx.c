@@ -1,6 +1,6 @@
  /*
- * MDX: MXDRV music format player implementation for RoboPlay
- */
+  * MDX: MXDRV music format player implementation for RoboPlay
+  */
 
 #include <string.h>
 
@@ -166,6 +166,13 @@ bool update(void)
 /* =========================================================
  * Support functions
  * ========================================================= */
+
+ static uint8_t volume_to_tl(uint8_t vol)
+{
+  if (vol <= 15u)       return g_volume_to_tl[vol];
+  else if (vol >= 128u) return (uint8_t)(vol - 128u);
+  return 0u;
+}
 
 static void lfo_init(MDX_LFO *lfo, uint8_t waveform, uint16_t period, int16_t amplitude)
 {

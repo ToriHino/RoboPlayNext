@@ -1,6 +1,6 @@
  /*
- * MID: Standard MIDI file player implementation for RoboPlay
- */
+  * MID: Standard MIDI file player implementation for RoboPlay
+  */
 
 #include <string.h>
 
