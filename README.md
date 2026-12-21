@@ -152,7 +152,10 @@ output path.
 | `.ETC` | E-Tracker compiled songs. The player also accepts `.COP` and `.SAA` files, with or without embedded player code. |
 
 ### SID - 6581/8580 (PlaySoniq or MoonSound)
-| `.MUS` | COMPUTE!'s Enhanced Sidplayer, including sing along song text support. Dual-SID supported when using MoonSound |
+
+| Extension | Format |
+| --- | --- |
+| `.MUS` | COMPUTE!'s Enhanced Sidplayer, including sing along song text support. Dual-SID supported when using MoonSound. | 
 
 ### External MIDI
 

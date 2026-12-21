@@ -5,6 +5,7 @@
 #include "moonsound/MoonSound.h"
 #include "msx_audio/MSX-AUDIO.h"
 #include "sfg/SFG-0x.h"
+#include "makoto/Makoto.h"
 
 
 #include "msx_devices_availability.h"
@@ -21,6 +22,9 @@ static TIMER_BACKEND timers_select_backend(void)
 
    if (g_msx_devices_availability.sfg_available)
     return TIMER_BACKEND_SFG;
+
+//  if (g_msx_devices_availability.makoto_available)
+//    return TIMER_BACKEND_MAKOTO;
 
   return TIMER_BACKEND_NONE;
 }
@@ -40,6 +44,10 @@ void timers_set_refresh(uint16_t deci_hz)
       break;
     case TIMER_BACKEND_SFG:
       sfg_set_timer(deci_hz);
+      break;
+//    case TIMER_BACKEND_MAKOTO:
+//      makoto_set_timer(deci_hz);
+//      break;
     default:
       break;
   }
@@ -65,6 +73,8 @@ bool timers_next_tick_occurred(void)
       return (msx_audio_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
     case TIMER_BACKEND_SFG:
       return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
+//    case TIMER_BACKEND_MAKOTO:
+//      return (makoto_read_status_register_0() & (MAKOTO_STATUS_TIMER_A | MAKOTO_STATUS_TIMER_B)) != 0;
     default:
       return false;
   }
@@ -83,6 +93,10 @@ bool timers_next_tick_occurred(void)
       break;
     case TIMER_BACKEND_SFG:
       sfg_reset_timer_flag();
+      break;
+//    case TIMER_BACKEND_MAKOTO:
+//      makoto_reset_timer_flag();
+//      break;
     default:
       break;
   }
@@ -101,6 +115,10 @@ void timers_stop(void)
       break;
     case TIMER_BACKEND_SFG:
       sfg_stop_timer();
+      break;
+//    case TIMER_BACKEND_MAKOTO:
+//      makoto_stop_timer();
+//      break;
     default:
       break;
   }

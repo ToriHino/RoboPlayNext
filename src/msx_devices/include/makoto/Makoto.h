@@ -39,6 +39,32 @@ static __sfr __at 0x17 makoto_data_1;
 #define MAKOTO_DEVICE_ID         0x01
 
 /* ------------------------------------------------------------------ */
+/* Timer configuration                                                */
+/*                                                                    */
+/* YM2608 timers (FM prescaler left at its power-on default of /6):   */
+/*   Timer A: 10 bit, tick = 144 master clocks   (18 us at 8 MHz)     */
+/*   Timer B:  8 bit, tick = 16 x Timer A tick   (288 us at 8 MHz)    */
+/* ------------------------------------------------------------------ */
+#ifndef MAKOTO_CLOCK_HZ
+#define MAKOTO_CLOCK_HZ         8000000UL   /* YM2608 master clock on the cartridge */
+#endif
+#define MAKOTO_TIMER_A_DIV      144UL
+#define MAKOTO_TIMER_B_DIV      2304UL
+
+#define MAKOTO_REG_TIMER_A_HI   0x24u       /* Timer A bits 9..2 */
+#define MAKOTO_REG_TIMER_A_LO   0x25u       /* Timer A bits 1..0 */
+#define MAKOTO_REG_TIMER_B      0x26u
+#define MAKOTO_REG_TIMER_CTRL   0x27u       /* ch3 mode (7-6), flag resets (5-4), enable (3-2), load (1-0) */
+
+#define MAKOTO_TC_MODE_MASK     0xC0u
+#define MAKOTO_TC_LOAD_A        0x01u
+#define MAKOTO_TC_LOAD_B        0x02u
+#define MAKOTO_TC_ENABLE_A      0x04u
+#define MAKOTO_TC_ENABLE_B      0x08u
+#define MAKOTO_TC_RESET_FLAGS   0x30u       /* reset flag A and flag B */
+#define MAKOTO_TC_KEEP_MASK     0xCFu       /* everything except the write-only reset bits */
+
+/* ------------------------------------------------------------------ */
 /* Detection and initialization                                       */
 /* ------------------------------------------------------------------ */
 
@@ -73,6 +99,13 @@ uint8_t makoto_read_status_register_1(void);
 
 /* Read SSG register 0x00-0x0F. */
 uint8_t makoto_read_ssg_register(const uint8_t reg);
+
+/* ------------------------------------------------------------------ */
+/* Timer functions                                                    */
+/* ------------------------------------------------------------------ */
+void makoto_reset_timer_flag(void);
+void makoto_set_timer(const uint16_t deci_hz);
+void makoto_stop_timer(void);
 
 /* ------------------------------------------------------------------ */
 /* Convenience accessors                                              */

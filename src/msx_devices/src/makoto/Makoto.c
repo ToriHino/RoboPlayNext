@@ -16,6 +16,17 @@
 
 static bool g_makoto_available = false;
 
+/*
+ * The timers only set a flag in status register 0 (bit 0 = Timer A, bit 1 =
+ * Timer B); the IRQ enables in register 0x29 are never touched, so no interrupt
+ * is raised.
+ *
+ * Register 0x27 is shared between the song (channel 3 mode) and the driver
+ * (timer load/enable). Remember what was last written so a song write can't
+ * switch the driver's timer off.
+ */
+static uint8_t g_makoto_shadow_27 = 0;
+
 /* Wait until the YM2608 accepts another bus operation. */
 static void makoto_wait_ready(void)
 {
@@ -49,6 +60,7 @@ bool makoto_present(void)
   uint8_t device_id;
 
   g_makoto_available = false;
+  g_makoto_shadow_27 = 0;
 
   if (!makoto_wait_ready_probe())
   {
@@ -107,6 +119,11 @@ void makoto_write_register_internal(const uint8_t bank, const uint8_t reg, const
 
     makoto_wait_ready();
     makoto_data_0 = value;
+
+    if (reg == MAKOTO_REG_TIMER_CTRL)
+    {
+      g_makoto_shadow_27 = (uint8_t)(value & MAKOTO_TC_KEEP_MASK);
+    }
   }
   else if (bank == MAKOTO_BANK_1)
   {
@@ -134,7 +151,8 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
         return false;
 
       case 0x27:                /* Channel 3 mode + timer control */
-        *value &= 0xC0;         /* keep the channel 3 mode, drop timer enable/load/reset */
+        /* take the channel 3 mode from the song, keep the driver's timer load/enable bits */
+        *value = (uint8_t)((*value & MAKOTO_TC_MODE_MASK) | (g_makoto_shadow_27 & 0x0Fu));
         return true;
 
       case 0x29:                /* 6-channel mode + IRQ enables */
@@ -159,6 +177,108 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
 
   return true;
 }
+
+// /* ------------------------------------------------------------------ */
+// /* Timer ticks needed for the given frequency (rounded), for a timer  */
+// /* whose tick is 'div' master clocks.                                 */
+// /* ------------------------------------------------------------------ */
+// static uint32_t makoto_timer_ticks(const uint32_t div, const uint16_t deci_hz)
+// {
+//   const uint32_t denom = div * deci_hz;
+
+//   return ((10UL * MAKOTO_CLOCK_HZ) + (denom >> 1)) / denom;
+// }
+
+// /* ------------------------------------------------------------------ */
+// /* Reset the OPN timer flags (both A and B), keeping the running      */
+// /* timer configuration.                                               */
+// /* ------------------------------------------------------------------ */
+// void makoto_reset_timer_flag(void)
+// {
+//   if (!g_makoto_available)
+//   {
+//     return;
+//   }
+
+//   makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_CTRL,
+//                                  (uint8_t)(g_makoto_shadow_27 | MAKOTO_TC_RESET_FLAGS));
+// }
+
+// /* ------------------------------------------------------------------ */
+// /* Stop the OPN timer.                                                */
+// /* ------------------------------------------------------------------ */
+// void makoto_stop_timer(void)
+// {
+//   if (!g_makoto_available)
+//   {
+//     return;
+//   }
+
+//   /* Unload and disable both timers, keep the channel 3 mode, clear pending flags. */
+//   makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_CTRL,
+//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) | MAKOTO_TC_RESET_FLAGS));
+// }
+
+// /* ------------------------------------------------------------------ */
+// /* Configure the OPN timer to set its status flag at the given        */
+// /* frequency. 'deci_hz' is in units of 0.1 Hz; 0 stops the timer.      */
+// /*                                                                    */
+// /* Timer A is used when the period fits (>= ~54.3 Hz at 8 MHz), as    */
+// /* its 18 us resolution is much finer. Slower rates use Timer B       */
+// /* (288 us resolution, down to ~13.6 Hz).                             */
+// /* ------------------------------------------------------------------ */
+// void makoto_set_timer(const uint16_t deci_hz)
+// {
+//   uint32_t ticks;
+//   uint8_t control;
+
+//   if (!g_makoto_available)
+//   {
+//     return;
+//   }
+
+//   if (deci_hz == 0)
+//   {
+//     makoto_stop_timer();
+//     return;
+//   }
+
+//   /* Reconfigure from a clean, stopped state. */
+//   makoto_stop_timer();
+
+//   ticks = makoto_timer_ticks(MAKOTO_TIMER_A_DIV, deci_hz);
+//   if (ticks <= 1024UL)
+//   {
+//     uint16_t timer_a;
+
+//     if (ticks == 0UL)
+//     {
+//       ticks = 1UL;
+//     }
+
+//     timer_a = (uint16_t)(1024UL - ticks);
+//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_HI, (uint8_t)(timer_a >> 2));
+//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_LO, (uint8_t)(timer_a & 0x03u));
+
+//     control = MAKOTO_TC_LOAD_A | MAKOTO_TC_ENABLE_A;
+//   }
+//   else
+//   {
+//     ticks = makoto_timer_ticks(MAKOTO_TIMER_B_DIV, deci_hz);
+//     if (ticks > 256UL)
+//     {
+//       ticks = 256UL;
+//     }
+
+//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_B, (uint8_t)(256UL - ticks));
+
+//     control = MAKOTO_TC_LOAD_B | MAKOTO_TC_ENABLE_B;
+//   }
+
+//   /* Start the timer (flag set only, no IRQ) and clear any stale flag. */
+//   makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_CTRL,
+//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) | control | MAKOTO_TC_RESET_FLAGS));
+// }
 
 /* ------------------------------------------------------------------ */
 /* Public register write: filtered.                                   */

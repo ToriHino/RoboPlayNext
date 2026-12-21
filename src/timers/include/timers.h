@@ -15,7 +15,8 @@ typedef enum
   TIMER_BACKEND_NONE,
   TIMER_BACKEND_MOONSOUND,
   TIMER_BACKEND_MSX_AUDIO,
-  TIMER_BACKEND_SFG
+  TIMER_BACKEND_SFG,
+//  TIMER_BACKEND_MAKOTO,
 } TIMER_BACKEND;
 
 /* Configure timer to fire at the given refresh rate in Hz. */

@@ -25,7 +25,7 @@
  * ========================================================= */
 const char* get_player_info(void)
 {
-  return "FAC SoundTracker player on MSX-AUDIO/MSX-MUSIC V1.1 by RoboSoft";
+  return "FAC SoundTracker player V1.1 by RoboSoft";
 }
 
 /* =========================================================
