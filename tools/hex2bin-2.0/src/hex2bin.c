@@ -57,531 +57,522 @@
 #include "common.h"
 
 #define NO_ADDRESS_TYPE_SELECTED 0
-#define LINEAR_ADDRESS 1
-#define SEGMENTED_ADDRESS 2
+#define LINEAR_ADDRESS           1
+#define SEGMENTED_ADDRESS        2
 
 const char *Pgm_Name = PROGRAM;
 
-int main (int argc, char *argv[])
+int main(int argc, char *argv[])
 {
-    /* line inputted from file */
-    char Line[MAX_LINE_SIZE];
+  /* line inputted from file */
+  char Line[MAX_LINE_SIZE];
 
-    /* flag that a file was read */
-    bool Fileread;
+  /* flag that a file was read */
+  bool Fileread;
 
-    /* cmd-line parameter # */
-    char *p;
+  /* cmd-line parameter # */
+  char *p;
 
-    int Param,result;
+  int Param, result;
 
-    /* Application specific */
+  /* Application specific */
 
-    unsigned int Nb_Bytes;
-    unsigned int First_Word, Address, Segment, Upper_Address;
-    unsigned int Phys_Addr, Type;
-    unsigned int temp;
-    unsigned int Records_Start; // Lowest address of the records
+  unsigned int Nb_Bytes;
+  unsigned int First_Word, Address, Segment, Upper_Address;
+  unsigned int Phys_Addr, Type;
+  unsigned int temp;
+  unsigned int Records_Start; // Lowest address of the records
 
-    /* We will assume that when one type of addressing is selected, it will be valid for all the
-     current file. Records for the other type will be ignored. */
-    unsigned int Seg_Lin_Select = NO_ADDRESS_TYPE_SELECTED;
+  /* We will assume that when one type of addressing is selected, it will be valid for all the
+   current file. Records for the other type will be ignored. */
+  unsigned int Seg_Lin_Select = NO_ADDRESS_TYPE_SELECTED;
 
-    unsigned int temp2;
+  unsigned int temp2;
 
-    byte	Data_Str[MAX_LINE_SIZE];
+  byte Data_Str[MAX_LINE_SIZE];
 
-    fprintf (stdout,PROGRAM" v"VERSION", Copyright (C) 2015 Jacques Pelletier & contributors\n\n");
+  fprintf(stdout, PROGRAM " v" VERSION ", Copyright (C) 2015 Jacques Pelletier & contributors\n\n");
 
-    if (argc == 1)
-        usage();
+  if (argc == 1) usage();
 
-    strcpy(Extension, "bin"); /* default is for binary file extension */
+  strcpy(Extension, "bin"); /* default is for binary file extension */
 
-    /* read file */
-    Starting_Address = 0;
+  /* read file */
+  Starting_Address = 0;
 
-    /*
-    use p for parsing arguments
-    use i for number of parameters to skip
-    use c for the current option
-    */
-    for (Param = 1; Param < argc; Param++)
+  /*
+  use p for parsing arguments
+  use i for number of parameters to skip
+  use c for the current option
+  */
+  for (Param = 1; Param < argc; Param++)
+  {
+    int  i = 0;
+    char c;
+
+    p = argv[Param];
+    c = *(p + 1); /* Get option character */
+
+    if (_IS_OPTION_(*p))
     {
-        int i = 0;
-        char c;
+      // test for no space between option and parameter
+      if (strlen(p) != 2) usage();
 
-        p = argv[Param];
-        c = *(p+1); /* Get option character */
-
-		if ( _IS_OPTION_(*p) )
+      switch (c)
+      {
+      /* file extension */
+      case 'c':
+        Enable_Checksum_Error = true;
+        i                     = 0;
+        break;
+      case 'd':
+        DisplayCheckMethods();
+      case 'e':
+        GetExtension(argv[Param + 1], Extension);
+        i = 1; /* add 1 to Param */
+        break;
+      case 'E':
+        Endian = GetBin(argv[Param + 1]);
+        i      = 1; /* add 1 to Param */
+        break;
+      case 'f':
+        Cks_Addr     = GetHex(argv[Param + 1]);
+        Cks_Addr_set = true;
+        i            = 1; /* add 1 to Param */
+        break;
+      case 'F':
+        Cks_Addr    = GetHex(argv[Param + 1]);
+        Cks_Value   = GetHex(argv[Param + 2]);
+        Force_Value = true;
+        i           = 2; /* add 2 to Param */
+        break;
+      case 'k':
+        Cks_Type = GetHex(argv[Param + 1]);
         {
-            // test for no space between option and parameter
-            if (strlen(p) != 2) usage();
+          if (Cks_Type > LAST_CHECK_METHOD) usage();
+        }
+        i = 1; /* add 1 to Param */
+        break;
+      case 'l':
+        Max_Length = GetHex(argv[Param + 1]);
+        if (Max_Length > 0x800000)
+        {
+          fprintf(stderr, "Max_Length = %u\n", Max_Length);
+          exit(1);
+        }
+        Max_Length_Setted = true;
+        i                 = 1; /* add 1 to Param */
+        break;
+      case 'm':
+        Minimum_Block_Size        = GetHex(argv[Param + 1]);
+        Minimum_Block_Size_Setted = true;
+        i                         = 1; /* add 1 to Param */
+        break;
+      case 'p':
+        Pad_Byte = GetHex(argv[Param + 1]);
+        i        = 1; /* add 1 to Param */
+        break;
+      case 'r':
+        Cks_Start     = GetHex(argv[Param + 1]);
+        Cks_End       = GetHex(argv[Param + 2]);
+        Cks_range_set = true;
+        i             = 2; /* add 2 to Param */
+        break;
+      case 's':
+        Starting_Address        = GetHex(argv[Param + 1]);
+        Starting_Address_Setted = true;
+        i                       = 1; /* add 1 to Param */
+        break;
+      case 'w':
+        Swap_Wordwise = true;
+        i             = 0;
+        break;
+      case 'C':
+        Crc_Poly   = GetHex(argv[Param + 1]);
+        Crc_Init   = GetHex(argv[Param + 2]);
+        Crc_RefIn  = GetBoolean(argv[Param + 3]);
+        Crc_RefOut = GetBoolean(argv[Param + 4]);
+        Crc_XorOut = GetHex(argv[Param + 5]);
+        CrcParamsCheck();
+        i = 5; /* add 5 to Param */
+        break;
 
-            switch(c)
-            {
-            /* file extension */
-            case 'c':
-                Enable_Checksum_Error = true;
-                i = 0;
-                break;
-            case 'd':
-                DisplayCheckMethods();
-            case 'e':
-                GetExtension(argv[Param + 1],Extension);
-                i = 1; /* add 1 to Param */
-                break;
-            case 'E':
-                Endian = GetBin(argv[Param + 1]);
-                i = 1; /* add 1 to Param */
-                break;
-            case 'f':
-                Cks_Addr = GetHex(argv[Param + 1]);
-                Cks_Addr_set = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'F':
-                Cks_Addr = GetHex(argv[Param + 1]);
-                Cks_Value = GetHex(argv[Param + 2]);
-                Force_Value = true;
-                i = 2; /* add 2 to Param */
-                break;
-            case 'k':
-                Cks_Type = GetHex(argv[Param + 1]);
-                {
-                    if (Cks_Type > LAST_CHECK_METHOD) usage();
-                }
-                i = 1; /* add 1 to Param */
-                break;
-            case 'l':
-                Max_Length = GetHex(argv[Param + 1]);
-				if (Max_Length > 0x800000)
-				{
-					fprintf(stderr,"Max_Length = %u\n", Max_Length);
-					exit(1);
-				}
-                Max_Length_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'm':
-                Minimum_Block_Size = GetHex(argv[Param + 1]);
-                Minimum_Block_Size_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'p':
-                Pad_Byte = GetHex(argv[Param + 1]);
-                i = 1; /* add 1 to Param */
-                break;
-            case 'r':
-                Cks_Start = GetHex(argv[Param + 1]);
-                Cks_End = GetHex(argv[Param + 2]);
-                Cks_range_set = true;
-                i = 2; /* add 2 to Param */
-                break;
-            case 's':
-                Starting_Address = GetHex(argv[Param + 1]);
-                Starting_Address_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'w':
-                Swap_Wordwise = true;
-                i = 0;
-                break;
-            case 'C':
-                Crc_Poly = GetHex(argv[Param + 1]);
-                Crc_Init = GetHex(argv[Param + 2]);
-                Crc_RefIn = GetBoolean(argv[Param + 3]);
-                Crc_RefOut = GetBoolean(argv[Param + 4]);
-                Crc_XorOut = GetHex(argv[Param + 5]);
-                CrcParamsCheck();
-                i = 5; /* add 5 to Param */
-                break;
+      case '?':
+      case 'h':
+      default:
+        usage();
+      } /* switch */
 
-            case '?':
-            case 'h':
-            default:
-                usage();
-            } /* switch */
+      /* Last parameter is not a filename */
+      if (Param == argc - 1) usage();
 
-            /* Last parameter is not a filename */
-            if (Param == argc-1) usage();
+      /* if (Param + i) < (argc -1) */
+      if (Param < argc - 1 - i)
+        Param += i;
+      else
+        usage();
+    }
+    else
+      break;
+    /* if option */
+  } /* for Param */
 
-            /* if (Param + i) < (argc -1) */
-            if (Param < argc -1 -i) Param += i;
-            else usage();
+  /* when user enters input file name */
 
+  /* Assume last parameter is filename */
+  strcpy(Filename, argv[argc - 1]);
+
+  /* Just a normal file name */
+  NoFailOpenInputFile(Filename);
+  PutExtension(Filename, Extension);
+  NoFailOpenOutputFile(Filename);
+  Fileread = true;
+
+  /* To begin, assume the lowest address is at the end of the memory.
+   While reading each records, subsequent addresses will lower this number.
+   At the end of the input file, this value will be the lowest address.
+
+   A similar assumption is made for highest address. It starts at the
+   beginning of memory. While reading each records, subsequent addresses will raise this number.
+   At the end of the input file, this value will be the highest address. */
+  Lowest_Address  = (unsigned int) -1;
+  Highest_Address = 0;
+  Records_Start   = 0;
+  Segment         = 0;
+  Upper_Address   = 0;
+  Record_Nb       = 0; // Used for reporting errors
+
+  /* get highest and lowest addresses so that we can allocate the right size */
+  do
+  {
+    unsigned int i;
+
+    /* Read a line from input file. */
+    GetLine(Line, Filin);
+    Record_Nb++;
+
+    /* Remove carriage return/line feed at the end of line. */
+    i = strlen(Line);
+
+    if (--i != 0)
+    {
+      if (Line[i] == '\n') Line[i] = '\0';
+
+      /* Scan the first two bytes and nb of bytes.
+         The two bytes are read in First_Word since its use depend on the
+         record type: if it's an extended address record or a data record.
+         */
+      result = sscanf(Line, ":%2x%4x%2x%s", &Nb_Bytes, &First_Word, &Type, Data_Str);
+      if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+      p = (char *) Data_Str;
+
+      /* If we're reading the last record, ignore it. */
+      switch (Type)
+      {
+      /* Data record */
+      case 0:
+        if (Nb_Bytes == 0) break;
+
+        Address = First_Word;
+
+        if (Seg_Lin_Select == SEGMENTED_ADDRESS)
+        {
+          Phys_Addr = (Segment << 4) + Address;
         }
         else
-            break;
-        /* if option */
-    } /* for Param */
-
-    /* when user enters input file name */
-
-    /* Assume last parameter is filename */
-    strcpy(Filename,argv[argc -1]);
-
-    /* Just a normal file name */
-    NoFailOpenInputFile (Filename);
-    PutExtension(Filename, Extension);
-    NoFailOpenOutputFile(Filename);
-    Fileread = true;
-
-    /* To begin, assume the lowest address is at the end of the memory.
-     While reading each records, subsequent addresses will lower this number.
-     At the end of the input file, this value will be the lowest address.
-
-     A similar assumption is made for highest address. It starts at the
-     beginning of memory. While reading each records, subsequent addresses will raise this number.
-     At the end of the input file, this value will be the highest address. */
-    Lowest_Address = (unsigned int)-1;
-    Highest_Address = 0;
-    Records_Start = 0;
-    Segment = 0;
-    Upper_Address = 0;
-    Record_Nb = 0;    // Used for reporting errors
-
-    /* get highest and lowest addresses so that we can allocate the right size */
-    do
-    {
-        unsigned int i;
-
-        /* Read a line from input file. */
-        GetLine(Line,Filin);
-        Record_Nb++;
-
-        /* Remove carriage return/line feed at the end of line. */
-        i = strlen(Line);
-
-        if (--i != 0)
         {
-            if (Line[i] == '\n') Line[i] = '\0';
-
-            /* Scan the first two bytes and nb of bytes.
-               The two bytes are read in First_Word since its use depend on the
-               record type: if it's an extended address record or a data record.
-               */
-            result = sscanf (Line, ":%2x%4x%2x%s",&Nb_Bytes,&First_Word,&Type,Data_Str);
-            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-            p = (char *) Data_Str;
-
-            /* If we're reading the last record, ignore it. */
-            switch (Type)
-            {
-            /* Data record */
-            case 0:
-                if (Nb_Bytes == 0)
-                    break;
-
-                Address = First_Word;
-
-                if (Seg_Lin_Select == SEGMENTED_ADDRESS)
-                {
-                    Phys_Addr = (Segment << 4) + Address;
-                }
-                else
-                {
-                    /* LINEAR_ADDRESS or NO_ADDRESS_TYPE_SELECTED
-                       Upper_Address = 0 as specified in the Intel spec. until an extended address
-                       record is read. */
-                    Phys_Addr = ((Upper_Address << 16) + Address);
-                }
-
-                /* Set the lowest address as base pointer. */
-                if (Phys_Addr < Lowest_Address)
-                    Lowest_Address = Phys_Addr;
-
-                /* Same for the top address. */
-                temp = Phys_Addr + Nb_Bytes -1;
-
-                if (temp > Highest_Address)
-                    Highest_Address = temp;
-
-                break;
-
-            case 2:
-                /* First_Word contains the offset. It's supposed to be 0000 so
-                   we ignore it. */
-
-                /* First extended segment address record ? */
-                if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED)
-                    Seg_Lin_Select = SEGMENTED_ADDRESS;
-
-                /* Then ignore subsequent extended linear address records */
-                if (Seg_Lin_Select == SEGMENTED_ADDRESS)
-                {
-                    result = sscanf (p, "%4x%2x",&Segment,&temp2);
-					if (result != 2) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                    /* Update the current address. */
-                    Phys_Addr = (Segment << 4);
-                }
-                else
-                {
-                    fprintf(stderr,"Ignored extended linear address record %d\n", Record_Nb);
-                }
-                break;
-
-            case 4:
-                /* First_Word contains the offset. It's supposed to be 0000 so
-                   we ignore it. */
-
-                /* First extended linear address record ? */
-                if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED)
-                    Seg_Lin_Select = LINEAR_ADDRESS;
-
-                /* Then ignore subsequent extended segment address records */
-                if (Seg_Lin_Select == LINEAR_ADDRESS)
-                {
-                    result = sscanf (p, "%4x%2x",&Upper_Address,&temp2);
-					if (result != 2) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                    /* Update the current address. */
-                    Phys_Addr = (Upper_Address << 16);
-                }
-                else
-                {
-                    fprintf(stderr,"Ignored extended segment address record %d\n", Record_Nb);
-                }
-                break;
-
-            default:
-                break;
-            }
+          /* LINEAR_ADDRESS or NO_ADDRESS_TYPE_SELECTED
+             Upper_Address = 0 as specified in the Intel spec. until an extended address
+             record is read. */
+          Phys_Addr = ((Upper_Address << 16) + Address);
         }
-    }
-    while (!feof (Filin));
 
-    rewind(Filin);
-    Segment = 0;
-    Upper_Address = 0;
-    Record_Nb = 0;
+        /* Set the lowest address as base pointer. */
+        if (Phys_Addr < Lowest_Address) Lowest_Address = Phys_Addr;
 
-    if (Starting_Address_Setted == true)
-    {
-        Records_Start = Lowest_Address;
-        Lowest_Address = Starting_Address;
-    }
-    else
-    {
-        Records_Start = Lowest_Address;
-        Starting_Address = Lowest_Address;
-    }
+        /* Same for the top address. */
+        temp = Phys_Addr + Nb_Bytes - 1;
 
-    if (Max_Length_Setted == false)
-        Max_Length = Highest_Address - Lowest_Address + 1;
-    else
-        Highest_Address = Lowest_Address + Max_Length - 1;
+        if (temp > Highest_Address) Highest_Address = temp;
 
-    /* Now, that we know the buffer size, we can allocate it. */
-    /* allocate a buffer */
-    Memory_Block = (byte *) NoFailMalloc(Max_Length);
+        break;
 
-    /* For EPROM or FLASH memory types, fill unused bytes with FF or the value specified by the p option */
-    memset (Memory_Block,Pad_Byte,Max_Length);
+      case 2:
+        /* First_Word contains the offset. It's supposed to be 0000 so
+           we ignore it. */
 
-    /* Read the file & process the lines. */
-    do /* repeat until EOF(Filin) */
-    {
-        unsigned int i;
+        /* First extended segment address record ? */
+        if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED) Seg_Lin_Select = SEGMENTED_ADDRESS;
 
-        /* Read a line from input file. */
-        GetLine(Line,Filin);
-        Record_Nb++;
-
-        /* Remove carriage return/line feed at the end of line. */
-        i = strlen(Line);
-
-        //fprintf(stderr,"Record: %d; length: %d\n", Record_Nb, i);
-
-        if (--i != 0)
+        /* Then ignore subsequent extended linear address records */
+        if (Seg_Lin_Select == SEGMENTED_ADDRESS)
         {
-            if (Line[i] == '\n') Line[i] = '\0';
+          result = sscanf(p, "%4x%2x", &Segment, &temp2);
+          if (result != 2) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
 
-            /* Scan the first two bytes and nb of bytes.
-               The two bytes are read in First_Word since its use depend on the
-               record type: if it's an extended address record or a data record.
-            */
-            result = sscanf (Line, ":%2x%4x%2x%s",&Nb_Bytes,&First_Word,&Type,Data_Str);
-            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-            Checksum = Nb_Bytes + (First_Word >> 8) + (First_Word & 0xFF) + Type;
-
-            p = (char *) Data_Str;
-
-            /* If we're reading the last record, ignore it. */
-            switch (Type)
-            {
-            /* Data record */
-            case 0:
-                if (Nb_Bytes == 0)
-                {
-                    fprintf(stderr,"0 byte length Data record ignored\n");
-                    break;
-                }
-
-                Address = First_Word;
-
-                if (Seg_Lin_Select == SEGMENTED_ADDRESS)
-                    Phys_Addr = (Segment << 4) + Address;
-                else
-                    /* LINEAR_ADDRESS or NO_ADDRESS_TYPE_SELECTED
-                       Upper_Address = 0 as specified in the Intel spec. until an extended address
-                       record is read. */
-                    Phys_Addr = ((Upper_Address << 16) + Address);
-
-                /* Check that the physical address stays in the buffer's range. */
-                if ((Phys_Addr >= Lowest_Address) && (Phys_Addr <= Highest_Address))
-                {
-                    /* The memory block begins at Lowest_Address */
-                    Phys_Addr -= Lowest_Address;
-
-                    /* Read the Data bytes. */
-                    /* Bytes are written in the Memory block even if checksum is wrong. */
-                    i = Nb_Bytes;
-
-                    do
-                    {
-                        result = sscanf (p, "%2x",&temp2);
-                        if (result != 1) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                        p += 2;
-
-                        /* Check that the physical address stays in the buffer's range. */
-                        if (Phys_Addr < Max_Length)
-                        {
-                            /* Overlapping record will erase the pad bytes */
-                            if (Swap_Wordwise)
-                            {
-                                if (Memory_Block[Phys_Addr ^ 1] != Pad_Byte) fprintf(stderr,"Overlapped record detected\n");
-                                Memory_Block[Phys_Addr++ ^ 1] = temp2;
-                            }
-                            else
-                            {
-                                if (Memory_Block[Phys_Addr] != Pad_Byte) fprintf(stderr,"Overlapped record detected\n");
-                                Memory_Block[Phys_Addr++] = temp2;
-                            }
-
-                            Checksum = (Checksum + temp2) & 0xFF;
-                        }
-                    }
-                    while (--i != 0);
-
-                    /* Read the Checksum value. */
-                    result = sscanf (p, "%2x",&temp2);
-                    if (result != 1) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-					/* Verify Checksum value. */
-                    Checksum = (Checksum + temp2) & 0xFF;
-                    VerifyChecksumValue();
-                }
-                else
-                {
-                    if (Seg_Lin_Select == SEGMENTED_ADDRESS)
-                        fprintf(stderr,"Data record skipped at %4X:%4X\n",Segment,Address);
-                    else
-                        fprintf(stderr,"Data record skipped at %8X\n",Phys_Addr);
-                }
-
-                break;
-
-            /* End of file record */
-            case 1:
-                /* Simply ignore checksum errors in this line. */
-                break;
-
-            /* Extended segment address record */
-            case 2:
-                /* First_Word contains the offset. It's supposed to be 0000 so
-                   we ignore it. */
-
-                /* First extended segment address record ? */
-                if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED)
-                    Seg_Lin_Select = SEGMENTED_ADDRESS;
-
-                /* Then ignore subsequent extended linear address records */
-                if (Seg_Lin_Select == SEGMENTED_ADDRESS)
-                {
-                    result = sscanf (p, "%4x%2x",&Segment,&temp2);
-                    if (result != 2) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                    /* Update the current address. */
-                    Phys_Addr = (Segment << 4);
-
-                    /* Verify Checksum value. */
-                    Checksum = (Checksum + (Segment >> 8) + (Segment & 0xFF) + temp2) & 0xFF;
-					VerifyChecksumValue();
-                }
-                break;
-
-            /* Start segment address record */
-            case 3:
-                /* Nothing to be done since it's for specifying the starting address for
-                   execution of the binary code */
-                break;
-
-            /* Extended linear address record */
-            case 4:
-                /* First_Word contains the offset. It's supposed to be 0000 so
-                   we ignore it. */
-
-                /* First extended linear address record ? */
-                if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED)
-                    Seg_Lin_Select = LINEAR_ADDRESS;
-
-                /* Then ignore subsequent extended segment address records */
-                if (Seg_Lin_Select == LINEAR_ADDRESS)
-                {
-                    result = sscanf (p, "%4x%2x",&Upper_Address,&temp2);
-                    if (result != 2) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                    /* Update the current address. */
-                    Phys_Addr = (Upper_Address << 16);
-
-                    /* Verify Checksum value. */
-                    Checksum = (Checksum + (Upper_Address >> 8) + (Upper_Address & 0xFF) + temp2)
-                               & 0xFF;
-					VerifyChecksumValue();
-                }
-                break;
-
-            /* Start linear address record */
-            case 5:
-                /* Nothing to be done since it's for specifying the starting address for
-                   execution of the binary code */
-                break;
-            default:
-                fprintf(stderr,"Unknown record type\n");
-                break;
-            }
+          /* Update the current address. */
+          Phys_Addr = (Segment << 4);
         }
+        else
+        {
+          fprintf(stderr, "Ignored extended linear address record %d\n", Record_Nb);
+        }
+        break;
+
+      case 4:
+        /* First_Word contains the offset. It's supposed to be 0000 so
+           we ignore it. */
+
+        /* First extended linear address record ? */
+        if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED) Seg_Lin_Select = LINEAR_ADDRESS;
+
+        /* Then ignore subsequent extended segment address records */
+        if (Seg_Lin_Select == LINEAR_ADDRESS)
+        {
+          result = sscanf(p, "%4x%2x", &Upper_Address, &temp2);
+          if (result != 2) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+          /* Update the current address. */
+          Phys_Addr = (Upper_Address << 16);
+        }
+        else
+        {
+          fprintf(stderr, "Ignored extended segment address record %d\n", Record_Nb);
+        }
+        break;
+
+      default:
+        break;
+      }
     }
-    while (!feof (Filin));
-    /*-----------------------------------------------------------------------------*/
+  } while (!feof(Filin));
 
-    fprintf(stdout,"Binary file start = %08X\n",Lowest_Address);
-    fprintf(stdout,"Records start     = %08X\n",Records_Start);
-    fprintf(stdout,"Highest address   = %08X\n",Highest_Address);
-    fprintf(stdout,"Pad Byte          = %X\n",  Pad_Byte);
+  rewind(Filin);
+  Segment       = 0;
+  Upper_Address = 0;
+  Record_Nb     = 0;
 
-	WriteMemory();
+  if (Starting_Address_Setted == true)
+  {
+    Records_Start  = Lowest_Address;
+    Lowest_Address = Starting_Address;
+  }
+  else
+  {
+    Records_Start    = Lowest_Address;
+    Starting_Address = Lowest_Address;
+  }
+
+  if (Max_Length_Setted == false)
+    Max_Length = Highest_Address - Lowest_Address + 1;
+  else
+    Highest_Address = Lowest_Address + Max_Length - 1;
+
+  /* Now, that we know the buffer size, we can allocate it. */
+  /* allocate a buffer */
+  Memory_Block = (byte *) NoFailMalloc(Max_Length);
+
+  /* For EPROM or FLASH memory types, fill unused bytes with FF or the value specified by the p
+   * option */
+  memset(Memory_Block, Pad_Byte, Max_Length);
+
+  /* Read the file & process the lines. */
+  do /* repeat until EOF(Filin) */
+  {
+    unsigned int i;
+
+    /* Read a line from input file. */
+    GetLine(Line, Filin);
+    Record_Nb++;
+
+    /* Remove carriage return/line feed at the end of line. */
+    i = strlen(Line);
+
+    // fprintf(stderr,"Record: %d; length: %d\n", Record_Nb, i);
+
+    if (--i != 0)
+    {
+      if (Line[i] == '\n') Line[i] = '\0';
+
+      /* Scan the first two bytes and nb of bytes.
+         The two bytes are read in First_Word since its use depend on the
+         record type: if it's an extended address record or a data record.
+      */
+      result = sscanf(Line, ":%2x%4x%2x%s", &Nb_Bytes, &First_Word, &Type, Data_Str);
+      if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+      Checksum = Nb_Bytes + (First_Word >> 8) + (First_Word & 0xFF) + Type;
+
+      p = (char *) Data_Str;
+
+      /* If we're reading the last record, ignore it. */
+      switch (Type)
+      {
+      /* Data record */
+      case 0:
+        if (Nb_Bytes == 0)
+        {
+          fprintf(stderr, "0 byte length Data record ignored\n");
+          break;
+        }
+
+        Address = First_Word;
+
+        if (Seg_Lin_Select == SEGMENTED_ADDRESS)
+          Phys_Addr = (Segment << 4) + Address;
+        else
+          /* LINEAR_ADDRESS or NO_ADDRESS_TYPE_SELECTED
+             Upper_Address = 0 as specified in the Intel spec. until an extended address
+             record is read. */
+          Phys_Addr = ((Upper_Address << 16) + Address);
+
+        /* Check that the physical address stays in the buffer's range. */
+        if ((Phys_Addr >= Lowest_Address) && (Phys_Addr <= Highest_Address))
+        {
+          /* The memory block begins at Lowest_Address */
+          Phys_Addr -= Lowest_Address;
+
+          /* Read the Data bytes. */
+          /* Bytes are written in the Memory block even if checksum is wrong. */
+          i = Nb_Bytes;
+
+          do
+          {
+            result = sscanf(p, "%2x", &temp2);
+            if (result != 1) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+            p += 2;
+
+            /* Check that the physical address stays in the buffer's range. */
+            if (Phys_Addr < Max_Length)
+            {
+              /* Overlapping record will erase the pad bytes */
+              if (Swap_Wordwise)
+              {
+                if (Memory_Block[Phys_Addr ^ 1] != Pad_Byte)
+                  fprintf(stderr, "Overlapped record detected\n");
+                Memory_Block[Phys_Addr++ ^ 1] = temp2;
+              }
+              else
+              {
+                if (Memory_Block[Phys_Addr] != Pad_Byte)
+                  fprintf(stderr, "Overlapped record detected\n");
+                Memory_Block[Phys_Addr++] = temp2;
+              }
+
+              Checksum = (Checksum + temp2) & 0xFF;
+            }
+          } while (--i != 0);
+
+          /* Read the Checksum value. */
+          result = sscanf(p, "%2x", &temp2);
+          if (result != 1) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+          /* Verify Checksum value. */
+          Checksum = (Checksum + temp2) & 0xFF;
+          VerifyChecksumValue();
+        }
+        else
+        {
+          if (Seg_Lin_Select == SEGMENTED_ADDRESS)
+            fprintf(stderr, "Data record skipped at %4X:%4X\n", Segment, Address);
+          else
+            fprintf(stderr, "Data record skipped at %8X\n", Phys_Addr);
+        }
+
+        break;
+
+      /* End of file record */
+      case 1:
+        /* Simply ignore checksum errors in this line. */
+        break;
+
+      /* Extended segment address record */
+      case 2:
+        /* First_Word contains the offset. It's supposed to be 0000 so
+           we ignore it. */
+
+        /* First extended segment address record ? */
+        if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED) Seg_Lin_Select = SEGMENTED_ADDRESS;
+
+        /* Then ignore subsequent extended linear address records */
+        if (Seg_Lin_Select == SEGMENTED_ADDRESS)
+        {
+          result = sscanf(p, "%4x%2x", &Segment, &temp2);
+          if (result != 2) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+          /* Update the current address. */
+          Phys_Addr = (Segment << 4);
+
+          /* Verify Checksum value. */
+          Checksum = (Checksum + (Segment >> 8) + (Segment & 0xFF) + temp2) & 0xFF;
+          VerifyChecksumValue();
+        }
+        break;
+
+      /* Start segment address record */
+      case 3:
+        /* Nothing to be done since it's for specifying the starting address for
+           execution of the binary code */
+        break;
+
+      /* Extended linear address record */
+      case 4:
+        /* First_Word contains the offset. It's supposed to be 0000 so
+           we ignore it. */
+
+        /* First extended linear address record ? */
+        if (Seg_Lin_Select == NO_ADDRESS_TYPE_SELECTED) Seg_Lin_Select = LINEAR_ADDRESS;
+
+        /* Then ignore subsequent extended segment address records */
+        if (Seg_Lin_Select == LINEAR_ADDRESS)
+        {
+          result = sscanf(p, "%4x%2x", &Upper_Address, &temp2);
+          if (result != 2) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+          /* Update the current address. */
+          Phys_Addr = (Upper_Address << 16);
+
+          /* Verify Checksum value. */
+          Checksum = (Checksum + (Upper_Address >> 8) + (Upper_Address & 0xFF) + temp2) & 0xFF;
+          VerifyChecksumValue();
+        }
+        break;
+
+      /* Start linear address record */
+      case 5:
+        /* Nothing to be done since it's for specifying the starting address for
+           execution of the binary code */
+        break;
+      default:
+        fprintf(stderr, "Unknown record type\n");
+        break;
+      }
+    }
+  } while (!feof(Filin));
+  /*-----------------------------------------------------------------------------*/
+
+  fprintf(stdout, "Binary file start = %08X\n", Lowest_Address);
+  fprintf(stdout, "Records start     = %08X\n", Records_Start);
+  fprintf(stdout, "Highest address   = %08X\n", Highest_Address);
+  fprintf(stdout, "Pad Byte          = %X\n", Pad_Byte);
+
+  WriteMemory();
 
 #ifdef USE_FILE_BUFFERS
-    free (FilinBuf);
-    free (FiloutBuf);
+  free(FilinBuf);
+  free(FiloutBuf);
 #endif
 
-    fclose (Filin);
-    fclose (Filout);
+  fclose(Filin);
+  fclose(Filout);
 
-    if (Status_Checksum_Error && Enable_Checksum_Error)
-    {
-        fprintf(stderr,"Checksum error detected.\n");
-        return 1;
-    }
+  if (Status_Checksum_Error && Enable_Checksum_Error)
+  {
+    fprintf(stderr, "Checksum error detected.\n");
+    return 1;
+  }
 
-    if (!Fileread)
-        usage();
-    return 0;
+  if (!Fileread) usage();
+  return 0;
 }

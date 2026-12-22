@@ -19,9 +19,9 @@
 /* ------------------------------------------------------------------ */
 typedef enum
 {
-    FOLDER_ENTRY_TYPE_DRIVE,
-    FOLDER_ENTRY_TYPE_DIRECTORY,
-    FOLDER_ENTRY_TYPE_FILE
+  FOLDER_ENTRY_TYPE_DRIVE,
+  FOLDER_ENTRY_TYPE_DIRECTORY,
+  FOLDER_ENTRY_TYPE_FILE
 } FOLDER_ENTRY_TYPE;
 
 /* ------------------------------------------------------------------ */
@@ -40,6 +40,6 @@ void entry_list_highlight_previous(void);
 bool entry_list_select_next_file(void);
 
 FOLDER_ENTRY_TYPE entry_list_get_selected_type(void);
-const char *entry_list_get_selected_name(void);
+const char       *entry_list_get_selected_name(void);
 
 #endif /* __ENTRY_LIST_H */

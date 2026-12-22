@@ -1,4 +1,4 @@
-/* 
+/*
  * MSX-AUDIO.c - Driver for the MSX-AUDIO standard.
  *
  * MSX-AUDIO is a standard for MSX featuring a Yamaha Y8950 (OPL1) FM chip and ADPCM sample support.
@@ -23,7 +23,7 @@
 #include "MSX-AUDIO_io.h"
 
 /* All timers and the buffer ready flag masked. */
-#define MSX_AUDIO_DEFAULT_TIMER_CONTROL \
+#define MSX_AUDIO_DEFAULT_TIMER_CONTROL                                                            \
   (OPL_TIMER1_MASK | OPL_TIMER2_MASK | OPL_MASK_EDS_BIT | OPL_MASKBUF_RDY)
 
 /* Preserve the running timer configuration when resetting its flags. */
@@ -38,6 +38,7 @@ uint8_t g_msx_audio_saved_iff;
 /* ------------------------------------------------------------------ */
 static void msx_audio_irq_save(void) __naked
 {
+  // clang-format off
   __asm
     ld a,i
     jp pe,1$
@@ -51,10 +52,12 @@ static void msx_audio_irq_save(void) __naked
     ld (_g_msx_audio_saved_iff),a
     ret
   __endasm;
+  // clang-format on
 }
 
 static void msx_audio_irq_restore(void) __naked
 {
+  // clang-format off
   __asm
     ld a,(_g_msx_audio_saved_iff)
     or a
@@ -62,6 +65,7 @@ static void msx_audio_irq_restore(void) __naked
     ei
     ret
   __endasm;
+  // clang-format on
 }
 
 /* ------------------------------------------------------------------ */
@@ -208,12 +212,12 @@ void msx_audio_write_adpcm_data(const uint8_t *const data, const uint16_t size)
   /* The buffer ready flag is only visible in the status register while it is unmasked. */
   /* Keep the rest of the running timer configuration as it is.                         */
   msx_audio_write_register_internal(OPL_REG_TIMER_CONTROL,
-                                    g_msx_audio_timer_control & (uint8_t)~OPL_MASKBUF_RDY);
+                                    g_msx_audio_timer_control & (uint8_t) ~OPL_MASKBUF_RDY);
 
   for (uint16_t i = 0; i < size; i++)
   {
     msx_audio_write_register_internal(OPL_ADPCM_DATA, data[i]);
- 
+
     if (!msx_audio_wait_buffer_ready())
     {
       break;

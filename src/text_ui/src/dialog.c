@@ -1,4 +1,4 @@
-/* 
+/*
  * Text UI dialog related functions
  *
  */
@@ -22,27 +22,27 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-#define PROGRAM_VERSION		"3.0 RC3"
-#define YEAR "2026"
+#define PROGRAM_VERSION "3.0 RC3"
+#define YEAR            "2026"
 
-#define PUTPNT		0xf3f8	// (WORD) Address in the keyboard buffer where a character will be written
-#define GETPNT		0xf3fa	// (WORD) Address in the keyboard buffer where the next character is read
+#define PUTPNT 0xf3f8 // (WORD) Address in the keyboard buffer where a character will be written
+#define GETPNT 0xf3fa // (WORD) Address in the keyboard buffer where the next character is read
 
-volatile __at (PUTPNT) uint16_t varPUTPNT;
-volatile __at (GETPNT) uint16_t varGETPNT;
+volatile __at(PUTPNT) uint16_t varPUTPNT;
+volatile __at(GETPNT) uint16_t varGETPNT;
 
 extern char g_dialog_selected_path[DIALOG_SELECTED_PATH_SIZE];
 
 /* Temporary buffers used during dialog operations. */
-static char dialog_tmp_selected_name[DOS2_MAX_PATH_SIZE];
-static char dialog_tmp_current_dir[DOS2_MAX_PATH_SIZE];
-static char dialog_tmp_tmp[128];
+static char        dialog_tmp_selected_name[DOS2_MAX_PATH_SIZE];
+static char        dialog_tmp_current_dir[DOS2_MAX_PATH_SIZE];
+static char        dialog_tmp_tmp[128];
 static const char *dialog_start_location_error;
-static uint8_t dialog_original_drive;
-static char dialog_original_directory[DOS2_MAX_PATH_SIZE];
-static bool dialog_original_location_saved;
+static uint8_t     dialog_original_drive;
+static char        dialog_original_directory[DOS2_MAX_PATH_SIZE];
+static bool        dialog_original_location_saved;
 
-const char authorStr[] = "\x86 RoboPlay v"PROGRAM_VERSION" by RoboSoft in "YEAR" \x87";
+const char authorStr[] = "\x86 RoboPlay v" PROGRAM_VERSION " by RoboSoft in " YEAR " \x87";
 
 /* ------------------------------------------------------------------ */
 /* Device status table                                                */
@@ -76,60 +76,63 @@ typedef enum
 
 typedef struct
 {
-  uint8_t row;
-  uint8_t column;
-  uint8_t length;
+  uint8_t     row;
+  uint8_t     column;
+  uint8_t     length;
   const char *content;
-  uint8_t flag_offset;	/* offsetof() the bool in MSX_DEVICES_AVAILABILITY */
+  uint8_t     flag_offset; /* offsetof() the bool in MSX_DEVICES_AVAILABILITY */
 } DIALOG_DEVICE_ENTRY;
 
 /* The availability mark is drawn this many columns left of the label */
-#define DIALOG_DEVICE_MARK_OFFSET	2
-#define DIALOG_DEVICE_MARK			"\x97"
-#define DIALOG_DEVICE_UNKNOWN		"?"
+#define DIALOG_DEVICE_MARK_OFFSET 2
+#define DIALOG_DEVICE_MARK        "\x97"
+#define DIALOG_DEVICE_UNKNOWN     "?"
 
 /* The length is derived from the string literal, so it cannot get out of sync */
-#define DIALOG_DEVICE_ENTRY_INIT(row, column, text, member) \
-  { (row), (column), (uint8_t)(sizeof(text) - 1), (text), \
-    (uint8_t)offsetof(MSX_DEVICES_AVAILABILITY, member) }
+#define DIALOG_DEVICE_ENTRY_INIT(row, column, text, member)                                        \
+  {(row), (column), (uint8_t) (sizeof(text) - 1), (text),                                          \
+   (uint8_t) offsetof(MSX_DEVICES_AVAILABILITY, member)}
 
-static const DIALOG_DEVICE_ENTRY dialog_device_table[] =
-{
-  DIALOG_DEVICE_ENTRY_INIT( 3, 67, "PSG", psg_available),	      	          /* DIALOG_DEVICE_PSG          */
-  DIALOG_DEVICE_ENTRY_INIT( 4, 67, "MSX-MUSIC", msx_music_available),		    /* DIALOG_DEVICE_MSX_MUSIC    */
-  DIALOG_DEVICE_ENTRY_INIT( 5, 67, "MSX-AUDIO", msx_audio_available),		    /* DIALOG_DEVICE_MSX_AUDIO    */
-  DIALOG_DEVICE_ENTRY_INIT( 6, 67, "MSX-MIDI", msx_midi_available),		      /* DIALOG_DEVICE_MSX_MIDI     */
-  DIALOG_DEVICE_ENTRY_INIT( 7, 67, "MoonSound", moonsound_available),		    /* DIALOG_DEVICE_MOONSOUND    */
-  DIALOG_DEVICE_ENTRY_INIT( 8, 67, "SCC", scc_available),					          /* DIALOG_DEVICE_SCC          */
-  DIALOG_DEVICE_ENTRY_INIT( 9, 67, "SFG-01/05", sfg_available),		          /* DIALOG_DEVICE_SFG          */
-  DIALOG_DEVICE_ENTRY_INIT(10, 67, "Music-Module", music_module_available),	/* DIALOG_DEVICE_MUSIC_MODULE */
-  DIALOG_DEVICE_ENTRY_INIT(11, 67, "MIDI-PAC", midi_pac_available),			    /* DIALOG_DEVICE_MIDI_PAC     */
-  DIALOG_DEVICE_ENTRY_INIT(12, 67, "Second PSG", psg_2_available),		      /* DIALOG_DEVICE_PSG_2        */
-  DIALOG_DEVICE_ENTRY_INIT(13, 67, "SoundStar", soundstar_available),		    /* DIALOG_DEVICE_SOUNDSTAR    */
-  DIALOG_DEVICE_ENTRY_INIT(14, 67, "Darky", darky_available),				        /* DIALOG_DEVICE_DARKY        */
-  DIALOG_DEVICE_ENTRY_INIT(15, 67, "PlaySoniq", playsoniq_available),		  /* DIALOG_DEVICE_PLAYSONIQ    */
-  DIALOG_DEVICE_ENTRY_INIT(16, 67, "Makoto", makoto_available)			      /* DIALOG_DEVICE_MAKOTO       */
+static const DIALOG_DEVICE_ENTRY dialog_device_table[] = {
+    DIALOG_DEVICE_ENTRY_INIT(3, 67, "PSG", psg_available), /* DIALOG_DEVICE_PSG          */
+    DIALOG_DEVICE_ENTRY_INIT(4, 67, "MSX-MUSIC", msx_music_available), /* DIALOG_DEVICE_MSX_MUSIC */
+    DIALOG_DEVICE_ENTRY_INIT(5, 67, "MSX-AUDIO", msx_audio_available), /* DIALOG_DEVICE_MSX_AUDIO */
+    DIALOG_DEVICE_ENTRY_INIT(6, 67, "MSX-MIDI", msx_midi_available),   /* DIALOG_DEVICE_MSX_MIDI */
+    DIALOG_DEVICE_ENTRY_INIT(7, 67, "MoonSound", moonsound_available), /* DIALOG_DEVICE_MOONSOUND */
+    DIALOG_DEVICE_ENTRY_INIT(8, 67, "SCC", scc_available),       /* DIALOG_DEVICE_SCC          */
+    DIALOG_DEVICE_ENTRY_INIT(9, 67, "SFG-01/05", sfg_available), /* DIALOG_DEVICE_SFG          */
+    DIALOG_DEVICE_ENTRY_INIT(10, 67, "Music-Module",
+                             music_module_available), /* DIALOG_DEVICE_MUSIC_MODULE */
+    DIALOG_DEVICE_ENTRY_INIT(11, 67, "MIDI-PAC", midi_pac_available), /* DIALOG_DEVICE_MIDI_PAC */
+    DIALOG_DEVICE_ENTRY_INIT(12, 67, "Second PSG", psg_2_available),  /* DIALOG_DEVICE_PSG_2 */
+    DIALOG_DEVICE_ENTRY_INIT(13, 67, "SoundStar",
+                             soundstar_available),              /* DIALOG_DEVICE_SOUNDSTAR    */
+    DIALOG_DEVICE_ENTRY_INIT(14, 67, "Darky", darky_available), /* DIALOG_DEVICE_DARKY        */
+    DIALOG_DEVICE_ENTRY_INIT(15, 67, "PlaySoniq",
+                             playsoniq_available),               /* DIALOG_DEVICE_PLAYSONIQ    */
+    DIALOG_DEVICE_ENTRY_INIT(16, 67, "Makoto", makoto_available) /* DIALOG_DEVICE_MAKOTO       */
 };
 
 /* Fails to compile (negative array size) if table and enum drift apart */
-typedef char dialog_device_table_size_check[
-  (sizeof(dialog_device_table) / sizeof(dialog_device_table[0]) == DIALOG_DEVICE_COUNT) ? 1 : -1];
+typedef char dialog_device_table_size_check
+    [(sizeof(dialog_device_table) / sizeof(dialog_device_table[0]) == DIALOG_DEVICE_COUNT) ? 1
+                                                                                           : -1];
 
-#define DIALOG_LOADING_STATUS_COLUMN 20
+#define DIALOG_LOADING_STATUS_COLUMN    20
 #define DIALOG_LOADING_STATUS_FIRST_ROW 10
-#define DIALOG_LOADING_STATUS_WIDTH 44
+#define DIALOG_LOADING_STATUS_WIDTH     44
 #define DIALOG_LOADING_STATUS_MAX_LINES 4
-#define DIALOG_LOADING_STATUS_LAST_ROW \
+#define DIALOG_LOADING_STATUS_LAST_ROW                                                             \
   (DIALOG_LOADING_STATUS_FIRST_ROW + DIALOG_LOADING_STATUS_MAX_LINES - 1)
 #define DIALOG_LOADING_STATUS_NO_ACTIVE_ROW 0xFF
 
 #define DIALOG_SONG_DESCRIPTION_FIRST_ROW (DIALOG_LOADING_STATUS_LAST_ROW + 2)
-#define DIALOG_SONG_DESCRIPTION_LAST_ROW 18
+#define DIALOG_SONG_DESCRIPTION_LAST_ROW  18
 
-static uint8_t dialog_loading_status_next_row = DIALOG_LOADING_STATUS_FIRST_ROW;
+static uint8_t dialog_loading_status_next_row   = DIALOG_LOADING_STATUS_FIRST_ROW;
 static uint8_t dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
 static uint8_t dialog_loading_status_length;
-static char dialog_loading_status_text[DIALOG_LOADING_STATUS_WIDTH];
+static char    dialog_loading_status_text[DIALOG_LOADING_STATUS_WIDTH];
 
 /* ------------------------------------------------------------------ */
 /* Used-device rules                                                  */
@@ -145,40 +148,36 @@ static char dialog_loading_status_text[DIALOG_LOADING_STATUS_WIDTH];
 /* ------------------------------------------------------------------ */
 typedef struct
 {
-  uint8_t device;			/* DIALOG_DEVICE_ID */
-  uint8_t field_offset;
-  uint8_t field_size;
+  uint8_t  device; /* DIALOG_DEVICE_ID */
+  uint8_t  field_offset;
+  uint8_t  field_size;
   uint16_t value;
 } DIALOG_USED_RULE;
 
-#define DIALOG_USED_RULE_INIT(device, member, val) \
-  { (uint8_t)(device), \
-    (uint8_t)offsetof(PLAYER_HOST_AUDIO_SELECTION, member), \
-    (uint8_t)sizeof(((PLAYER_HOST_AUDIO_SELECTION *)0)->member), \
-    (uint16_t)(val) }
+#define DIALOG_USED_RULE_INIT(device, member, val)                                                 \
+  {(uint8_t) (device), (uint8_t) offsetof(PLAYER_HOST_AUDIO_SELECTION, member),                    \
+   (uint8_t) sizeof(((PLAYER_HOST_AUDIO_SELECTION *) 0)->member), (uint16_t) (val)}
 
-static const DIALOG_USED_RULE dialog_used_rules[] =
-{
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG,          psg_backend,     PSG_BACKEND_SINGLE),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG,          psg_backend,     PSG_BACKEND_DUAL),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MUSIC,    opll_backend,    OPLL_BACKEND_MSX_MUSIC),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO,    opl_backend,     OPL_BACKEND_MSX_AUDIO),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO,    adpcm_backend,   ADPCM_BACKEND_MSX_AUDIO),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND,    opl_backend,     OPL_BACKEND_MOONSOUND),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MIDI,     midi_backend,    MIDI_BACKEND_MSX_MIDI),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MIDI_PAC,     midi_backend,    MIDI_BACKEND_MIDI_PAC),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MUSIC_MODULE, midi_backend,    MIDI_BACKEND_MUSIC_MODULE),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SFG,          opm_backend,     OPM_BACKEND_SFG),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG_2,        psg_backend,     PSG_BACKEND_DUAL),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SOUNDSTAR,    saa1099_backend, SAA1099_BACKEND_SOUNDSTAR),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SCC,          scc_backend,     SCC_BACKEND_KONAMI),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_DARKY,        psg_backend,     PSG_BACKEND_DARKY),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PLAYSONIQ,    sid_backend,     SID_BACKEND_PLAYSONIQ),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MAKOTO,       opna_backend,    OPNA_BACKEND_MAKOTO),
-  DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND,    sid_backend,     SID_BACKEND_MOONSOUND)
-};
+static const DIALOG_USED_RULE dialog_used_rules[] = {
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG, psg_backend, PSG_BACKEND_SINGLE),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG, psg_backend, PSG_BACKEND_DUAL),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MUSIC, opll_backend, OPLL_BACKEND_MSX_MUSIC),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO, opl_backend, OPL_BACKEND_MSX_AUDIO),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_AUDIO, adpcm_backend, ADPCM_BACKEND_MSX_AUDIO),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND, opl_backend, OPL_BACKEND_MOONSOUND),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MSX_MIDI, midi_backend, MIDI_BACKEND_MSX_MIDI),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MIDI_PAC, midi_backend, MIDI_BACKEND_MIDI_PAC),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MUSIC_MODULE, midi_backend, MIDI_BACKEND_MUSIC_MODULE),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SFG, opm_backend, OPM_BACKEND_SFG),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PSG_2, psg_backend, PSG_BACKEND_DUAL),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SOUNDSTAR, saa1099_backend, SAA1099_BACKEND_SOUNDSTAR),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_SCC, scc_backend, SCC_BACKEND_KONAMI),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_DARKY, psg_backend, PSG_BACKEND_DARKY),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_PLAYSONIQ, sid_backend, SID_BACKEND_PLAYSONIQ),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MAKOTO, opna_backend, OPNA_BACKEND_MAKOTO),
+    DIALOG_USED_RULE_INIT(DIALOG_DEVICE_MOONSOUND, sid_backend, SID_BACKEND_MOONSOUND)};
 
-#define DIALOG_USED_RULE_COUNT	(sizeof(dialog_used_rules) / sizeof(dialog_used_rules[0]))
+#define DIALOG_USED_RULE_COUNT (sizeof(dialog_used_rules) / sizeof(dialog_used_rules[0]))
 
 /* ------------------------------------------------------------------ */
 static const char *dialog_save_and_apply_start_location(void)
@@ -187,15 +186,15 @@ static const char *dialog_save_and_apply_start_location(void)
   if (dos2_get_current_directory(0, dialog_original_directory) != _OK)
     return "Could not save original directory";
   dialog_original_directory[DOS2_MAX_PATH_SIZE - 1] = '\0';
-  dialog_original_location_saved = true;
+  dialog_original_location_saved                    = true;
 
-  uint8_t target_drive = dialog_original_drive;
-  bool drive_changed = false;
+  uint8_t target_drive  = dialog_original_drive;
+  bool    drive_changed = false;
 
   if (g_config.startup_drive != '\0')
   {
-    target_drive = (uint8_t)(g_config.startup_drive - 'A');
-    if (!(dos2_get_login_vector() & (uint16_t)(1U << target_drive)))
+    target_drive = (uint8_t) (g_config.startup_drive - 'A');
+    if (!(dos2_get_login_vector() & (uint16_t) (1U << target_drive)))
       return "Startup drive is unavailable";
 
     if (target_drive != dialog_original_drive)
@@ -208,8 +207,7 @@ static const char *dialog_save_and_apply_start_location(void)
   if (g_config.startup_folder[0] != '\0' &&
       dos2_change_current_directory(g_config.startup_folder) != _OK)
   {
-    if (drive_changed)
-      dos2_set_current_drive(dialog_original_drive);
+    if (drive_changed) dos2_set_current_drive(dialog_original_drive);
     return "Startup folder is unavailable";
   }
 
@@ -218,12 +216,11 @@ static const char *dialog_save_and_apply_start_location(void)
 
 void dialog_restore_start_location(void)
 {
-  if (!dialog_original_location_saved)
-    return;
+  if (!dialog_original_location_saved) return;
 
   dos2_set_current_drive(dialog_original_drive);
-  if (dos2_change_current_directory(dialog_original_directory[0] != '\0'
-                                    ? dialog_original_directory : "\\") != _OK)
+  if (dos2_change_current_directory(dialog_original_directory[0] != '\0' ? dialog_original_directory
+                                                                         : "\\") != _OK)
     dialog_show_message("Could not restore original directory");
   dialog_original_location_saved = false;
 }
@@ -243,11 +240,11 @@ void dialog_init(void)
   vdp_cls();
 
   // Load custom character patterns into VRAM
-  const int BYTES_PER_CHAR = 8;
-  const uint16_t total_bytes = (uint16_t)sizeof(charPatterns);
-  const uint16_t patternsBase = 0x1000;
-  const uint16_t dest = patternsBase + (FIRST_CUSTOM_CHAR * BYTES_PER_CHAR);
-  vdp_ram_to_vram(dest, (const uint8_t *)charPatterns, total_bytes);
+  const int      BYTES_PER_CHAR = 8;
+  const uint16_t total_bytes    = (uint16_t) sizeof(charPatterns);
+  const uint16_t patternsBase   = 0x1000;
+  const uint16_t dest           = patternsBase + (FIRST_CUSTOM_CHAR * BYTES_PER_CHAR);
+  vdp_ram_to_vram(dest, (const uint8_t *) charPatterns, total_bytes);
 
   // Set the highlighted text attribute to a default value (yellow on blue background)
   vdp_set_colors(0x4bf4);
@@ -272,31 +269,31 @@ void dialog_draw_main(void)
 
   vdp_write_byte('\x82', 0);
   vdp_write_byte('\x83', 79);
-  vdp_write_byte('\x84', 23*80);
-  vdp_write_byte('\x85', 23*80+79);
-  vdp_write_byte('\x93', 19*80);
-  vdp_write_byte('\x94', 19*80+79);
+  vdp_write_byte('\x84', 23 * 80);
+  vdp_write_byte('\x85', 23 * 80 + 79);
+  vdp_write_byte('\x93', 19 * 80);
+  vdp_write_byte('\x94', 19 * 80 + 79);
 
   /* Vertical separator between file browser and info panel */
   VDP_VLINE_AT(19, 0, 19, '\x16');
   vdp_write_byte('\x96', 19);
-  vdp_write_byte('\x95', 19*80+19);
+  vdp_write_byte('\x95', 19 * 80 + 19);
 
   /* Horizontal separator between memory info and info panel */
   VDP_HLINE_AT(20, 2, 59, '\x17');
 
   /* Vertical seperator between file browser and detection info */
   VDP_VLINE_AT(64, 3, 16, '\x16');
-  vdp_write_byte('\x98', 2*80+64);
-  vdp_write_byte('\x95', 19*80+64);
+  vdp_write_byte('\x98', 2 * 80 + 64);
+  vdp_write_byte('\x95', 19 * 80 + 64);
 
   /* Horizontal separator below visualizer */
   VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, DIALOG_LOADING_STATUS_FIRST_ROW - 1,
-                DIALOG_LOADING_STATUS_WIDTH, '\x17');
+               DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
   /* Horizontal separator below status field */
   VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, DIALOG_LOADING_STATUS_LAST_ROW + 1,
-                DIALOG_LOADING_STATUS_WIDTH, '\x17');
+               DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
   /* Author of RoboPlay */
   VDP_PRINT_AT(37, 23, sizeof(authorStr) - 1, authorStr); // TODO
@@ -331,7 +328,7 @@ void dialog_draw_current_path(void)
 /* ------------------------------------------------------------------ */
 /* dialog_draw_file_list                                              */
 /*                                                                    */
-/* Draws the list of drives, directories, and files in the file       */ 
+/* Draws the list of drives, directories, and files in the file       */
 /* browser section of the dialog. This function retrieves the current */
 /* directory contents and renders them on the screen.                 */
 /* ------------------------------------------------------------------ */
@@ -377,19 +374,19 @@ void dialog_refresh_file_list(void)
 /* Never writes beyond dst_size bytes. With stop_at_space the copy    */
 /* ends at the first space (used for space padded directory names).   */
 /* ------------------------------------------------------------------ */
-static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const char *src, bool stop_at_space)
+static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const char *src,
+                               bool stop_at_space)
 {
   uint8_t i = *pos;
 
   while (*src && i < dst_size - 1)
   {
-    if (stop_at_space && *src == ' ')
-      break;
+    if (stop_at_space && *src == ' ') break;
     dst[i++] = *src++;
   }
 
   dst[i] = '\0';
-  *pos = i;
+  *pos   = i;
 }
 
 /* ------------------------------------------------------------------ */
@@ -400,13 +397,13 @@ static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const 
 static void dialog_set_selected_path(void)
 {
   const char *name = entry_list_get_selected_name();
-  uint8_t pos = 3;
+  uint8_t     pos  = 3;
 
   strncpy(dialog_tmp_selected_name, name, sizeof(dialog_tmp_selected_name) - 1);
   dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
   dos2_get_current_directory(0, dialog_tmp_current_dir);
 
-  dialog_tmp_tmp[0] = (char)(dos2_get_current_drive() + 'A');
+  dialog_tmp_tmp[0] = (char) (dos2_get_current_drive() + 'A');
   dialog_tmp_tmp[1] = ':';
   dialog_tmp_tmp[2] = '\\';
   dialog_tmp_tmp[3] = '\0';
@@ -432,8 +429,7 @@ bool dialog_select_next_file(void)
 
   page_mapping_activate_entry_list_page();
   selected = entry_list_select_next_file();
-  if (selected)
-    dialog_set_selected_path();
+  if (selected) dialog_set_selected_path();
   page_mapping_restore_application_page_2();
 
   return selected;
@@ -456,8 +452,8 @@ void change_to_selected_dir(const char *name)
     return;
   }
 
-  char new_dir[DOS2_MAX_PATH_SIZE];
-  char current_dir[DOS2_MAX_PATH_SIZE];
+  char    new_dir[DOS2_MAX_PATH_SIZE];
+  char    current_dir[DOS2_MAX_PATH_SIZE];
   uint8_t pos = 3;
 
   dos2_get_current_directory(0, current_dir);
@@ -494,7 +490,7 @@ static bool dialog_handle_entry_list_key(int key)
   if (key == DIALOG_KEY_UP)
   {
     entry_list_highlight_previous();
-  }  
+  }
   else if (key == DIALOG_KEY_DOWN)
   {
     entry_list_highlight_next();
@@ -588,7 +584,7 @@ DIALOG_RESULT dialog_poll(void)
   if (varPUTPNT != varGETPNT)
   {
     char key = dos2_direct_console_io();
-    return dialog_process_key((int)key);
+    return dialog_process_key((int) key);
   }
 
   return DIALOG_RESULT_NONE;
@@ -601,9 +597,10 @@ DIALOG_RESULT dialog_poll(void)
 /* MSX_DEVICES_AVAILABILITY is a bool, so it is addressed via the     */
 /* offset stored in the table.                                        */
 /* ------------------------------------------------------------------ */
-bool dialog_device_is_available(const MSX_DEVICES_AVAILABILITY * const availability, const DIALOG_DEVICE_ENTRY *entry)
+bool dialog_device_is_available(const MSX_DEVICES_AVAILABILITY *const availability,
+                                const DIALOG_DEVICE_ENTRY            *entry)
 {
-  return *((const bool *)((const uint8_t *)availability + entry->flag_offset));
+  return *((const bool *) ((const uint8_t *) availability + entry->flag_offset));
 }
 
 /* ------------------------------------------------------------------ */
@@ -611,7 +608,7 @@ bool dialog_device_is_available(const MSX_DEVICES_AVAILABILITY * const availabil
 /*                                                                    */
 /* Draws the list of MSX devices and whether each one is detected.    */
 /* ------------------------------------------------------------------ */
-void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY * const availability)
+void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY *const availability)
 {
   uint8_t i;
 
@@ -656,15 +653,16 @@ void dialog_highlight_device(uint8_t id)
 /* Reads the selection field a rule refers to (1 or 2 bytes, little   */
 /* endian as on the Z80).                                             */
 /* ------------------------------------------------------------------ */
-uint16_t dialog_selection_value(const PLAYER_HOST_AUDIO_SELECTION * const selection, const DIALOG_USED_RULE *rule)
+uint16_t dialog_selection_value(const PLAYER_HOST_AUDIO_SELECTION *const selection,
+                                const DIALOG_USED_RULE                  *rule)
 {
-  const uint8_t *p = (const uint8_t *)selection + rule->field_offset;
+  const uint8_t *p = (const uint8_t *) selection + rule->field_offset;
 
   if (rule->field_size == 1)
   {
     return p[0];
   }
-  return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+  return (uint16_t) p[0] | ((uint16_t) p[1] << 8);
 }
 
 /* ------------------------------------------------------------------ */
@@ -672,7 +670,7 @@ uint16_t dialog_selection_value(const PLAYER_HOST_AUDIO_SELECTION * const select
 /*                                                                    */
 /* Shows used devices by highlighting these on the UI                 */
 /* ------------------------------------------------------------------ */
-void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION * const selection)
+void dialog_show_used_devices(const PLAYER_HOST_AUDIO_SELECTION *const selection)
 {
   uint8_t i;
 
@@ -731,7 +729,7 @@ void dialog_draw_memory_info(uint16_t total_ram_in_kb, uint16_t used_ram_in_kb)
 /*                                                                    */
 /* Clears the player information (player name, title, author) in the  */
 /* info panel section of the dialog. This function clears the         */
-/* displayed player information.     																	*/
+/* displayed player information. */
 /* ------------------------------------------------------------------ */
 void dialog_clear_player_info(void)
 {
@@ -750,7 +748,7 @@ void dialog_clear_player_info(void)
 void dialog_draw_player_info(const char *player, const char *title, const char *author)
 {
   // Clear previous info
-  dialog_clear_player_info(); 
+  dialog_clear_player_info();
 
   // Draw new info
   VDP_PRINT_AT(10, 20, strlen(player), player);
@@ -767,18 +765,16 @@ void dialog_draw_song_description(const char *description)
 {
   uint8_t row;
   uint8_t length;
-  char line[DIALOG_LOADING_STATUS_WIDTH];
+  char    line[DIALOG_LOADING_STATUS_WIDTH];
 
-  if (!description)
-    description = "";
+  if (!description) description = "";
 
   for (row = DIALOG_SONG_DESCRIPTION_FIRST_ROW; row <= DIALOG_SONG_DESCRIPTION_LAST_ROW; row++)
   {
     length = 0;
     while (*description && *description != '\n' && length < sizeof(line))
       line[length++] = *description++;
-    if (*description == '\n')
-      description++;
+    if (*description == '\n') description++;
 
     VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
     if (length)
@@ -796,21 +792,18 @@ void dialog_draw_song_description(const char *description)
 /* ------------------------------------------------------------------ */
 void dialog_start_loading_status(const char *prefix, const char *filename)
 {
-  uint8_t column = DIALOG_LOADING_STATUS_COLUMN;
-  uint8_t row;
+  uint8_t     column = DIALOG_LOADING_STATUS_COLUMN;
+  uint8_t     row;
   const char *name = filename;
   const char *p;
-  uint8_t length = 0;
+  uint8_t     length = 0;
 
-  if (!prefix)
-    prefix = "";
-  if (!filename)
-    filename = "";
+  if (!prefix) prefix = "";
+  if (!filename) filename = "";
 
   for (p = filename; *p; p++)
   {
-    if (*p == '\\' || *p == '/')
-      name = p + 1;
+    if (*p == '\\' || *p == '/') name = p + 1;
   }
 
   if (dialog_loading_status_next_row > DIALOG_LOADING_STATUS_LAST_ROW)
@@ -818,7 +811,7 @@ void dialog_start_loading_status(const char *prefix, const char *filename)
     dialog_clear_loading_status();
   }
 
-  row = dialog_loading_status_next_row++;
+  row                              = dialog_loading_status_next_row++;
   dialog_loading_status_active_row = row;
 
   while (*prefix && length < sizeof(dialog_loading_status_text))
@@ -844,15 +837,14 @@ void dialog_start_loading_status(const char *prefix, const char *filename)
 /* ------------------------------------------------------------------ */
 void dialog_finish_loading_status(bool success)
 {
-  static const char done_text[] = " ...Done";
+  static const char done_text[]   = " ...Done";
   static const char failed_text[] = " ...Failed";
-  const char *suffix = success ? done_text : failed_text;
-  uint8_t suffix_length = success ? sizeof(done_text) - 1 : sizeof(failed_text) - 1;
-  uint8_t row = dialog_loading_status_active_row;
-  uint8_t length = dialog_loading_status_length;
+  const char       *suffix        = success ? done_text : failed_text;
+  uint8_t           suffix_length = success ? sizeof(done_text) - 1 : sizeof(failed_text) - 1;
+  uint8_t           row           = dialog_loading_status_active_row;
+  uint8_t           length        = dialog_loading_status_length;
 
-  if (row == DIALOG_LOADING_STATUS_NO_ACTIVE_ROW)
-    return;
+  if (row == DIALOG_LOADING_STATUS_NO_ACTIVE_ROW) return;
 
   if (length > DIALOG_LOADING_STATUS_WIDTH - suffix_length)
     length = DIALOG_LOADING_STATUS_WIDTH - suffix_length;
@@ -876,9 +868,9 @@ void dialog_clear_loading_status(void)
   for (row = DIALOG_LOADING_STATUS_FIRST_ROW; row <= DIALOG_LOADING_STATUS_LAST_ROW; row++)
     VDP_HLINE_AT(DIALOG_LOADING_STATUS_COLUMN, row, DIALOG_LOADING_STATUS_WIDTH, ' ');
 
-  dialog_loading_status_next_row = DIALOG_LOADING_STATUS_FIRST_ROW;
+  dialog_loading_status_next_row   = DIALOG_LOADING_STATUS_FIRST_ROW;
   dialog_loading_status_active_row = DIALOG_LOADING_STATUS_NO_ACTIVE_ROW;
-  dialog_loading_status_length = 0;
+  dialog_loading_status_length     = 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -903,7 +895,7 @@ void dialog_show_message(const char *message)
 {
   // Clear the area where the message will be displayed
   VDP_HLINE_AT(1, 23, 78, ' ');
-  
+
   // Display the message at the bottom of the screen
   VDP_PRINT_AT(1, 23, strlen(message), message);
 }

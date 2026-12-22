@@ -21,14 +21,14 @@ bool framework_path_build(char *out, const char *subdir, const char *name)
   out[DOS2_MAX_PATH_SIZE - 1] = '\0';
 
   // Strip the executable's file name, keeping "A:\DIR\" (or "" if none)
-  dir_len = (uint8_t)strlen(out);
+  dir_len = (uint8_t) strlen(out);
   while (dir_len > 0 && out[dir_len - 1] != '\\' && out[dir_len - 1] != ':')
   {
     dir_len--;
   }
   out[dir_len] = '\0';
 
-  total = (uint16_t)dir_len + strlen(name) + 1;
+  total = (uint16_t) dir_len + strlen(name) + 1;
   if (subdir)
   {
     total += strlen(subdir);

@@ -4,15 +4,16 @@
 
 #include "io_timing.h"
 
-__sfr __at 0xE6 S1990_TIMER;   /* read: low byte of free-running counter */
+__sfr __at 0xE6 S1990_TIMER; /* read: low byte of free-running counter */
 
-static uint8_t g_io_msxver = 0;
-static uint8_t g_io_use_timer = 0;
+static uint8_t g_io_msxver      = 0;
+static uint8_t g_io_use_timer   = 0;
 static uint8_t g_io_initialized = 0;
 
 /* Read MSXVER (#002D in main ROM) via RDSLT; page 0 may be RAM under DOS. */
 static void read_msxver(void)
 {
+  // clang-format off
   __asm
     ld   a,i               ; save IFF2 in P/V
     jp   pe,1$
@@ -28,6 +29,7 @@ static void read_msxver(void)
     ei
   2$:
   __endasm;
+  // clang-format on
 }
 
 void io_timing_init(void)
@@ -38,7 +40,7 @@ void io_timing_init(void)
   }
 
   read_msxver();
-  g_io_use_timer = (g_io_msxver >= 3);
+  g_io_use_timer   = (g_io_msxver >= 3);
   g_io_initialized = 1;
 }
 
@@ -65,7 +67,7 @@ void io_delay_wait(IO_DELAY *delay)
   /* The guard only protects against a stuck timer. 256 iterations are far
      longer than the longest possible wait (255 ticks is the type limit, the
      delays used in practice are < 10 ticks) even at R800 speed. */
-  while ((uint8_t)(S1990_TIMER - delay->stamp) < delay->ticks)
+  while ((uint8_t) (S1990_TIMER - delay->stamp) < delay->ticks)
   {
     if (++guard == 0)
     {
@@ -88,7 +90,8 @@ void io_delay_start(IO_DELAY *delay, uint8_t ticks)
    SDCC version; with __sdcccall(0) the argument is on the stack instead. */
 void io_z80_delay(uint8_t loops) __naked __sdcccall(1)
 {
-  (void)loops;
+  (void) loops;
+  // clang-format off
   __asm
     or   a
     ret  z
@@ -97,4 +100,5 @@ void io_z80_delay(uint8_t loops) __naked __sdcccall(1)
     djnz 1$
     ret
   __endasm;
+  // clang-format on
 }

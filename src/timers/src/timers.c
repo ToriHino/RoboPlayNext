@@ -7,24 +7,20 @@
 #include "sfg/SFG-0x.h"
 #include "makoto/Makoto.h"
 
-
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
 
 /* Select the appropriate timer backend based on available MSX devices. */
 static TIMER_BACKEND timers_select_backend(void)
 {
-  if (g_msx_devices_availability.moonsound_available)
-    return TIMER_BACKEND_MOONSOUND;
+  if (g_msx_devices_availability.moonsound_available) return TIMER_BACKEND_MOONSOUND;
 
-  if (g_msx_devices_availability.msx_audio_available)
-    return TIMER_BACKEND_MSX_AUDIO;
+  if (g_msx_devices_availability.msx_audio_available) return TIMER_BACKEND_MSX_AUDIO;
 
-   if (g_msx_devices_availability.sfg_available)
-    return TIMER_BACKEND_SFG;
+  if (g_msx_devices_availability.sfg_available) return TIMER_BACKEND_SFG;
 
-//  if (g_msx_devices_availability.makoto_available)
-//    return TIMER_BACKEND_MAKOTO;
+  //  if (g_msx_devices_availability.makoto_available)
+  //    return TIMER_BACKEND_MAKOTO;
 
   return TIMER_BACKEND_NONE;
 }
@@ -36,20 +32,20 @@ void timers_set_refresh(uint16_t deci_hz)
 
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MOONSOUND:
-      moonsound_set_timer(deci_hz);
-      break;
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_set_timer(deci_hz);
-      break;
-    case TIMER_BACKEND_SFG:
-      sfg_set_timer(deci_hz);
-      break;
-//    case TIMER_BACKEND_MAKOTO:
-//      makoto_set_timer(deci_hz);
-//      break;
-    default:
-      break;
+  case TIMER_BACKEND_MOONSOUND:
+    moonsound_set_timer(deci_hz);
+    break;
+  case TIMER_BACKEND_MSX_AUDIO:
+    msx_audio_set_timer(deci_hz);
+    break;
+  case TIMER_BACKEND_SFG:
+    sfg_set_timer(deci_hz);
+    break;
+    //    case TIMER_BACKEND_MAKOTO:
+    //      makoto_set_timer(deci_hz);
+    //      break;
+  default:
+    break;
   }
 }
 
@@ -57,9 +53,7 @@ void timers_set_refresh(uint16_t deci_hz)
 void timers_start(void)
 {
   /* Disable interrupts to ensure polling-only operation. */
-__asm
-  di
-__endasm;
+  __asm di __endasm;
 }
 
 /* Check if the next timer tick has occurred. */
@@ -67,38 +61,39 @@ bool timers_next_tick_occurred(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MOONSOUND:
-      return (moonsound_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
-    case TIMER_BACKEND_MSX_AUDIO:
-      return (msx_audio_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
-    case TIMER_BACKEND_SFG:
-      return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
-//    case TIMER_BACKEND_MAKOTO:
-//      return (makoto_read_status_register_0() & (MAKOTO_STATUS_TIMER_A | MAKOTO_STATUS_TIMER_B)) != 0;
-    default:
-      return false;
+  case TIMER_BACKEND_MOONSOUND:
+    return (moonsound_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
+  case TIMER_BACKEND_MSX_AUDIO:
+    return (msx_audio_read_status_register() & (OPL_TIMER1_MASK | OPL_TIMER2_MASK)) != 0;
+  case TIMER_BACKEND_SFG:
+    return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
+    //    case TIMER_BACKEND_MAKOTO:
+    //      return (makoto_read_status_register_0() & (MAKOTO_STATUS_TIMER_A |
+    //      MAKOTO_STATUS_TIMER_B)) != 0;
+  default:
+    return false;
   }
 }
 
 /* Reset any hardware timer that is running. */
-  void timers_reset(void)
+void timers_reset(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MOONSOUND:
-      moonsound_reset_timer_flag();
-      break;
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_reset_timer_flag();
-      break;
-    case TIMER_BACKEND_SFG:
-      sfg_reset_timer_flag();
-      break;
-//    case TIMER_BACKEND_MAKOTO:
-//      makoto_reset_timer_flag();
-//      break;
-    default:
-      break;
+  case TIMER_BACKEND_MOONSOUND:
+    moonsound_reset_timer_flag();
+    break;
+  case TIMER_BACKEND_MSX_AUDIO:
+    msx_audio_reset_timer_flag();
+    break;
+  case TIMER_BACKEND_SFG:
+    sfg_reset_timer_flag();
+    break;
+    //    case TIMER_BACKEND_MAKOTO:
+    //      makoto_reset_timer_flag();
+    //      break;
+  default:
+    break;
   }
 }
 
@@ -107,27 +102,24 @@ void timers_stop(void)
 {
   switch (timers_select_backend())
   {
-    case TIMER_BACKEND_MOONSOUND:
-      moonsound_stop_timer();
-      break;
-    case TIMER_BACKEND_MSX_AUDIO:
-      msx_audio_stop_timer();
-      break;
-    case TIMER_BACKEND_SFG:
-      sfg_stop_timer();
-      break;
-//    case TIMER_BACKEND_MAKOTO:
-//      makoto_stop_timer();
-//      break;
-    default:
-      break;
+  case TIMER_BACKEND_MOONSOUND:
+    moonsound_stop_timer();
+    break;
+  case TIMER_BACKEND_MSX_AUDIO:
+    msx_audio_stop_timer();
+    break;
+  case TIMER_BACKEND_SFG:
+    sfg_stop_timer();
+    break;
+    //    case TIMER_BACKEND_MAKOTO:
+    //      makoto_stop_timer();
+    //      break;
+  default:
+    break;
   }
 
   timers_reset();
 
   /* Re-enable interrupts after stopping the timers. */
-  __asm
-  ei
-  __endasm;
-
+  __asm ei __endasm;
 }

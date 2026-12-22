@@ -1,5 +1,5 @@
-/* 
- * Darky.h - Driver for SuperSoniqs Darky 
+/*
+ * Darky.h - Driver for SuperSoniqs Darky
  *
  * Darky is a MSX sound expansion featuring two MicroChip Technology AY8930 (ePSG) chips.
  */
@@ -30,10 +30,10 @@ bool darky_present(void);
 
 void darky_reset(void);
 
-void darky_epsg1_write_register(const uint8_t reg, const uint8_t value);
+void    darky_epsg1_write_register(const uint8_t reg, const uint8_t value);
 uint8_t darky_epsg1_read_register(const uint8_t reg);
 
-void darky_epsg2_write_register(const uint8_t reg, const uint8_t value);
+void    darky_epsg2_write_register(const uint8_t reg, const uint8_t value);
 uint8_t darky_epsg2_read_register(const uint8_t reg);
 
 #endif /* __DARKY_H */

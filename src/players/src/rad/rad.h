@@ -34,16 +34,16 @@
 #define CMD_SET_SPEED       0xF
 
 /* Effects that only exist in V2 ('I' - 55 etc.) */
-#define CMD_IGNORE          0x12
-#define CMD_OP_MULTIPLIER   0x16
-#define CMD_RIFF            0x1B
-#define CMD_TRANSPOSE       0x1D
-#define CMD_FEEDBACK        0x1E
-#define CMD_OP_VOLUME       0x1F
+#define CMD_IGNORE        0x12
+#define CMD_OP_MULTIPLIER 0x16
+#define CMD_RIFF          0x1B
+#define CMD_TRANSPOSE     0x1D
+#define CMD_FEEDBACK      0x1E
+#define CMD_OP_VOLUME     0x1F
 
-#define FREQ_START  0x0156      /* Low end of frequency in each octave */
-#define FREQ_END    0x02AE      /* High end of frequency in each octave */
-#define FREQ_RANGE  (FREQ_END - FREQ_START)
+#define FREQ_START 0x0156 /* Low end of frequency in each octave */
+#define FREQ_END   0x02AE /* High end of frequency in each octave */
+#define FREQ_RANGE (FREQ_END - FREQ_START)
 
 #define OCTAVE_START 0x00
 #define OCTAVE_END   0x07
@@ -61,66 +61,46 @@
 
 /* ---- V2 specific constants ---- */
 
-#define V2_MAX_INSTRUMENTS  127
-#define V2_MAX_TRACKS       100
-#define V2_MAX_RIFF_TRACKS  10
-#define V2_MAX_ENTRANCES    8       /* Riffs can trigger riffs, limit the recursion */
+#define V2_MAX_INSTRUMENTS 127
+#define V2_MAX_TRACKS      100
+#define V2_MAX_RIFF_TRACKS 10
+#define V2_MAX_ENTRANCES   8 /* Riffs can trigger riffs, limit the recursion */
 
-#define V2_SRC_NONE   0
-#define V2_SRC_RIFF   1
-#define V2_SRC_IRIFF  2
+#define V2_SRC_NONE  0
+#define V2_SRC_RIFF  1
+#define V2_SRC_IRIFF 2
 
-#define V2_KEY_ON     (1 << 0)
-#define V2_KEY_OFF    (1 << 1)
-#define V2_KEYED_ON   (1 << 2)
+#define V2_KEY_ON   (1 << 0)
+#define V2_KEY_OFF  (1 << 1)
+#define V2_KEYED_ON (1 << 2)
 
 /* ---- Constant tables ---- */
 
-const uint16_t g_note_frequencies[] = 
-{
-  0x16B, 0x181, 0x198, 0x1B0, 0x1CA, 0x1E5,
-  0x202, 0x220, 0x241, 0x263, 0x287, 0x2AE
-};
+const uint16_t g_note_frequencies[] = {0x16B, 0x181, 0x198, 0x1B0, 0x1CA, 0x1E5,
+                                       0x202, 0x220, 0x241, 0x263, 0x287, 0x2AE};
 
-const uint8_t g_channel_offsets[] =
-{
-  0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x30, 0x31, 0x32
-};
+const uint8_t g_channel_offsets[] = {0x20, 0x21, 0x22, 0x28, 0x29, 0x2a, 0x30, 0x31, 0x32};
 
 /* V2: size in bytes of the note data that follows a channel byte, indexed by (chanid >> 4) & 7 */
-const int8_t g_v2_note_size[8] = { 0, 2, 1, 3, 1, 3, 2, 4 };
+const int8_t g_v2_note_size[8] = {0, 2, 1, 3, 1, 3, 2, 4};
 
 /* V2: OPL3 first/second channel register offsets (bit 8 = second register set) */
-const uint16_t g_v2_chan_offsets[9]  = { 0, 1, 2, 0x100, 0x101, 0x102, 6, 7, 8 };
-const uint16_t g_v2_chan2_offsets[9] = { 3, 4, 5, 0x103, 0x104, 0x105, 0x106, 0x107, 0x108 };
+const uint16_t g_v2_chan_offsets[9]  = {0, 1, 2, 0x100, 0x101, 0x102, 6, 7, 8};
+const uint16_t g_v2_chan2_offsets[9] = {3, 4, 5, 0x103, 0x104, 0x105, 0x106, 0x107, 0x108};
 
 /* V2: operator registers (relative to the operator offset) in instrument data order */
-const uint8_t g_v2_op_regs[5] = { 0x20, 0x40, 0x60, 0x80, 0xE0 };
+const uint8_t g_v2_op_regs[5] = {0x20, 0x40, 0x60, 0x80, 0xE0};
 
-const uint16_t g_v2_op_offsets[9][4] =
-{
-  { 0x00B, 0x008, 0x003, 0x000 },
-  { 0x00C, 0x009, 0x004, 0x001 },
-  { 0x00D, 0x00A, 0x005, 0x002 },
-  { 0x10B, 0x108, 0x103, 0x100 },
-  { 0x10C, 0x109, 0x104, 0x101 },
-  { 0x10D, 0x10A, 0x105, 0x102 },
-  { 0x113, 0x110, 0x013, 0x010 },
-  { 0x114, 0x111, 0x014, 0x011 },
-  { 0x115, 0x112, 0x015, 0x012 }
-};
+const uint16_t g_v2_op_offsets[9][4] = {
+    {0x00B, 0x008, 0x003, 0x000}, {0x00C, 0x009, 0x004, 0x001}, {0x00D, 0x00A, 0x005, 0x002},
+    {0x10B, 0x108, 0x103, 0x100}, {0x10C, 0x109, 0x104, 0x101}, {0x10D, 0x10A, 0x105, 0x102},
+    {0x113, 0x110, 0x013, 0x010}, {0x114, 0x111, 0x014, 0x011}, {0x115, 0x112, 0x015, 0x012}};
 
 /* V2: which operators are carriers for each algorithm */
-const bool g_v2_alg_carriers[7][4] =
-{
-  { true, false, false, false },
-  { true, true,  false, false },
-  { true, false, false, false },
-  { true, false, false, true  },
-  { true, false, true,  false },
-  { true, false, true,  true  },
-  { true, true,  true,  true  }
-};
+const bool g_v2_alg_carriers[7][4] = {{true, false, false, false}, {true, true, false, false},
+                                      {true, false, false, false}, {true, false, false, true},
+                                      {true, false, true, false},  {true, false, true, true},
+                                      {true, true, true, true}};
 
 /* =========================================================
  * Data structures
@@ -133,20 +113,20 @@ typedef struct
   uint8_t flags;
 } RAD_HEADER;
 
-typedef struct 
+typedef struct
 {
   uint8_t data[11];
 } RAD_INSTRUMENT;
 
 typedef struct
 {
-  uint8_t  tone_slide_speed;      /* Magnitude, kept between tone slides */
-  int8_t   tone_slide_dir;        /* Signed speed for this line, 0 = no tone slide active */
+  uint8_t  tone_slide_speed; /* Magnitude, kept between tone slides */
+  int8_t   tone_slide_dir;   /* Signed speed for this line, 0 = no tone slide active */
   uint16_t tone_slide_frequency;
   uint8_t  tone_slide_octave;
 
   int8_t port_slide;
-  int8_t volume_slide;            /* Amount subtracted from the volume every tick */
+  int8_t volume_slide; /* Amount subtracted from the volume every tick */
 
   uint8_t instrument_number;
 
@@ -160,7 +140,7 @@ typedef struct
 
 typedef struct
 {
-  bool    new_data;
+  bool new_data;
 
   uint8_t note;
   uint8_t octave;
@@ -186,7 +166,7 @@ typedef struct
 typedef struct
 {
   RAD2_EFFECTS fx;
-  uint16_t     track;             /* File offset of next line to play, 0 = none */
+  uint16_t     track; /* File offset of next line to play, 0 = none */
   uint16_t     track_start;
   uint8_t      line;
   uint8_t      speed;
@@ -199,16 +179,16 @@ typedef struct
 typedef struct
 {
   uint8_t      last_instrument;
-  uint8_t      instrument;        /* 1..127, 0 = none yet */
-  uint8_t      algorithm;         /* Cached from instrument, 7 = MIDI (silent) */
-  uint8_t      op_volume[4];      /* Cached operator volume register values */
+  uint8_t      instrument;   /* 1..127, 0 = none yet */
+  uint8_t      algorithm;    /* Cached from instrument, 7 = MIDI (silent) */
+  uint8_t      op_volume[4]; /* Cached operator volume register values */
   uint8_t      volume;
   uint8_t      detune_a;
   uint8_t      detune_b;
   uint8_t      key_flags;
-  uint8_t      reg_b0[2];         /* Last value written to 0xB0 (index 0 = 2nd OPL channel, 1 = 1st) */
-  uint8_t      reg_c0[2];         /* Last value written to 0xC0 (same indexing) */
-  uint8_t      reg_20[4];         /* Last value written to the operator multiplier registers */
+  uint8_t      reg_b0[2]; /* Last value written to 0xB0 (index 0 = 2nd OPL channel, 1 = 1st) */
+  uint8_t      reg_c0[2]; /* Last value written to 0xC0 (same indexing) */
+  uint8_t      reg_20[4]; /* Last value written to the operator multiplier registers */
   uint16_t     curr_freq;
   int8_t       curr_octave;
   RAD2_EFFECTS fx;
@@ -222,13 +202,13 @@ typedef struct
 
 RAD_HEADER *g_header;
 
-uint8_t  *g_file_data;
+uint8_t *g_file_data;
 
 uint8_t g_segment_list[MAX_SEGMENT_INDEX];
-uint8_t g_segment_index;       /* Only used while loading */
-uint8_t g_mapped_segment;      /* Segment currently mapped by peek_byte(), NO_SEGMENT if unknown */
+uint8_t g_segment_index;  /* Only used while loading */
+uint8_t g_mapped_segment; /* Segment currently mapped by peek_byte(), NO_SEGMENT if unknown */
 
-uint8_t  g_version;     /* 1 or 2 */
+uint8_t  g_version; /* 1 or 2 */
 uint16_t g_file_size;
 
 float g_hertz;
@@ -238,14 +218,14 @@ uint8_t g_speed_count;
 
 uint8_t  g_order_list_size;
 uint8_t  g_order_position;
-uint16_t g_order_list;          /* File offset of the order list */
+uint16_t g_order_list; /* File offset of the order list */
 
 /* ---- V1 state ---- */
 
 /* All V1 "pointers" are 16 bit offsets into the whole file, 0 = not present */
 uint16_t g_v1_instruments[MAX_INSTRUMENT_NUMBER];
-uint16_t g_v1_patterns;         /* File offset of the table of pattern offsets */
-uint16_t g_pattern_pos;         /* File offset of the next line to read, 0 = none */
+uint16_t g_v1_patterns; /* File offset of the table of pattern offsets */
+uint16_t g_pattern_pos; /* File offset of the next line to read, 0 = none */
 uint8_t  g_v1_initial_speed;
 
 RAD_NOTE_DATA g_note_buffer[MAX_CHANNEL_NUMBER];
@@ -254,7 +234,7 @@ uint8_t g_next_line;
 uint8_t g_current_line;
 uint8_t g_is_last_line;
 
-int8_t  g_next_line_jump;
+int8_t g_next_line_jump;
 
 RAD_CHANNEL_DATA g_channel_data[MAX_CHANNEL_NUMBER];
 
@@ -265,7 +245,7 @@ uint16_t g_v2_instruments[V2_MAX_INSTRUMENTS];
 uint16_t g_v2_tracks[V2_MAX_TRACKS];
 uint16_t g_v2_riffs[V2_MAX_RIFF_TRACKS][MAX_CHANNEL_NUMBER];
 
-uint8_t  g_v2_initial_speed;
+uint8_t g_v2_initial_speed;
 
 uint16_t g_v2_track;
 uint8_t  g_v2_line;
@@ -273,7 +253,7 @@ int8_t   g_v2_line_jump;
 int8_t   g_v2_entrances;
 uint8_t  g_v2_master_volume;
 
-uint8_t  g_v2_four_op;              /* Shadow of OPL3 register 0x104 */
+uint8_t g_v2_four_op; /* Shadow of OPL3 register 0x104 */
 
 RAD2_CHANNEL g_v2_channels[MAX_CHANNEL_NUMBER];
 
@@ -307,9 +287,11 @@ uint8_t get_order_pattern(void);
 bool    advance_line(uint8_t *line, int8_t jump);
 
 /* Pitch and volume effects */
-void   slide_pitch(uint16_t *frequency, uint8_t *octave, int16_t amount);
-void   limit_tone_slide(uint16_t *frequency, uint8_t *octave, bool upwards, uint16_t target_frequency, uint8_t target_octave);
-int8_t get_slide_dir(uint16_t frequency, uint8_t octave, uint16_t target_frequency, uint8_t target_octave, int8_t speed);
+void slide_pitch(uint16_t *frequency, uint8_t *octave, int16_t amount);
+void limit_tone_slide(uint16_t *frequency, uint8_t *octave, bool upwards, uint16_t target_frequency,
+                      uint8_t target_octave);
+int8_t get_slide_dir(uint16_t frequency, uint8_t octave, uint16_t target_frequency,
+                     uint8_t target_octave, int8_t speed);
 int8_t decode_volume_slide(uint8_t param);
 
 /* ---- V1 functions ---- */
@@ -354,7 +336,8 @@ uint16_t v2_get_track(void);
 uint16_t v2_skip_to_line(uint16_t track, uint8_t line_number, bool channel_riff);
 
 void v2_play_line(void);
-void v2_play_note(uint8_t channel, int8_t note, int8_t octave, uint8_t instrument, uint8_t command, uint8_t param, uint8_t source, uint8_t op);
+void v2_play_note(uint8_t channel, int8_t note, int8_t octave, uint8_t instrument, uint8_t command,
+                  uint8_t param, uint8_t source, uint8_t op);
 void v2_load_instrument(uint8_t channel, uint16_t instrument_offset);
 void v2_play_note_opl3(uint8_t channel, int8_t octave, int8_t note);
 void v2_reset_fx(RAD2_EFFECTS *fx);

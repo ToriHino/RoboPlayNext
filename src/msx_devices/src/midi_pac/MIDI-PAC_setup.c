@@ -8,7 +8,7 @@
 #include "midi_pac/MIDI-PAC.h"
 #include "MIDI-PAC_internal.h"
 
-#define MIDI_PAC_REG_MODE     0xED
+#define MIDI_PAC_REG_MODE 0xED
 
 /* ------------------------------------------------------------------ */
 /* Probe for a MIDI-PAC device.                                       */
@@ -17,13 +17,13 @@ bool midi_pac_present(void)
 {
   bool found = false;
 
-  uint8_t data = (midi_pac_readback & 0x04) ^ 0x04;
+  uint8_t data              = (midi_pac_readback & 0x04) ^ 0x04;
   midi_pac_register_address = 0xf5;
-  found = ((midi_pac_readback & 0x04) == data);
+  found                     = ((midi_pac_readback & 0x04) == data);
 
-  data = (midi_pac_readback & 0x08) ^ 0x08;
+  data                   = (midi_pac_readback & 0x08) ^ 0x08;
   midi_pac_register_data = 0xff;
-  found = found && ((midi_pac_readback & 0x08) == data);
+  found                  = found && ((midi_pac_readback & 0x08) == data);
 
   return found;
 }

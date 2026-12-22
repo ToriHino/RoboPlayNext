@@ -2,7 +2,7 @@
  * MoonSound.h - Driver for the MoonSoft MoonSound and compatible devices
  *
  * MoonSound is a MSX sound expansion featuring a Yamaha YMF278B (OPL4) FM/Wave chip.
- * 
+ *
  * The OPL4 exposes two interfaces:
  *   - FM synthesis: two register arrays (array 0 and array 1)
  *   - Wave playback: a separate register array
@@ -60,9 +60,9 @@ uint8_t moonsound_read_fm_register_array_0(const uint8_t reg);
 void    moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value);
 uint8_t moonsound_read_fm_register_array_1(const uint8_t reg);
 
-void moonsound_write_wave_register(const uint8_t reg, const uint8_t value);
+void    moonsound_write_wave_register(const uint8_t reg, const uint8_t value);
 uint8_t moonsound_read_wave_register(const uint8_t reg);
-void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size);
+void    moonsound_write_wave_data(const uint8_t *const data, const uint16_t size);
 
 void moonsound_stereo_init(void);
 void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value);
@@ -73,9 +73,9 @@ void moonsound_write_adpcm(const uint8_t reg, const uint8_t value);
 void moonsound_write_adpcm_data(const uint8_t *const data, const uint16_t size);
 void moonsound_set_adpcm_sample_table(const uint16_t *start_stop, uint8_t count);
 
-void moonsound_sid_reset(void);
-void moonsound_sid_silence(void);
-void moonsound_write_sid_register_stub(const uint8_t reg, const uint8_t value);
+void    moonsound_sid_reset(void);
+void    moonsound_sid_silence(void);
+void    moonsound_write_sid_register_stub(const uint8_t reg, const uint8_t value);
 uint8_t moonsound_read_sid_register_stub(const uint8_t reg);
 
 #endif /* __MOONSOUND_H */

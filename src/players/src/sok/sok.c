@@ -56,7 +56,7 @@ const char *get_song_description(void)
  * Player interface: get_subsongs
  *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function 
+ * Note: This format does not support subsongs, so this function
  * returns a fixed value of 0.
  * ========================================================= */
 uint8_t get_subsongs(void)
@@ -80,9 +80,9 @@ float get_refresh_rate(void)
  * Loads the specified SNG file.
  * Returns true on success, false on failure.
  * ========================================================= */
-bool load(const char * const file_name)
+bool load(const char *const file_name)
 {
-  uint8_t hdr[SOK_BLOAD_HDR_LEN];
+  uint8_t  hdr[SOK_BLOAD_HDR_LEN];
   uint16_t start_addr;
   uint16_t end_addr;
   uint16_t read_len;
@@ -102,14 +102,14 @@ bool load(const char * const file_name)
 
   if (hdr[0] == 0xFEu)
   {
-    start_addr = (uint16_t)hdr[1] | ((uint16_t)hdr[2] << 8);
-    end_addr = (uint16_t)hdr[3] | ((uint16_t)hdr[4] << 8);
+    start_addr = (uint16_t) hdr[1] | ((uint16_t) hdr[2] << 8);
+    end_addr   = (uint16_t) hdr[3] | ((uint16_t) hdr[4] << 8);
     if (end_addr < start_addr)
     {
       g_player_interface->file_close();
       return false;
     }
-    read_len = (uint16_t)(end_addr - start_addr + 1u);
+    read_len = (uint16_t) (end_addr - start_addr + 1u);
   }
   else
   {
@@ -120,7 +120,7 @@ bool load(const char * const file_name)
       g_player_interface->file_close();
       return false;
     }
-    read_len = (uint16_t)total;
+    read_len = (uint16_t) total;
   }
 
   if (read_len < (SOK_SONG_BASE + 4u) || read_len > SONG_DATA_SIZE)
@@ -142,24 +142,24 @@ bool load(const char * const file_name)
   /* blocks are [next-block offset (rel. to base)][stream data...],
      chained from base+2; the chain ends at a block whose first word is 0. */
   g_stream_count = 0u;
-  blk = (uint16_t)(SOK_SONG_BASE + 2u);
+  blk            = (uint16_t) (SOK_SONG_BASE + 2u);
   for (;;)
   {
     uint16_t next;
 
-    if ((uint16_t)(blk + 2u) > g_payload_len)
+    if ((uint16_t) (blk + 2u) > g_payload_len)
     {
       break;
     }
-    g_stream_start[g_stream_count++] = (uint16_t)(blk + 2u);
+    g_stream_start[g_stream_count++] = (uint16_t) (blk + 2u);
     if (g_stream_count >= SOK_MAX_STREAMS)
     {
       break;
     }
 
-    next = (uint16_t)(SOK_SONG_BASE
-         + ((uint16_t)SONG_BASE[blk] | ((uint16_t)SONG_BASE[blk + 1u] << 8)));
-    if (next <= blk || (uint16_t)(next + 2u) > g_payload_len)
+    next = (uint16_t) (SOK_SONG_BASE +
+                       ((uint16_t) SONG_BASE[blk] | ((uint16_t) SONG_BASE[blk + 1u] << 8)));
+    if (next <= blk || (uint16_t) (next + 2u) > g_payload_len)
     {
       break;
     }
@@ -182,7 +182,7 @@ void rewind(const uint8_t subsong)
 {
   uint8_t i;
 
-  (void)subsong;
+  (void) subsong;
   g_player_interface->memory_activate_segment(g_song_segment);
 
   sok_silence();
@@ -190,9 +190,9 @@ void rewind(const uint8_t subsong)
 
   for (i = 0u; i < g_stream_count; i++)
   {
-    g_ch[i].delay = 1u;
-    g_ch[i].note_len = 1u;      /* KT2 default length */
-    g_ch[i].pos = g_stream_start[i];
+    g_ch[i].delay    = 1u;
+    g_ch[i].note_len = 1u; /* KT2 default length */
+    g_ch[i].pos      = g_stream_start[i];
   }
 
   g_playing = true;
@@ -202,7 +202,7 @@ void rewind(const uint8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
 bool update(void)
@@ -231,7 +231,7 @@ static void sok_copy_trimmed_field(char *dst, const uint8_t *src, uint8_t len)
   int i;
   memcpy(dst, src, len);
   dst[len] = '\0';
-  for (i = (int)len - 1; i >= 0 && (dst[i] == ' ' || dst[i] == '\0'); i--)
+  for (i = (int) len - 1; i >= 0 && (dst[i] == ' ' || dst[i] == '\0'); i--)
   {
     dst[i] = '\0';
   }
@@ -248,7 +248,7 @@ static uint8_t sok_bank_byte(uint16_t off)
   {
     return g_soksoft_bank[off];
   }
-  off = (uint16_t)(off - SOK_BANK_SIZE);
+  off = (uint16_t) (off - SOK_BANK_SIZE);
   return (off < g_payload_len) ? SONG_BASE[off] : 0u;
 }
 
@@ -285,21 +285,21 @@ static void sok_silence(void)
 static void sok_reset_state(void)
 {
   memset(g_ch, 0, sizeof(g_ch));
-  g_active = 0u;
+  g_active   = 0u;
   g_mute_req = 0u;
-  g_mute = 0u;
+  g_mute     = 0u;
   g_fade_cnt = 0u;
   g_fade_vol = 0u;
-  g_ctl = 0u;
-  g_vol_sd = 0u;
-  g_vol_hh = 0u;
-  g_vol_tom = 0u;
-  g_vol_cym = 0u;
+  g_ctl      = 0u;
+  g_vol_sd   = 0u;
+  g_vol_hh   = 0u;
+  g_vol_tom  = 0u;
+  g_vol_cym  = 0u;
   g_tick_acc = 0u;
   memset(g_patch, 0, sizeof(g_patch));
-  g_reg2 = 0u;
-  g_reg3 = 0u;
-  g_tempo = SOK_DEFAULT_TEMPO;
+  g_reg2   = 0u;
+  g_reg3   = 0u;
+  g_tempo  = SOK_DEFAULT_TEMPO;
   g_rhythm = 0x20u;
   memcpy(g_fnum, g_fnum_table, sizeof(g_fnum));
 }
@@ -311,7 +311,7 @@ static void sok_write_volume(uint8_t v)
 {
   if (g_ctl & 0x80u)
   {
-    v = (uint8_t)(v + g_fade_vol);
+    v = (uint8_t) (v + g_fade_vol);
     if (v >= 0x0Fu)
     {
       v = 0x0Fu;
@@ -327,12 +327,12 @@ static void sok_write_volume(uint8_t v)
     if (g_cur == 9u)
     {
       g_vol_tom = v;
-      OPLL_WRITE(0x38u, (uint8_t)((v << 4) | g_vol_cym));
+      OPLL_WRITE(0x38u, (uint8_t) ((v << 4) | g_vol_cym));
     }
     else
     {
       g_vol_cym = v;
-      OPLL_WRITE(0x38u, (uint8_t)((g_vol_tom << 4) | v));
+      OPLL_WRITE(0x38u, (uint8_t) ((g_vol_tom << 4) | v));
     }
   }
   else if (g_cur >= 7u)
@@ -340,17 +340,17 @@ static void sok_write_volume(uint8_t v)
     if (g_cur == 7u)
     {
       g_vol_sd = v;
-      OPLL_WRITE(0x37u, (uint8_t)((g_vol_hh << 4) | v));
+      OPLL_WRITE(0x37u, (uint8_t) ((g_vol_hh << 4) | v));
     }
     else
     {
       g_vol_hh = v;
-      OPLL_WRITE(0x37u, (uint8_t)((v << 4) | g_vol_sd));
+      OPLL_WRITE(0x37u, (uint8_t) ((v << 4) | g_vol_sd));
     }
   }
   else
   {
-    OPLL_WRITE((uint8_t)(0x30u + g_cur), (uint8_t)((g_c->instrument << 4) | v));
+    OPLL_WRITE((uint8_t) (0x30u + g_cur), (uint8_t) ((g_c->instrument << 4) | v));
   }
 }
 
@@ -362,14 +362,14 @@ static void sok_write_freq_raw(uint8_t l, uint8_t h)
   {
     ch = (ch < 9u) ? 7u : 8u;
   }
-  OPLL_WRITE((uint8_t)(0x10u + ch), l);
-  OPLL_WRITE((uint8_t)(0x20u + ch), (uint8_t)((g_c->flags & 0x10u) | h));
+  OPLL_WRITE((uint8_t) (0x10u + ch), l);
+  OPLL_WRITE((uint8_t) (0x20u + ch), (uint8_t) ((g_c->flags & 0x10u) | h));
 }
 
 /* write F-number */
 static void sok_write_freq(void)
 {
-  sok_write_freq_raw(g_c->f_lo, (uint8_t)((g_c->octave << 1) | g_c->f_hi));
+  sok_write_freq_raw(g_c->f_lo, (uint8_t) ((g_c->octave << 1) | g_c->f_hi));
 }
 
 /* key off */
@@ -377,13 +377,12 @@ static void sok_key_off(void)
 {
   if (g_cur >= 6u)
   {
-    g_rhythm &= (uint8_t)~g_rhythm_bit[g_cur - 6u];
+    g_rhythm &= (uint8_t) ~g_rhythm_bit[g_cur - 6u];
     OPLL_WRITE(0x0Eu, g_rhythm);
   }
   else
   {
-    OPLL_WRITE((uint8_t)(0x20u + g_cur),
-               (uint8_t)((g_c->octave << 1) | (g_c->flags & 0x20u)));
+    OPLL_WRITE((uint8_t) (0x20u + g_cur), (uint8_t) ((g_c->octave << 1) | (g_c->flags & 0x20u)));
     g_c->flags &= 0xEFu;
   }
 }
@@ -405,13 +404,13 @@ static bool sok_lfo_over(uint8_t h)
 static void sok_lfo_apply(uint8_t a)
 {
   sok_ch_t *c = g_c;
-  uint16_t sum;
-  uint8_t lo, hi;
+  uint16_t  sum;
+  uint8_t   lo, hi;
 
   c->lfo_out = a;
   if (!(c->lfo_ctl & 0x08u))
   {
-    a = (uint8_t)(a + c->attn);
+    a = (uint8_t) (a + c->attn);
     if (a < 0x80u)
     {
       sok_write_volume(a);
@@ -419,10 +418,10 @@ static void sok_lfo_apply(uint8_t a)
     return;
   }
 
-  sum = (uint16_t)c->f_lo + a;
-  lo = (uint8_t)sum;
-  hi = (uint8_t)(c->f_hi + ((a & 0x80u) ? 0xFFu : 0x00u) + (uint8_t)(sum >> 8));
-  hi |= (uint8_t)(c->octave << 1);
+  sum = (uint16_t) c->f_lo + a;
+  lo  = (uint8_t) sum;
+  hi  = (uint8_t) (c->f_hi + ((a & 0x80u) ? 0xFFu : 0x00u) + (uint8_t) (sum >> 8));
+  hi |= (uint8_t) (c->octave << 1);
   sok_write_freq_raw(lo, hi);
 }
 
@@ -430,8 +429,8 @@ static void sok_lfo_apply(uint8_t a)
 static void sok_lfo_init(void)
 {
   sok_ch_t *c = g_c;
-  uint8_t a;
-  uint16_t rate;
+  uint8_t   a;
+  uint16_t  rate;
 
   if ((c->lfo_ctl & 0x03u) == 1u)
   {
@@ -440,16 +439,16 @@ static void sok_lfo_init(void)
     {
       if (!(c->lfo_ctl & 0x10u))
       {
-        a = (uint8_t)(0u - a);
+        a           = (uint8_t) (0u - a);
         c->lfo_step = a;
       }
     }
     else if (c->lfo_ctl & 0x10u)
     {
-      a = (uint8_t)(0u - a);
+      a           = (uint8_t) (0u - a);
       c->lfo_step = a;
     }
-    c->lfo_out = a;
+    c->lfo_out    = a;
     c->lfo_acc_lo = c->lfo_rate_lo;
     c->lfo_acc_hi = c->lfo_rate_hi;
     return;
@@ -457,40 +456,40 @@ static void sok_lfo_init(void)
 
   c->lfo_acc_lo = 0u;
   c->lfo_acc_hi = 0u;
-  c->lfo_out = 0u;
-  rate = (uint16_t)c->lfo_rate_lo | ((uint16_t)c->lfo_rate_hi << 8);
+  c->lfo_out    = 0u;
+  rate          = (uint16_t) c->lfo_rate_lo | ((uint16_t) c->lfo_rate_hi << 8);
   if (c->lfo_ctl & 0x10u)
   {
     if (!(c->lfo_step & 0x80u))
     {
-      c->lfo_step = (uint8_t)(0u - c->lfo_step);
+      c->lfo_step = (uint8_t) (0u - c->lfo_step);
     }
     if (!(c->lfo_rate_hi & 0x80u))
     {
-      rate = (uint16_t)(0u - rate);
+      rate = (uint16_t) (0u - rate);
     }
   }
   else
   {
     if (c->lfo_step & 0x80u)
     {
-      c->lfo_step = (uint8_t)(0u - c->lfo_step);
+      c->lfo_step = (uint8_t) (0u - c->lfo_step);
     }
     if (c->lfo_rate_hi & 0x80u)
     {
-      rate = (uint16_t)(0u - rate);
+      rate = (uint16_t) (0u - rate);
     }
   }
-  c->lfo_rate_lo = (uint8_t)rate;
-  c->lfo_rate_hi = (uint8_t)(rate >> 8);
+  c->lfo_rate_lo = (uint8_t) rate;
+  c->lfo_rate_hi = (uint8_t) (rate >> 8);
 }
 
 /* per-tick LFO */
 static void sok_lfo_tick(void)
 {
   sok_ch_t *c = g_c;
-  uint16_t acc, rate;
-  uint8_t h;
+  uint16_t  acc, rate;
+  uint8_t   h;
 
   if (!(c->lfo_ctl & 0x80u))
   {
@@ -507,54 +506,54 @@ static void sok_lfo_tick(void)
     c->lfo_ctl &= 0xBFu;
   }
 
-  acc  = (uint16_t)c->lfo_acc_lo  | ((uint16_t)c->lfo_acc_hi  << 8);
-  rate = (uint16_t)c->lfo_rate_lo | ((uint16_t)c->lfo_rate_hi << 8);
+  acc  = (uint16_t) c->lfo_acc_lo | ((uint16_t) c->lfo_acc_hi << 8);
+  rate = (uint16_t) c->lfo_rate_lo | ((uint16_t) c->lfo_rate_hi << 8);
 
   switch (c->lfo_ctl & 0x03u)
   {
-    case 0u:  /* sawtooth */
-      acc = (uint16_t)(acc + rate);
-      h = (uint8_t)(acc >> 8);
-      if (sok_lfo_over(h))
-      {
-        h = (uint8_t)(0u - c->lfo_step);
-        acc = (uint16_t)((uint16_t)h << 8);
-      }
-      if (h != c->lfo_out)
-      {
-        sok_lfo_apply(h);
-      }
-      break;
+  case 0u: /* sawtooth */
+    acc = (uint16_t) (acc + rate);
+    h   = (uint8_t) (acc >> 8);
+    if (sok_lfo_over(h))
+    {
+      h   = (uint8_t) (0u - c->lfo_step);
+      acc = (uint16_t) ((uint16_t) h << 8);
+    }
+    if (h != c->lfo_out)
+    {
+      sok_lfo_apply(h);
+    }
+    break;
 
-    case 1u:  /* square */
-      acc--;
-      if (acc == 0u)
-      {
-        c->lfo_step = (uint8_t)(0u - c->lfo_step);
-        sok_lfo_apply(c->lfo_step);
-        acc = rate;
-      }
-      break;
+  case 1u: /* square */
+    acc--;
+    if (acc == 0u)
+    {
+      c->lfo_step = (uint8_t) (0u - c->lfo_step);
+      sok_lfo_apply(c->lfo_step);
+      acc = rate;
+    }
+    break;
 
-    default:  /* triangle */
-      acc = (uint16_t)(acc + rate);
-      h = (uint8_t)(acc >> 8);
-      if (sok_lfo_over(h))
-      {
-        c->lfo_step = (uint8_t)(0u - c->lfo_step);
-        rate = (uint16_t)(0u - rate);
-        c->lfo_rate_lo = (uint8_t)rate;
-        c->lfo_rate_hi = (uint8_t)(rate >> 8);
-      }
-      if (h != c->lfo_out)
-      {
-        sok_lfo_apply(h);
-      }
-      break;
+  default: /* triangle */
+    acc = (uint16_t) (acc + rate);
+    h   = (uint8_t) (acc >> 8);
+    if (sok_lfo_over(h))
+    {
+      c->lfo_step    = (uint8_t) (0u - c->lfo_step);
+      rate           = (uint16_t) (0u - rate);
+      c->lfo_rate_lo = (uint8_t) rate;
+      c->lfo_rate_hi = (uint8_t) (rate >> 8);
+    }
+    if (h != c->lfo_out)
+    {
+      sok_lfo_apply(h);
+    }
+    break;
   }
 
-  c->lfo_acc_lo = (uint8_t)acc;
-  c->lfo_acc_hi = (uint8_t)(acc >> 8);
+  c->lfo_acc_lo = (uint8_t) acc;
+  c->lfo_acc_hi = (uint8_t) (acc >> 8);
 }
 
 /* per-tick key on */
@@ -574,9 +573,8 @@ static void sok_key_on(void)
     return;
   }
 
-  OPLL_WRITE((uint8_t)(0x10u + g_cur), c->f_lo);
-  OPLL_WRITE((uint8_t)(0x20u + g_cur),
-             (uint8_t)((c->octave << 1) | c->f_hi | 0x10u));
+  OPLL_WRITE((uint8_t) (0x10u + g_cur), c->f_lo);
+  OPLL_WRITE((uint8_t) (0x20u + g_cur), (uint8_t) ((c->octave << 1) | c->f_hi | 0x10u));
   c->flags |= 0x10u;
 
   if (!(c->lfo_ctl & 0x80u))
@@ -601,24 +599,24 @@ static void sok_key_on(void)
 /* gate length = note_len * (flags & 7) / 8 */
 static void sok_calc_gate(void)
 {
-  uint16_t p = (uint16_t)((uint16_t)g_c->note_len << 5);
-  p = (uint16_t)(p * (uint16_t)(g_c->flags & 0x07u));
-  g_c->gate = (uint8_t)(p >> 8);
+  uint16_t p = (uint16_t) ((uint16_t) g_c->note_len << 5);
+  p          = (uint16_t) (p * (uint16_t) (g_c->flags & 0x07u));
+  g_c->gate  = (uint8_t) (p >> 8);
 }
 
 static void sok_set_volume(uint8_t v)
 {
-  g_c->volume = v;
+  g_c->volume   = v;
   g_c->venv_rld = 0u;
   g_c->venv_cnt = 0u;
-  g_c->attn = (uint8_t)(0x0Fu - v);
+  g_c->attn     = (uint8_t) (0x0Fu - v);
 }
 
 /* instrument select / custom patch upload */
 static void sok_set_instrument(uint8_t a)
 {
   uint16_t base;
-  uint8_t i;
+  uint8_t  i;
 
   if (a < 0x10u)
   {
@@ -626,11 +624,11 @@ static void sok_set_instrument(uint8_t a)
     return;
   }
   g_c->instrument = 0u;
-  a = (uint8_t)(a - 0x10u);
-  base = (uint16_t)(SOK_BANK_PATCH_OFFSET + ((uint16_t)a << 3));
+  a               = (uint8_t) (a - 0x10u);
+  base            = (uint16_t) (SOK_BANK_PATCH_OFFSET + ((uint16_t) a << 3));
   for (i = 0u; i < 8u; i++)
   {
-    g_patch[i] = sok_bank_byte((uint16_t)(base + i));
+    g_patch[i] = sok_bank_byte((uint16_t) (base + i));
     OPLL_WRITE(i, g_patch[i]);
   }
   g_reg2 = g_patch[2];
@@ -643,15 +641,15 @@ static void sok_loop_push(uint8_t count)
   sok_ch_t *c = g_c;
   memmove(&c->loop_stk[3], &c->loop_stk[0], 12u);
   c->loop_stk[0] = count;
-  c->loop_stk[1] = (uint8_t)c->pos;
-  c->loop_stk[2] = (uint8_t)(c->pos >> 8);
+  c->loop_stk[1] = (uint8_t) c->pos;
+  c->loop_stk[2] = (uint8_t) (c->pos >> 8);
 }
 
 /* loop end */
 static void sok_loop_end(void)
 {
   sok_ch_t *c = g_c;
-  uint8_t n = c->loop_stk[0];
+  uint8_t   n = c->loop_stk[0];
 
   if (n != 0u)
   {
@@ -663,7 +661,7 @@ static void sok_loop_end(void)
     }
     c->loop_stk[0] = n;
   }
-  c->pos = (uint16_t)c->loop_stk[1] | ((uint16_t)c->loop_stk[2] << 8);
+  c->pos = (uint16_t) c->loop_stk[1] | ((uint16_t) c->loop_stk[2] << 8);
 }
 
 /* REPSTELSTEMMINGIN (KT2 only, "NS" command): rebuild the F-number table */
@@ -676,10 +674,10 @@ static void sok_set_tuning(uint8_t n)
   }
   for (i = 0u; i < 12u; i++)
   {
-    uint16_t centre = (uint16_t)(g_tuning_perfect[i] + (int16_t)g_tuning_rows[n][i]);
-    g_fnum[i * 3u]      = (uint16_t)(centre + (int16_t)g_tuning_fine[i * 2u]);
+    uint16_t centre     = (uint16_t) (g_tuning_perfect[i] + (int16_t) g_tuning_rows[n][i]);
+    g_fnum[i * 3u]      = (uint16_t) (centre + (int16_t) g_tuning_fine[i * 2u]);
     g_fnum[i * 3u + 1u] = centre;
-    g_fnum[i * 3u + 2u] = (uint16_t)(centre + (int16_t)g_tuning_fine[i * 2u + 1u]);
+    g_fnum[i * 3u + 2u] = (uint16_t) (centre + (int16_t) g_tuning_fine[i * 2u + 1u]);
   }
 }
 
@@ -687,57 +685,77 @@ static void sok_set_tuning(uint8_t n)
 static void sok_op_ext(uint8_t sub)
 {
   sok_ch_t *c = g_c;
-  uint8_t v, t;
+  uint8_t   v, t;
 
   switch (sub)
   {
-    case 0u:  c->flags |= 0x40u; break;
-    case 1u:  c->flags &= 0x37u; sok_key_off(); break;
-    case 2u:  c->flags &= 0xDFu; break;
-    case 3u:  c->flags |= 0x20u; break;
-    case 4u:  g_reg2 = g_patch[2]; OPLL_WRITE(2u, g_reg2); break;
-    case 5u:
-      g_reg2 = (uint8_t)((g_reg2 & 0xC0u) | (((g_reg2 & 0x3Fu) - 1u) & 0x3Fu));
-      OPLL_WRITE(2u, g_reg2);
-      break;
-    case 6u:
-      g_reg2 = (uint8_t)((g_reg2 & 0xC0u) | (((g_reg2 & 0x3Fu) + 1u) & 0x3Fu));
-      OPLL_WRITE(2u, g_reg2);
-      break;
-    case 7u:
-      g_reg3 = (uint8_t)((g_reg3 & 0xF8u) | (g_patch[3] & 0x07u));
-      OPLL_WRITE(3u, g_reg3);
-      break;
-    case 8u:  g_tempo = sok_read_byte(); break;
-    case 9u:  c->lfo_delay = sok_read_byte(); break;
-    case 10u:
-      g_reg3 = (uint8_t)((g_reg3 & 0xE7u) | (g_patch[3] & 0x18u));
-      OPLL_WRITE(3u, g_reg3);
-      break;
-    case 11u:
-      v = sok_read_byte();
-      g_reg2 = (uint8_t)((g_patch[2] & 0xC0u) | (v ^ 0x3Fu));
-      OPLL_WRITE(2u, g_reg2);
-      break;
-    case 12u:
-      v = sok_read_byte();
-      g_reg3 = (uint8_t)((g_reg3 & 0xF8u) | v);
-      OPLL_WRITE(3u, g_reg3);
-      break;
-    case 13u:
-      v = sok_read_byte();
-      t = (uint8_t)(v >> 1);
-      if (v & 1u)
-      {
-        t |= 0x02u;
-      }
-      g_reg3 = (uint8_t)((g_reg3 & 0xE7u) | (uint8_t)(t << 3));
-      OPLL_WRITE(3u, g_reg3);
-      break;
-    case 14u: sok_set_tuning(sok_read_byte()); break;   /* KT2: NSxx  */
-    case 15u: (void)sok_read_byte(); break;             /* KT2: chip select (OPLL only here) */
-    default:
-      break;
+  case 0u:
+    c->flags |= 0x40u;
+    break;
+  case 1u:
+    c->flags &= 0x37u;
+    sok_key_off();
+    break;
+  case 2u:
+    c->flags &= 0xDFu;
+    break;
+  case 3u:
+    c->flags |= 0x20u;
+    break;
+  case 4u:
+    g_reg2 = g_patch[2];
+    OPLL_WRITE(2u, g_reg2);
+    break;
+  case 5u:
+    g_reg2 = (uint8_t) ((g_reg2 & 0xC0u) | (((g_reg2 & 0x3Fu) - 1u) & 0x3Fu));
+    OPLL_WRITE(2u, g_reg2);
+    break;
+  case 6u:
+    g_reg2 = (uint8_t) ((g_reg2 & 0xC0u) | (((g_reg2 & 0x3Fu) + 1u) & 0x3Fu));
+    OPLL_WRITE(2u, g_reg2);
+    break;
+  case 7u:
+    g_reg3 = (uint8_t) ((g_reg3 & 0xF8u) | (g_patch[3] & 0x07u));
+    OPLL_WRITE(3u, g_reg3);
+    break;
+  case 8u:
+    g_tempo = sok_read_byte();
+    break;
+  case 9u:
+    c->lfo_delay = sok_read_byte();
+    break;
+  case 10u:
+    g_reg3 = (uint8_t) ((g_reg3 & 0xE7u) | (g_patch[3] & 0x18u));
+    OPLL_WRITE(3u, g_reg3);
+    break;
+  case 11u:
+    v      = sok_read_byte();
+    g_reg2 = (uint8_t) ((g_patch[2] & 0xC0u) | (v ^ 0x3Fu));
+    OPLL_WRITE(2u, g_reg2);
+    break;
+  case 12u:
+    v      = sok_read_byte();
+    g_reg3 = (uint8_t) ((g_reg3 & 0xF8u) | v);
+    OPLL_WRITE(3u, g_reg3);
+    break;
+  case 13u:
+    v = sok_read_byte();
+    t = (uint8_t) (v >> 1);
+    if (v & 1u)
+    {
+      t |= 0x02u;
+    }
+    g_reg3 = (uint8_t) ((g_reg3 & 0xE7u) | (uint8_t) (t << 3));
+    OPLL_WRITE(3u, g_reg3);
+    break;
+  case 14u:
+    sok_set_tuning(sok_read_byte());
+    break; /* KT2: NSxx  */
+  case 15u:
+    (void) sok_read_byte();
+    break; /* KT2: chip select (OPLL only here) */
+  default:
+    break;
   }
 }
 
@@ -745,8 +763,8 @@ static void sok_op_ext(uint8_t sub)
 static bool sok_dispatch(uint8_t acc)
 {
   sok_ch_t *c = g_c;
-  uint8_t i, v, t;
-  uint16_t off;
+  uint8_t   i, v, t;
+  uint16_t  off;
 
   for (i = 0u; i < SOK_NUM_CMD_CLASSES; i++)
   {
@@ -754,144 +772,144 @@ static bool sok_dispatch(uint8_t acc)
     {
       break;
     }
-    acc = (uint8_t)(acc - g_cmd_thr[i]);
+    acc = (uint8_t) (acc - g_cmd_thr[i]);
   }
 
   switch (i)
   {
-    case 0u:  /* note (acc = 0..35) */
+  case 0u: /* note (acc = 0..35) */
+  {
+    uint16_t fn;
+    c->note = acc;
+    fn      = g_fnum[acc % SOK_FNUM_TABLE_COUNT];
+    c->f_lo = (uint8_t) fn;
+    c->f_hi = (uint8_t) (fn >> 8);
+    sok_write_freq();
+    sok_write_volume(c->attn);
+    if (c->flags < 0x80u)
     {
-      uint16_t fn;
-      c->note = acc;
-      fn = g_fnum[acc % SOK_FNUM_TABLE_COUNT];
-      c->f_lo = (uint8_t)fn;
-      c->f_hi = (uint8_t)(fn >> 8);
-      sok_write_freq();
-      sok_write_volume(c->attn);
-      if (c->flags < 0x80u)
-      {
-        t = (uint8_t)(c->flags + 0x40u);
-        if (t & 0x80u)
-        {
-          c->flags = t;
-        }
-        sok_key_off();
-        sok_key_on();
-      }
-      c->delay = c->note_len;
-      return true;
-    }
-
-    case 1u:  /* rest */
-      c->x0c = 0u;
-      sok_key_off();
-      c->delay = c->note_len;
-      t = (uint8_t)(c->flags + 0x40u);
+      t = (uint8_t) (c->flags + 0x40u);
       if (t & 0x80u)
       {
-        c->flags = (uint8_t)(t & 0x7Fu);
+        c->flags = t;
       }
-      return true;
+      sok_key_off();
+      sok_key_on();
+    }
+    c->delay = c->note_len;
+    return true;
+  }
 
-    case 2u:  /* octave -1 / +1 */
-      c->octave = (uint8_t)((c->octave + (acc ? 1u : 0xFFu)) & 0x07u);
-      return false;
+  case 1u: /* rest */
+    c->x0c = 0u;
+    sok_key_off();
+    c->delay = c->note_len;
+    t        = (uint8_t) (c->flags + 0x40u);
+    if (t & 0x80u)
+    {
+      c->flags = (uint8_t) (t & 0x7Fu);
+    }
+    return true;
 
-    case 3u:  /* octave absolute */
-      c->octave = acc;
-      return false;
+  case 2u: /* octave -1 / +1 */
+    c->octave = (uint8_t) ((c->octave + (acc ? 1u : 0xFFu)) & 0x07u);
+    return false;
 
-    case 4u:  /* volume -1 / +1 */
-      sok_set_volume((uint8_t)((c->volume + (acc ? 1u : 0xFFu)) & 0x0Fu));
-      return false;
+  case 3u: /* octave absolute */
+    c->octave = acc;
+    return false;
 
-    case 5u:  /* volume absolute */
-      sok_set_volume(acc);
-      return false;
+  case 4u: /* volume -1 / +1 */
+    sok_set_volume((uint8_t) ((c->volume + (acc ? 1u : 0xFFu)) & 0x0Fu));
+    return false;
 
-    case 6u:  /* instrument 0..31 */
-      sok_set_instrument(acc);
-      return false;
+  case 5u: /* volume absolute */
+    sok_set_volume(acc);
+    return false;
 
-    case 7u:  /* loop start, count 0..15 */
-      sok_loop_push(acc);
-      return false;
+  case 6u: /* instrument 0..31 */
+    sok_set_instrument(acc);
+    return false;
 
-    case 8u:  /* loop end */
-      sok_loop_end();
-      return false;
+  case 7u: /* loop start, count 0..15 */
+    sok_loop_push(acc);
+    return false;
 
-    case 9u:  /* volume envelope */
-      off = (uint16_t)(SOK_BANK_VENV_OFFSET + (uint16_t)acc * 3u);
-      c->venv_cnt   = sok_bank_byte(off);
-      c->venv_rld   = c->venv_cnt;
-      c->venv_tgt   = sok_bank_byte((uint16_t)(off + 1u));
-      c->venv_step  = sok_bank_byte((uint16_t)(off + 2u));
-      c->venv_start = c->attn;
-      return false;
+  case 8u: /* loop end */
+    sok_loop_end();
+    return false;
 
-    case 10u: /* pitch slide */
-      off = (uint16_t)(SOK_BANK_PSLIDE_OFFSET + (uint16_t)acc * 3u);
-      c->pslide_cnt = sok_bank_byte(off);
-      c->pslide_rld = c->pslide_cnt;
-      c->pslide_lo  = sok_bank_byte((uint16_t)(off + 1u));
-      c->pslide_hi  = sok_bank_byte((uint16_t)(off + 2u));
-      return false;
+  case 9u: /* volume envelope */
+    off           = (uint16_t) (SOK_BANK_VENV_OFFSET + (uint16_t) acc * 3u);
+    c->venv_cnt   = sok_bank_byte(off);
+    c->venv_rld   = c->venv_cnt;
+    c->venv_tgt   = sok_bank_byte((uint16_t) (off + 1u));
+    c->venv_step  = sok_bank_byte((uint16_t) (off + 2u));
+    c->venv_start = c->attn;
+    return false;
 
-    case 11u: /* falls through into the 8A39 code in the original,   */
-    case 14u: /* so both read the next byte as the note length       */
-      c->note_len = sok_read_byte();
-      sok_calc_gate();
-      return false;
+  case 10u: /* pitch slide */
+    off           = (uint16_t) (SOK_BANK_PSLIDE_OFFSET + (uint16_t) acc * 3u);
+    c->pslide_cnt = sok_bank_byte(off);
+    c->pslide_rld = c->pslide_cnt;
+    c->pslide_lo  = sok_bank_byte((uint16_t) (off + 1u));
+    c->pslide_hi  = sok_bank_byte((uint16_t) (off + 2u));
+    return false;
 
-    case 12u: /* note length = acc */
-      c->note_len = acc;
-      sok_calc_gate();
-      return false;
+  case 11u: /* falls through into the 8A39 code in the original,   */
+  case 14u: /* so both read the next byte as the note length       */
+    c->note_len = sok_read_byte();
+    sok_calc_gate();
+    return false;
 
-    case 13u: /* gate fraction */
-      c->flags = (uint8_t)((c->flags & 0xF0u) | acc);
-      sok_calc_gate();
-      return false;
+  case 12u: /* note length = acc */
+    c->note_len = acc;
+    sok_calc_gate();
+    return false;
 
-    case 15u: /* loop start, count byte */
-      sok_loop_push(sok_read_byte());
-      return false;
+  case 13u: /* gate fraction */
+    c->flags = (uint8_t) ((c->flags & 0xF0u) | acc);
+    sok_calc_gate();
+    return false;
 
-    case 16u: /* instrument byte */
-      sok_set_instrument(sok_read_byte());
-      return false;
+  case 15u: /* loop start, count byte */
+    sok_loop_push(sok_read_byte());
+    return false;
 
-    case 17u: /* global fade / stop control */
-      v = sok_read_byte();
-      g_ctl = (uint8_t)(v | 0x80u);
-      g_mute_req = (uint8_t)(v & 0x80u);
-      if ((v & 0x40u) && g_fade_vol == 0u)
-      {
-        g_fade_vol = 0x10u;     /* KT2: fade-in starts fully attenuated */
-      }
-      return false;
+  case 16u: /* instrument byte */
+    sok_set_instrument(sok_read_byte());
+    return false;
 
-    case 18u: /* LFO (vibrato / tremolo) select */
-      off = (uint16_t)(SOK_BANK_LFO_OFFSET + ((uint16_t)sok_read_byte() << 2));
-      c->lfo_ctl      = sok_bank_byte(off);
-      c->lfo_step     = sok_bank_byte((uint16_t)(off + 1u));
-      c->lfo_rate_lo  = sok_bank_byte((uint16_t)(off + 2u));
-      c->lfo_rate_hi  = sok_bank_byte((uint16_t)(off + 3u));
-      sok_lfo_init();
-      return false;
+  case 17u: /* global fade / stop control */
+    v          = sok_read_byte();
+    g_ctl      = (uint8_t) (v | 0x80u);
+    g_mute_req = (uint8_t) (v & 0x80u);
+    if ((v & 0x40u) && g_fade_vol == 0u)
+    {
+      g_fade_vol = 0x10u; /* KT2: fade-in starts fully attenuated */
+    }
+    return false;
 
-    default:  /* extended commands */
-      sok_op_ext(sok_read_byte());
-      return false;
+  case 18u: /* LFO (vibrato / tremolo) select */
+    off            = (uint16_t) (SOK_BANK_LFO_OFFSET + ((uint16_t) sok_read_byte() << 2));
+    c->lfo_ctl     = sok_bank_byte(off);
+    c->lfo_step    = sok_bank_byte((uint16_t) (off + 1u));
+    c->lfo_rate_lo = sok_bank_byte((uint16_t) (off + 2u));
+    c->lfo_rate_hi = sok_bank_byte((uint16_t) (off + 3u));
+    sok_lfo_init();
+    return false;
+
+  default: /* extended commands */
+    sok_op_ext(sok_read_byte());
+    return false;
   }
 }
 
 /* run commands until a note/rest ends this channel's step */
 static void sok_run_stream(void)
 {
-  sok_ch_t *c = g_c;
-  uint8_t guard = 0u;
+  sok_ch_t *c     = g_c;
+  uint8_t   guard = 0u;
 
   while (guard != 255u)
   {
@@ -910,7 +928,7 @@ static void sok_run_stream(void)
       return;
     }
     c->pos++;
-    if (sok_dispatch((uint8_t)(op - 1u)))
+    if (sok_dispatch((uint8_t) (op - 1u)))
     {
       return;
     }
@@ -922,7 +940,7 @@ static void sok_step_channel(uint8_t n)
 {
   sok_ch_t *c = &g_ch[n];
 
-  g_c = c;
+  g_c   = c;
   g_cur = n;
   c->x0c &= 0x7Fu;
 
@@ -954,9 +972,9 @@ static void sok_step_channel(uint8_t n)
       c->venv_cnt--;
       if (c->venv_cnt == 0u)
       {
-        uint16_t s = (uint16_t)c->venv_step + c->volume;
-        uint8_t r = (uint8_t)s;
-        bool apply;
+        uint16_t s = (uint16_t) c->venv_step + c->volume;
+        uint8_t  r = (uint8_t) s;
+        bool     apply;
 
         if (s > 0xFFu)
         {
@@ -969,10 +987,10 @@ static void sok_step_channel(uint8_t n)
         if (apply)
         {
           c->volume = r;
-          c->attn = (uint8_t)(r ^ 0x0Fu);
+          c->attn   = (uint8_t) (r ^ 0x0Fu);
           sok_write_volume(c->attn);
           c->venv_cnt = c->venv_rld;
-          applied = true;
+          applied     = true;
         }
       }
     }
@@ -992,10 +1010,10 @@ static void sok_step_channel(uint8_t n)
     }
     c->pslide_cnt = c->pslide_rld;
     {
-      uint16_t f = (uint16_t)c->f_lo | ((uint16_t)c->f_hi << 8);
-      f = (uint16_t)(f + ((uint16_t)c->pslide_lo | ((uint16_t)c->pslide_hi << 8)));
-      c->f_lo = (uint8_t)f;
-      c->f_hi = (uint8_t)(f >> 8);
+      uint16_t f = (uint16_t) c->f_lo | ((uint16_t) c->f_hi << 8);
+      f          = (uint16_t) (f + ((uint16_t) c->pslide_lo | ((uint16_t) c->pslide_hi << 8)));
+      c->f_lo    = (uint8_t) f;
+      c->f_hi    = (uint8_t) (f >> 8);
     }
     sok_write_freq();
     return;
@@ -1006,8 +1024,8 @@ static void sok_step_channel(uint8_t n)
   if (c->venv_rld != 0u)
   {
     c->venv_cnt = c->venv_rld;
-    c->attn = c->venv_start;
-    c->volume = (uint8_t)(c->attn ^ 0x0Fu);
+    c->attn     = c->venv_start;
+    c->volume   = (uint8_t) (c->attn ^ 0x0Fu);
   }
   sok_run_stream();
 }
@@ -1015,11 +1033,11 @@ static void sok_step_channel(uint8_t n)
 /* fade/stop control + tempo accumulator */
 static void sok_frame(void)
 {
-  uint8_t a = g_ctl;
+  uint8_t  a = g_ctl;
   uint16_t t;
-  uint8_t acc;
-  bool force;
-  uint8_t i;
+  uint8_t  acc;
+  bool     force;
+  uint8_t  i;
 
   if (a & 0x40u)
   {
@@ -1048,7 +1066,7 @@ static void sok_frame(void)
         if (g_mute_req != 0u)
         {
           g_mute = g_mute_req;
-          g_ctl = 0u;
+          g_ctl  = 0u;
           sok_mute_all();
         }
         else
@@ -1067,9 +1085,9 @@ static void sok_frame(void)
   }
 
   g_active = 0x80u;
-  t = (uint16_t)((uint16_t)g_tick_acc + g_tempo);
-  acc = (uint8_t)t;
-  force = (t > 0xFFu);
+  t        = (uint16_t) ((uint16_t) g_tick_acc + g_tempo);
+  acc      = (uint8_t) t;
+  force    = (t > 0xFFu);
 
   for (;;)
   {
@@ -1078,7 +1096,7 @@ static void sok_frame(void)
       break;
     }
     force = false;
-    acc = (uint8_t)(acc - SOK_TICK_THRESHOLD);
+    acc   = (uint8_t) (acc - SOK_TICK_THRESHOLD);
 
     g_active = 0u;
     for (i = 0u; i < SOK_MAX_STREAMS; i++)

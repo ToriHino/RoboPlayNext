@@ -1,7 +1,8 @@
 /*
  * MSX-PSG.c - Driver for the MSX-PSG and optional 2nd PSG.
  *
- * MSX-PSG (Programmable Sound Generator) is part of the MSX standard based on the General Instrument AY-3-8910 sound chip.
+ * MSX-PSG (Programmable Sound Generator) is part of the MSX standard based on the General
+ * Instrument AY-3-8910 sound chip.
  */
 
 #include "msx_devices_availability.h"
@@ -25,9 +26,9 @@ void psg_write_register(const uint8_t reg, const uint8_t value)
 /* ------------------------------------------------------------------ */
 /* Read from a MSX-PSG register.                                      */
 /* ------------------------------------------------------------------ */
-uint8_t psg_read_register(const uint8_t reg) 
+uint8_t psg_read_register(const uint8_t reg)
 {
-  if(!g_msx_devices_availability.psg_available)
+  if (!g_msx_devices_availability.psg_available)
   {
     return 0;
   }
@@ -38,9 +39,9 @@ uint8_t psg_read_register(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 /* Write to a register of the second PSG.                             */
 /* ------------------------------------------------------------------ */
-void psg2_write_register(const uint8_t reg, const uint8_t value) 
+void psg2_write_register(const uint8_t reg, const uint8_t value)
 {
-  if(reg < 14)
+  if (reg < 14)
   {
     VIS_PSG(1, reg, value);
     psg2_write_register_internal(reg, value);
@@ -58,7 +59,7 @@ uint8_t psg2_read_register(const uint8_t reg)
 void psg_write_register_internal(const uint8_t reg, const uint8_t value)
 {
   psg_register_port = reg;
-  psg_value_port = value;
+  psg_value_port    = value;
 }
 
 uint8_t psg_read_register_internal(const uint8_t reg)
@@ -70,7 +71,7 @@ uint8_t psg_read_register_internal(const uint8_t reg)
 void psg2_write_register_internal(const uint8_t reg, const uint8_t value)
 {
   psg2_register_port = reg;
-  psg2_value_port = value;
+  psg2_value_port    = value;
 }
 
 uint8_t psg2_read_register_internal(const uint8_t reg)

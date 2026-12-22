@@ -30,13 +30,14 @@ static uint8_t g_soundstar_index;
 /* ------------------------------------------------------------------ */
 static bool test_slot(uint8_t slot)
 {
-  bool result = true;
+  bool result      = true;
   g_soundstar_slot = slot;
 
   for (uint8_t i = 0; i < (sizeof(soundstar_device_id) - 1); i++)
   {
     g_soundstar_index = i;
 
+    // clang-format off
     __asm
       push bc
       push de
@@ -54,6 +55,7 @@ static bool test_slot(uint8_t slot)
       pop  de
       pop  bc
     __endasm;
+    // clang-format on
 
     if (g_soundstar_call_result != soundstar_device_id[i])
     {

@@ -10,16 +10,16 @@
 #include "page_mapping.h"
 #include "dialog.h"
 
-#define READ_BUFFER       ((uint8_t*)0xC000)
-#define READ_BUFFER_SIZE  0x1000
+#define READ_BUFFER      ((uint8_t *) 0xC000)
+#define READ_BUFFER_SIZE 0x1000
 
-static bool g_file_open = false;
+static bool     g_file_open     = false;
 static uint32_t g_file_position = 0;
-static uint32_t g_file_size = 0;
-static char g_loading_filename[DOS2_MAX_PATH_SIZE];
+static uint32_t g_file_size     = 0;
+static char     g_loading_filename[DOS2_MAX_PATH_SIZE];
 
 // Check if a file exists by attempting to find it using the DOS2 API
-bool player_host_file_exists(const char * const file_name)
+bool player_host_file_exists(const char *const file_name)
 {
   if (!file_name)
   {
@@ -30,7 +30,7 @@ bool player_host_file_exists(const char * const file_name)
 }
 
 // Open a file for reading
-void player_host_file_open(const char * const file_name)
+void player_host_file_open(const char *const file_name)
 {
   uint8_t filename_length = 0;
 
@@ -58,9 +58,9 @@ void player_host_file_open(const char * const file_name)
 
   if (dos2_open(O_RDONLY, file_name) == _OK)
   {
-    g_file_open = true;
+    g_file_open     = true;
     g_file_position = 0;
-    g_file_size = g_file_info_block.filesize;
+    g_file_size     = g_file_info_block.filesize;
   }
   else
   {
@@ -69,7 +69,7 @@ void player_host_file_open(const char * const file_name)
 }
 
 // Open a file from the RoboPlay framework directory for reading
-void player_host_file_open_from_framework(const char * const filename)
+void player_host_file_open_from_framework(const char *const filename)
 {
   char full_path[DOS2_MAX_PATH_SIZE];
 
@@ -122,14 +122,14 @@ uint32_t player_host_file_seek(const int32_t offset, const FILE_SEEK whence)
 
   switch (whence)
   {
-    case FILE_SEEK_CURRENT:
-      base = (int32_t)g_file_position;
-      break;
-    case FILE_SEEK_END:
-      base = (int32_t)g_file_size;
-      break;
-    default:
-      break;
+  case FILE_SEEK_CURRENT:
+    base = (int32_t) g_file_position;
+    break;
+  case FILE_SEEK_END:
+    base = (int32_t) g_file_size;
+    break;
+  default:
+    break;
   }
 
   int32_t target = base + offset;
@@ -138,16 +138,16 @@ uint32_t player_host_file_seek(const int32_t offset, const FILE_SEEK whence)
     target = 0;
   }
 
-  if (dos2_seek(SEEK_SET, (uint32_t)target) == _OK)
+  if (dos2_seek(SEEK_SET, (uint32_t) target) == _OK)
   {
-    g_file_position = (uint32_t)target;
+    g_file_position = (uint32_t) target;
   }
 
   return g_file_position;
 }
 
 // Read a specified length of data from the file into the destination buffer
-uint16_t player_host_file_read(void * const destination, const uint16_t length)
+uint16_t player_host_file_read(void *const destination, const uint16_t length)
 {
   uint16_t bytes_read = 0;
 
@@ -156,7 +156,7 @@ uint16_t player_host_file_read(void * const destination, const uint16_t length)
     return 0;
   }
 
-  if (dos2_read((uint8_t *)destination, length, &bytes_read) == _OK)
+  if (dos2_read((uint8_t *) destination, length, &bytes_read) == _OK)
   {
     g_file_position += bytes_read;
     return bytes_read;
@@ -171,8 +171,8 @@ uint16_t player_host_file_read(void * const destination, const uint16_t length)
 // The length is clamped to the end of the segment. Returns the bytes read.
 uint16_t player_host_file_read_to_segment(const uint16_t offset, const uint16_t length)
 {
-  uint16_t total = 0;
-  uint16_t remaining = length;
+  uint16_t total      = 0;
+  uint16_t remaining  = length;
   uint16_t bytes_read = 0;
 
   if (!g_file_open || !length || offset >= SONG_DATA_SIZE)
@@ -225,12 +225,12 @@ uint16_t player_host_file_read_to_segment(const uint16_t offset, const uint16_t 
 // Bind the player interface functions to the global player interface structure
 void player_host_file_bind_player_interface(void)
 {
-  g_player_interface->file_exists = player_host_file_exists;
-  g_player_interface->file_open = player_host_file_open;
+  g_player_interface->file_exists              = player_host_file_exists;
+  g_player_interface->file_open                = player_host_file_open;
   g_player_interface->file_open_from_framework = player_host_file_open_from_framework;
-  g_player_interface->file_close = player_host_file_close;
-  g_player_interface->file_seek = player_host_file_seek;
-  g_player_interface->file_read = player_host_file_read;
+  g_player_interface->file_close               = player_host_file_close;
+  g_player_interface->file_seek                = player_host_file_seek;
+  g_player_interface->file_read                = player_host_file_read;
 
   g_player_interface->file_read_to_segment = player_host_file_read_to_segment;
 }

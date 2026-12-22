@@ -17,7 +17,7 @@ bool music_module_present(void)
 
   if (music_module_midi_readback != 0xFF)
   {
-    found = true;  
+    found = true;
   }
 
   return found;
@@ -26,7 +26,8 @@ bool music_module_present(void)
 /* ------------------------------------------------------------------ */
 /* Send a three byte MIDI control change message.                     */
 /* ------------------------------------------------------------------ */
-static void music_module_send_control_change(const uint8_t channel, const uint8_t controller, const uint8_t value)
+static void music_module_send_control_change(const uint8_t channel, const uint8_t controller,
+                                             const uint8_t value)
 {
   music_module_send_midi_byte_internal(MIDI_CONTROL_CHANGE + channel);
   music_module_send_midi_byte_internal(controller);
@@ -43,8 +44,8 @@ void music_module_reset(void)
 
   for (uint8_t channel = 0; channel < MIDI_NR_OF_CHANNELS; channel++)
   {
-    music_module_send_control_change(channel, MIDI_CC_ALL_NOTES_OFF,         0);
-    music_module_send_control_change(channel, MIDI_CC_ALL_SOUND_OFF,         0);
+    music_module_send_control_change(channel, MIDI_CC_ALL_NOTES_OFF, 0);
+    music_module_send_control_change(channel, MIDI_CC_ALL_SOUND_OFF, 0);
     music_module_send_control_change(channel, MIDI_CC_RESET_ALL_CONTROLLERS, 0);
   }
 }

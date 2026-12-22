@@ -14,7 +14,7 @@
 #define MIDI_PAC_DESCRIPTION "MIDI-PAC"
 
 /* ------------------------------------------------------------------ */
-/* I/O port definitions                                               */ 
+/* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
 static __sfr __at 0x7C midi_pac_readback;
 static __sfr __at 0x7C midi_pac_register_address;

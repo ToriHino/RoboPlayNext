@@ -29,12 +29,12 @@
 #include "player_host_audio_internal.h"
 
 /* Values returned by stubs when no device is selected */
-#define NO_DEVICE_READ_VALUE      0xFF  /* open bus */
-#define NO_DEVICE_STATUS_VALUE    0x00
+#define NO_DEVICE_READ_VALUE   0xFF /* open bus */
+#define NO_DEVICE_STATUS_VALUE 0x00
 
 /* Upper bound on polls while waiting for an OPL4 wave load, so a missing or
  * unresponsive MoonSound cannot hang the player. */
-#define OPL_WAVE_LOAD_MAX_POLLS   0xFFFF
+#define OPL_WAVE_LOAD_MAX_POLLS 0xFFFF
 
 /* The one and only selection: filled in as the player declares its devices,
  * and always the one the drivers are bound to. */
@@ -45,7 +45,7 @@ PLAYER_HOST_AUDIO_DEVICE_FLAGS g_device_flags;
 
 /* Set when the current OPL2 player is being converted to dual OPL2 */
 bool g_opl_stereo_active = false;
-bool g_opl_force_pan = false;           /* OPL1/OPL2 player on MoonSound: set the 0xC0-0xC8 pan bits */
+bool g_opl_force_pan     = false; /* OPL1/OPL2 player on MoonSound: set the 0xC0-0xC8 pan bits */
 
 /* -------------------------------------------------------------------------
  * No-op stubs (one per distinct signature)
@@ -53,20 +53,20 @@ bool g_opl_force_pan = false;           /* OPL1/OPL2 player on MoonSound: set th
 
 static void stub_write_register(const uint8_t reg, const uint8_t value)
 {
-  (void)reg;
-  (void)value;
+  (void) reg;
+  (void) value;
 }
 
 static void stub_write_bank_register(const uint8_t bank, const uint8_t reg, const uint8_t value)
 {
-  (void)bank;
-  (void)reg;
-  (void)value;
+  (void) bank;
+  (void) reg;
+  (void) value;
 }
 
 static uint8_t stub_read_register(const uint8_t reg)
 {
-  (void)reg;
+  (void) reg;
   return NO_DEVICE_READ_VALUE;
 }
 
@@ -75,50 +75,48 @@ static uint8_t stub_read_status(void)
   return NO_DEVICE_STATUS_VALUE;
 }
 
-static void stub_write_data(const uint8_t * const data, const uint16_t size)
+static void stub_write_data(const uint8_t *const data, const uint16_t size)
 {
-  (void)data;
-  (void)size;
+  (void) data;
+  (void) size;
 }
 
-static void stub_adpcm_sample_table(const uint16_t * const start_stop, const uint8_t count)
+static void stub_adpcm_sample_table(const uint16_t *const start_stop, const uint8_t count)
 {
-  (void)start_stop;
-  (void)count;
+  (void) start_stop;
+  (void) count;
 }
 
-static void stub_wait(void)
-{
-}
+static void stub_wait(void) {}
 
 static void stub_midi_1(uint8_t data)
 {
-  (void)data;
+  (void) data;
 }
 
 static void stub_midi_2(uint8_t data_1, uint8_t data_2)
 {
-  (void)data_1;
-  (void)data_2;
+  (void) data_1;
+  (void) data_2;
 }
 
 static void stub_midi_3(uint8_t data_1, uint8_t data_2, uint8_t data_3)
 {
-  (void)data_1;
-  (void)data_2;
-  (void)data_3;
+  (void) data_1;
+  (void) data_2;
+  (void) data_3;
 }
 
 static void stub_scc_waveform(const uint8_t channel, const uint8_t *waveform)
 {
-  (void)channel;
-  (void)waveform;
+  (void) channel;
+  (void) waveform;
 }
 
 static void stub_scc_frequency(const uint8_t channel, const uint16_t frequency)
 {
-  (void)channel;
-  (void)frequency;
+  (void) channel;
+  (void) frequency;
 }
 
 /* -------------------------------------------------------------------------
@@ -127,15 +125,15 @@ static void stub_scc_frequency(const uint8_t channel, const uint16_t frequency)
 
 typedef struct
 {
-  void    (*write_fm)(const uint8_t reg, const uint8_t value);
+  void (*write_fm)(const uint8_t reg, const uint8_t value);
   uint8_t (*read_fm)(const uint8_t reg);
-  void    (*write_fm_1)(const uint8_t reg, const uint8_t value);
+  void (*write_fm_1)(const uint8_t reg, const uint8_t value);
   uint8_t (*read_fm_1)(const uint8_t reg);
   uint8_t (*read_status)(void);
-  void    (*write_wave)(const uint8_t reg, const uint8_t value);
+  void (*write_wave)(const uint8_t reg, const uint8_t value);
   uint8_t (*read_wave)(const uint8_t reg);
-  void    (*write_wave_data)(const uint8_t * const data, const uint16_t size);
-  void    (*wait_wave_load)(void);
+  void (*write_wave_data)(const uint8_t *const data, const uint16_t size);
+  void (*wait_wave_load)(void);
 } HOST_OPL_OPS;
 
 static void moonsound_wait_for_wave_load(void)
@@ -147,72 +145,50 @@ static void moonsound_wait_for_wave_load(void)
   }
 }
 
-static const HOST_OPL_OPS g_opl_ops_none =
-{
-  stub_write_register,
-  stub_read_register,
-  stub_write_register,
-  stub_read_register,
-  stub_read_status,
-  stub_write_register,
-  stub_read_register,
-  stub_write_data,
-  stub_wait
-};
+static const HOST_OPL_OPS g_opl_ops_none = {
+    stub_write_register, stub_read_register, stub_write_register,
+    stub_read_register,  stub_read_status,   stub_write_register,
+    stub_read_register,  stub_write_data,    stub_wait};
 
 /* MSX-AUDIO has a single register array and no wave memory */
-static const HOST_OPL_OPS g_opl_ops_msx_audio =
-{
-  msx_audio_write_fm_register,
-  msx_audio_read_fm_register,
-  stub_write_register,
-  stub_read_register,
-  msx_audio_read_status_register,
-  stub_write_register,
-  stub_read_register,
-  stub_write_data,
-  stub_wait
-};
+static const HOST_OPL_OPS g_opl_ops_msx_audio = {msx_audio_write_fm_register,
+                                                 msx_audio_read_fm_register,
+                                                 stub_write_register,
+                                                 stub_read_register,
+                                                 msx_audio_read_status_register,
+                                                 stub_write_register,
+                                                 stub_read_register,
+                                                 stub_write_data,
+                                                 stub_wait};
 
-static const HOST_OPL_OPS g_opl_ops_moonsound =
-{
-  moonsound_write_fm_register_array_0,
-  moonsound_read_fm_register_array_0,
-  moonsound_write_fm_register_array_1,
-  moonsound_read_fm_register_array_1,
-  moonsound_read_status_register,
-  moonsound_write_wave_register,
-  moonsound_read_wave_register,
-  moonsound_write_wave_data,
-  moonsound_wait_for_wave_load
-};
+static const HOST_OPL_OPS g_opl_ops_moonsound = {
+    moonsound_write_fm_register_array_0, moonsound_read_fm_register_array_0,
+    moonsound_write_fm_register_array_1, moonsound_read_fm_register_array_1,
+    moonsound_read_status_register,      moonsound_write_wave_register,
+    moonsound_read_wave_register,        moonsound_write_wave_data,
+    moonsound_wait_for_wave_load};
 
 /* OPL1/OPL2 player on the OPL4 FM section: same as above, with the pan bits forced */
-static const HOST_OPL_OPS g_opl_ops_moonsound_opl2 =
-{
-  moonsound_write_fm_opl2,
-  moonsound_read_fm_register_array_0,
-  moonsound_write_fm_register_array_1,
-  moonsound_read_fm_register_array_1,
-  moonsound_read_status_register,
-  moonsound_write_wave_register,
-  moonsound_read_wave_register,
-  moonsound_write_wave_data,
-  moonsound_wait_for_wave_load
-};
+static const HOST_OPL_OPS g_opl_ops_moonsound_opl2 = {moonsound_write_fm_opl2,
+                                                      moonsound_read_fm_register_array_0,
+                                                      moonsound_write_fm_register_array_1,
+                                                      moonsound_read_fm_register_array_1,
+                                                      moonsound_read_status_register,
+                                                      moonsound_write_wave_register,
+                                                      moonsound_read_wave_register,
+                                                      moonsound_write_wave_data,
+                                                      moonsound_wait_for_wave_load};
 
-static const HOST_OPL_OPS g_opl_ops_moonsound_stereo =
-{
-  moonsound_write_fm_stereo,
-  moonsound_read_fm_register_array_0,
-  stub_write_register,                 /* an OPL2 player never uses chip 2 directly */
-  stub_read_register,
-  moonsound_read_status_register,
-  moonsound_write_wave_register,
-  moonsound_read_wave_register,
-  moonsound_write_wave_data,
-  moonsound_wait_for_wave_load
-};
+static const HOST_OPL_OPS g_opl_ops_moonsound_stereo = {
+    moonsound_write_fm_stereo,
+    moonsound_read_fm_register_array_0,
+    stub_write_register, /* an OPL2 player never uses chip 2 directly */
+    stub_read_register,
+    moonsound_read_status_register,
+    moonsound_write_wave_register,
+    moonsound_read_wave_register,
+    moonsound_write_wave_data,
+    moonsound_wait_for_wave_load};
 
 static void player_host_bind_opl(const OPL_BACKEND backend)
 {
@@ -220,31 +196,31 @@ static void player_host_bind_opl(const OPL_BACKEND backend)
 
   switch (backend)
   {
-    case OPL_BACKEND_MSX_AUDIO:
-      ops = &g_opl_ops_msx_audio;
-      break;
-    case OPL_BACKEND_MOONSOUND:
-      if (g_opl_stereo_active)
-        ops = &g_opl_ops_moonsound_stereo;
-      else if (g_opl_force_pan)
-        ops = &g_opl_ops_moonsound_opl2;
-      else
-        ops = &g_opl_ops_moonsound;
-      break;
-    default:
-      ops = &g_opl_ops_none;
-      break;
+  case OPL_BACKEND_MSX_AUDIO:
+    ops = &g_opl_ops_msx_audio;
+    break;
+  case OPL_BACKEND_MOONSOUND:
+    if (g_opl_stereo_active)
+      ops = &g_opl_ops_moonsound_stereo;
+    else if (g_opl_force_pan)
+      ops = &g_opl_ops_moonsound_opl2;
+    else
+      ops = &g_opl_ops_moonsound;
+    break;
+  default:
+    ops = &g_opl_ops_none;
+    break;
   }
 
-  g_player_interface->write_opl_fm_register = ops->write_fm;
-  g_player_interface->read_opl_fm_register = ops->read_fm;
+  g_player_interface->write_opl_fm_register   = ops->write_fm;
+  g_player_interface->read_opl_fm_register    = ops->read_fm;
   g_player_interface->write_opl_fm_register_1 = ops->write_fm_1;
-  g_player_interface->read_opl_fm_register_1 = ops->read_fm_1;
-  g_player_interface->read_opl_status = ops->read_status;
+  g_player_interface->read_opl_fm_register_1  = ops->read_fm_1;
+  g_player_interface->read_opl_status         = ops->read_status;
   g_player_interface->write_opl_wave_register = ops->write_wave;
-  g_player_interface->read_opl_wave_register = ops->read_wave;
-  g_player_interface->write_opl_wave_data = ops->write_wave_data;
-  g_player_interface->wait_for_opl_wave_load = ops->wait_wave_load;
+  g_player_interface->read_opl_wave_register  = ops->read_wave;
+  g_player_interface->write_opl_wave_data     = ops->write_wave_data;
+  g_player_interface->wait_for_opl_wave_load  = ops->wait_wave_load;
 }
 
 /* -------------------------------------------------------------------------
@@ -258,33 +234,16 @@ typedef struct
   void (*send_3)(const uint8_t data_1, const uint8_t data_2, const uint8_t data_3);
 } HOST_MIDI_OPS;
 
-static const HOST_MIDI_OPS g_midi_ops_none =
-{
-  stub_midi_1,
-  stub_midi_2,
-  stub_midi_3
-};
+static const HOST_MIDI_OPS g_midi_ops_none = {stub_midi_1, stub_midi_2, stub_midi_3};
 
-static const HOST_MIDI_OPS g_midi_ops_msx_midi =
-{
-  msx_midi_send_data_1,
-  msx_midi_send_data_2,
-  msx_midi_send_data_3
-};
+static const HOST_MIDI_OPS g_midi_ops_msx_midi = {msx_midi_send_data_1, msx_midi_send_data_2,
+                                                  msx_midi_send_data_3};
 
-static const HOST_MIDI_OPS g_midi_ops_midi_pac =
-{
-  midi_pac_send_data_1,
-  midi_pac_send_data_2,
-  midi_pac_send_data_3
-};
+static const HOST_MIDI_OPS g_midi_ops_midi_pac = {midi_pac_send_data_1, midi_pac_send_data_2,
+                                                  midi_pac_send_data_3};
 
-static const HOST_MIDI_OPS g_midi_ops_music_module =
-{
-  music_module_send_midi_data_1,
-  music_module_send_midi_data_2,
-  music_module_send_midi_data_3
-};
+static const HOST_MIDI_OPS g_midi_ops_music_module = {
+    music_module_send_midi_data_1, music_module_send_midi_data_2, music_module_send_midi_data_3};
 
 static void player_host_bind_midi(const MIDI_BACKEND backend)
 {
@@ -292,18 +251,18 @@ static void player_host_bind_midi(const MIDI_BACKEND backend)
 
   switch (backend)
   {
-    case MIDI_BACKEND_MSX_MIDI:
-      ops = &g_midi_ops_msx_midi;
-      break;
-    case MIDI_BACKEND_MIDI_PAC:
-      ops = &g_midi_ops_midi_pac;
-      break;
-    case MIDI_BACKEND_MUSIC_MODULE:
-      ops = &g_midi_ops_music_module;
-      break;
-    default:
-      ops = &g_midi_ops_none;
-      break;
+  case MIDI_BACKEND_MSX_MIDI:
+    ops = &g_midi_ops_msx_midi;
+    break;
+  case MIDI_BACKEND_MIDI_PAC:
+    ops = &g_midi_ops_midi_pac;
+    break;
+  case MIDI_BACKEND_MUSIC_MODULE:
+    ops = &g_midi_ops_music_module;
+    break;
+  default:
+    ops = &g_midi_ops_none;
+    break;
   }
 
   g_player_interface->send_midi_data_1 = ops->send_1;
@@ -319,7 +278,7 @@ static void player_host_bind_opll(const OPLL_BACKEND backend)
 {
   if (backend == OPLL_BACKEND_MSX_MUSIC)
   {
-    if(g_config.percussion_to_wave && g_msx_devices_availability.moonsound_available)
+    if (g_config.percussion_to_wave && g_msx_devices_availability.moonsound_available)
       g_player_interface->write_opll_fm_register = msx_music_write_register_with_wave;
     else
       g_player_interface->write_opll_fm_register = msx_music_write_register;
@@ -335,7 +294,7 @@ static void player_host_bind_opll(const OPLL_BACKEND backend)
  * CODE_PAGE_1, so the page has to be mapped while it runs. The player only
  * calls these while loading, never during playback.
  */
-static void player_host_moonsound_adpcm_write_data(const uint8_t * const data, const uint16_t size)
+static void player_host_moonsound_adpcm_write_data(const uint8_t *const data, const uint16_t size)
 {
   page_mapping_restore_application_pages();
   moonsound_write_adpcm_data(data, size);
@@ -352,7 +311,8 @@ static void player_host_moonsound_adpcm_write_data(const uint8_t * const data, c
 
 static uint16_t g_adpcm_table_copy[2 * HOST_ADPCM_TABLE_MAX];
 
-static void player_host_moonsound_adpcm_sample_table(const uint16_t * const start_stop, const uint8_t count)
+static void player_host_moonsound_adpcm_sample_table(const uint16_t *const start_stop,
+                                                     const uint8_t         count)
 {
   const uint8_t n = (count > HOST_ADPCM_TABLE_MAX) ? HOST_ADPCM_TABLE_MAX : count;
 
@@ -371,7 +331,7 @@ static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
   if (backend == ADPCM_BACKEND_MSX_AUDIO)
   {
     g_player_interface->write_opl_adpcm_register = msx_audio_write_adpcm;
-    g_player_interface->write_opl_adpcm_data = msx_audio_write_adpcm_data;
+    g_player_interface->write_opl_adpcm_data     = msx_audio_write_adpcm_data;
     /* The Y8950 takes start/stop from its registers on every trigger */
     g_player_interface->set_opl_adpcm_sample_table = stub_adpcm_sample_table;
   }
@@ -390,14 +350,14 @@ static void player_host_bind_adpcm(const ADPCM_BACKEND backend)
       moonsound_set_opl_mode(OPL_MODE_OPL4);
     }
 
-    g_player_interface->write_opl_adpcm_register = moonsound_write_adpcm;
-    g_player_interface->write_opl_adpcm_data = player_host_moonsound_adpcm_write_data;
+    g_player_interface->write_opl_adpcm_register   = moonsound_write_adpcm;
+    g_player_interface->write_opl_adpcm_data       = player_host_moonsound_adpcm_write_data;
     g_player_interface->set_opl_adpcm_sample_table = player_host_moonsound_adpcm_sample_table;
   }
   else
   {
-    g_player_interface->write_opl_adpcm_register = stub_write_register;
-    g_player_interface->write_opl_adpcm_data = stub_write_data;
+    g_player_interface->write_opl_adpcm_register   = stub_write_register;
+    g_player_interface->write_opl_adpcm_data       = stub_write_data;
     g_player_interface->set_opl_adpcm_sample_table = stub_adpcm_sample_table;
   }
 }
@@ -407,12 +367,12 @@ static void player_host_bind_opm(const OPM_BACKEND backend)
   if (backend == OPM_BACKEND_SFG)
   {
     g_player_interface->write_opm_register = sfg_write_register;
-    g_player_interface->read_opm_status = sfg_read_status_register;
+    g_player_interface->read_opm_status    = sfg_read_status_register;
   }
   else
   {
     g_player_interface->write_opm_register = stub_write_register;
-    g_player_interface->read_opm_status = stub_read_status;
+    g_player_interface->read_opm_status    = stub_read_status;
   }
 }
 
@@ -420,16 +380,16 @@ static void player_host_bind_opna(const OPNA_BACKEND backend)
 {
   if (backend == OPNA_BACKEND_MAKOTO)
   {
-    g_player_interface->write_opna_register = makoto_write_register;
-    g_player_interface->read_opna_status_0 = makoto_read_status_register_0;
-    g_player_interface->read_opna_status_1 = makoto_read_status_register_1;
+    g_player_interface->write_opna_register    = makoto_write_register;
+    g_player_interface->read_opna_status_0     = makoto_read_status_register_0;
+    g_player_interface->read_opna_status_1     = makoto_read_status_register_1;
     g_player_interface->read_opna_ssg_register = makoto_read_ssg_register;
   }
   else
   {
-    g_player_interface->write_opna_register = stub_write_bank_register;
-    g_player_interface->read_opna_status_0 = stub_read_status;
-    g_player_interface->read_opna_status_1 = stub_read_status;
+    g_player_interface->write_opna_register    = stub_write_bank_register;
+    g_player_interface->read_opna_status_0     = stub_read_status;
+    g_player_interface->read_opna_status_1     = stub_read_status;
     g_player_interface->read_opna_ssg_register = stub_read_register;
   }
 }
@@ -451,16 +411,16 @@ static void player_host_bind_scc(const SCC_BACKEND backend)
   if (backend == SCC_BACKEND_KONAMI)
   {
     g_player_interface->write_scc_register = scc_write_register;
-    g_player_interface->set_scc_waveform = scc_set_waveform;
-    g_player_interface->set_scc_frequency = scc_set_frequency;
-    g_player_interface->set_scc_volume = scc_set_volume;
+    g_player_interface->set_scc_waveform   = scc_set_waveform;
+    g_player_interface->set_scc_frequency  = scc_set_frequency;
+    g_player_interface->set_scc_volume     = scc_set_volume;
   }
   else
   {
     g_player_interface->write_scc_register = stub_write_register;
-    g_player_interface->set_scc_waveform = stub_scc_waveform;
-    g_player_interface->set_scc_frequency = stub_scc_frequency;
-    g_player_interface->set_scc_volume = stub_write_register;
+    g_player_interface->set_scc_waveform   = stub_scc_waveform;
+    g_player_interface->set_scc_frequency  = stub_scc_frequency;
+    g_player_interface->set_scc_volume     = stub_write_register;
   }
 }
 
@@ -469,50 +429,50 @@ static void player_host_bind_sid(const SID_BACKEND backend)
   if (backend == SID_BACKEND_PLAYSONIQ)
   {
     g_player_interface->write_sid_register = playsoniq_sid_write_register;
-    g_player_interface->read_sid_register = playsoniq_sid_read_register;
+    g_player_interface->read_sid_register  = playsoniq_sid_read_register;
   }
   else if (backend == SID_BACKEND_MOONSOUND)
   {
     /* No real SID: the register writes are converted to OPL4 FM (+ wave drums) */
     g_player_interface->write_sid_register = moonsound_write_sid_register_stub;
-    g_player_interface->read_sid_register = moonsound_read_sid_register_stub;
+    g_player_interface->read_sid_register  = moonsound_read_sid_register_stub;
   }
   else
   {
     g_player_interface->write_sid_register = stub_write_register;
-    g_player_interface->read_sid_register = stub_read_register;
+    g_player_interface->read_sid_register  = stub_read_register;
   }
 }
 
 static void player_host_bind_psg(const PSG_BACKEND backend)
 {
-  if(backend == PSG_BACKEND_SINGLE)
+  if (backend == PSG_BACKEND_SINGLE)
   {
-    g_player_interface->write_psg_register = psg_write_register;
-    g_player_interface->read_psg_register = psg_read_register;
+    g_player_interface->write_psg_register   = psg_write_register;
+    g_player_interface->read_psg_register    = psg_read_register;
     g_player_interface->write_psg_register_1 = stub_write_register;
-    g_player_interface->read_psg_register_1 = stub_read_register;
+    g_player_interface->read_psg_register_1  = stub_read_register;
   }
-  else if(backend == PSG_BACKEND_DUAL)
+  else if (backend == PSG_BACKEND_DUAL)
   {
-    g_player_interface->write_psg_register = psg_write_register;
-    g_player_interface->read_psg_register = psg_read_register;
+    g_player_interface->write_psg_register   = psg_write_register;
+    g_player_interface->read_psg_register    = psg_read_register;
     g_player_interface->write_psg_register_1 = psg2_write_register;
-    g_player_interface->read_psg_register_1 = psg2_read_register;
+    g_player_interface->read_psg_register_1  = psg2_read_register;
   }
-  else if(backend == PSG_BACKEND_DARKY)
+  else if (backend == PSG_BACKEND_DARKY)
   {
-    g_player_interface->write_psg_register = darky_epsg1_write_register;
-    g_player_interface->read_psg_register = darky_epsg1_read_register;
+    g_player_interface->write_psg_register   = darky_epsg1_write_register;
+    g_player_interface->read_psg_register    = darky_epsg1_read_register;
     g_player_interface->write_psg_register_1 = darky_epsg2_write_register;
-    g_player_interface->read_psg_register_1 = darky_epsg2_read_register;
+    g_player_interface->read_psg_register_1  = darky_epsg2_read_register;
   }
   else
   {
-    g_player_interface->write_psg_register = stub_write_register;
-    g_player_interface->read_psg_register = stub_read_register;
+    g_player_interface->write_psg_register   = stub_write_register;
+    g_player_interface->read_psg_register    = stub_read_register;
     g_player_interface->write_psg_register_1 = stub_write_register;
-    g_player_interface->read_psg_register_1 = stub_read_register;
+    g_player_interface->read_psg_register_1  = stub_read_register;
   }
 }
 
@@ -549,26 +509,26 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
 
   /* Only OPL1/OPL2 players leave the pan bits clear; later declarations of other
    * device types must not undo this, the flag is cleared in player_host_audio_reset() */
-  if (type == AUDIO_TYPE_OPL1 || type == AUDIO_TYPE_OPL2)
-    g_opl_force_pan = true;
+  if (type == AUDIO_TYPE_OPL1 || type == AUDIO_TYPE_OPL2) g_opl_force_pan = true;
 
-  if(g_opl_stereo_active)
+  if (g_opl_stereo_active)
   {
     g_audio_selection.opl2_stereo_converted = true;
-    type = AUDIO_TYPE_OPL2_DUAL;
+    type                                    = AUDIO_TYPE_OPL2_DUAL;
 
     moonsound_write_fm_register_array_1(OPL_REG_CONNECTION_SELECT, 0);
     moonsound_stereo_init();
   }
 
-  if(type == AUDIO_TYPE_OPLL && g_config.percussion_to_wave && g_msx_devices_availability.moonsound_available)
+  if (type == AUDIO_TYPE_OPLL && g_config.percussion_to_wave &&
+      g_msx_devices_availability.moonsound_available)
   {
     g_audio_selection.opl_backend = OPL_BACKEND_MOONSOUND;
     moonsound_percussion_to_wave_init();
   }
 
-  if ((uint8_t)type <= AUDIO_TYPE_SID_DUAL)
-    g_audio_selection.declared_types |= (uint32_t)1 << type;
+  if ((uint8_t) type <= AUDIO_TYPE_SID_DUAL)
+    g_audio_selection.declared_types |= (uint32_t) 1 << type;
 
   player_host_audio_configure_backend(type, &g_device_flags, &g_audio_selection);
 
@@ -576,7 +536,7 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
   if (type == AUDIO_TYPE_OPNA && g_audio_selection.opna_backend == OPNA_BACKEND_MAKOTO)
     makoto_init_pan();
 
-    /* One-time setup of the SID emulation: not done in player_host_bind_sid(),
+  /* One-time setup of the SID emulation: not done in player_host_bind_sid(),
    * because binding is repeated after every declared audio type. It sets the
    * OPL4 mode itself, so a set_opl_mode request is not needed for SID. */
   if ((type == AUDIO_TYPE_SID || type == AUDIO_TYPE_SID_DUAL) &&
@@ -598,7 +558,6 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
       moonsound_set_opl_mode(g_audio_selection.opl_mode);
     }
   }
-
 
   player_host_bind_backends();
 }

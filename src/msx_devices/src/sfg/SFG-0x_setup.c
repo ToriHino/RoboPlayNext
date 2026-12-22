@@ -20,12 +20,13 @@ static uint8_t g_sfg_index;
 static bool test_slot(uint8_t slot)
 {
   bool result = true;
-  g_sfg_slot = slot;
+  g_sfg_slot  = slot;
 
   for (uint8_t i = 0; i < (sizeof(g_sfg_id) - 1); i++)
   {
     g_sfg_index = i;
 
+    // clang-format off
     __asm
       push bc
       push de
@@ -43,6 +44,7 @@ static bool test_slot(uint8_t slot)
       pop  de
       pop  bc
     __endasm;
+    // clang-format on
 
     if (g_sfg_call_result != g_sfg_id[i])
     {

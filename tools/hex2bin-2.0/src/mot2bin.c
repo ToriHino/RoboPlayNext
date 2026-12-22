@@ -56,463 +56,461 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 const char *Pgm_Name = PROGRAM;
 
-int main (int argc, char *argv[])
+int main(int argc, char *argv[])
 {
-    /* line inputted from file */
-    char Line[MAX_LINE_SIZE];
+  /* line inputted from file */
+  char Line[MAX_LINE_SIZE];
 
-    /* flag that a file was read */
-    bool Fileread;
+  /* flag that a file was read */
+  bool Fileread;
 
-    /* cmd-line parameter # */
-    char *p;
+  /* cmd-line parameter # */
+  char *p;
 
-    int Param, result;
+  int Param, result;
 
-    /* Application specific */
+  /* Application specific */
 
-    unsigned int Nb_Bytes;
-    unsigned int First_Word, Address;
+  unsigned int Nb_Bytes;
+  unsigned int First_Word, Address;
 
-    unsigned int Phys_Addr, Type;
-    unsigned int Exec_Address;
-    unsigned int temp;
-    unsigned int Record_Count, Record_Checksum;
-    unsigned int Records_Start; // Lowest address of the records
+  unsigned int Phys_Addr, Type;
+  unsigned int Exec_Address;
+  unsigned int temp;
+  unsigned int Record_Count, Record_Checksum;
+  unsigned int Records_Start; // Lowest address of the records
 
-    unsigned int temp2;
+  unsigned int temp2;
 
-    byte	Data_Str[MAX_LINE_SIZE];
+  byte Data_Str[MAX_LINE_SIZE];
 
-    fprintf (stdout,PROGRAM" v"VERSION", Copyright (C) 2015 Jacques Pelletier & contributors\n\n");
+  fprintf(stdout, PROGRAM " v" VERSION ", Copyright (C) 2015 Jacques Pelletier & contributors\n\n");
 
-    if (argc == 1)
+  if (argc == 1) usage();
+
+  strcpy(Extension, "bin"); /* default is for binary file extension */
+
+  /* read file */
+  Starting_Address = 0;
+
+  /*
+  use p for parsing arguments
+  use i for number of parameters to skip
+  use c for the current option
+  */
+  for (Param = 1; Param < argc; Param++)
+  {
+    int  i = 0;
+    char c;
+
+    p = argv[Param];
+    c = *(p + 1); /* Get option character */
+
+    if (_IS_OPTION_(*p))
+    {
+      // test for no space between option and parameter
+      if (strlen(p) != 2) usage();
+
+      switch (c)
+      {
+      /* file extension */
+      case 'c':
+        Enable_Checksum_Error = true;
+        i                     = 0;
+        break;
+      case 'd':
+        DisplayCheckMethods();
+      case 'e':
+        GetExtension(argv[Param + 1], Extension);
+        i = 1; /* add 1 to Param */
+        break;
+      case 'f':
+        Cks_Addr     = GetHex(argv[Param + 1]);
+        Cks_Addr_set = true;
+        i            = 1; /* add 1 to Param */
+        break;
+      case 'F':
+        Cks_Addr    = GetHex(argv[Param + 1]);
+        Cks_Value   = GetHex(argv[Param + 2]);
+        Force_Value = true;
+        i           = 2; /* add 2 to Param */
+        break;
+      case 'k':
+        Cks_Type = GetHex(argv[Param + 1]);
+        {
+          if (Cks_Type > LAST_CHECK_METHOD) usage();
+        }
+        i = 1; /* add 1 to Param */
+        break;
+      case 'l':
+        Max_Length        = GetHex(argv[Param + 1]);
+        Max_Length_Setted = true;
+        i                 = 1; /* add 1 to Param */
+        break;
+      case 'm':
+        Minimum_Block_Size        = GetHex(argv[Param + 1]);
+        Minimum_Block_Size_Setted = true;
+        i                         = 1; /* add 1 to Param */
+        break;
+      case 'p':
+        Pad_Byte = GetHex(argv[Param + 1]);
+        i        = 1; /* add 1 to Param */
+        break;
+      case 'r':
+        Cks_Start     = GetHex(argv[Param + 1]);
+        Cks_End       = GetHex(argv[Param + 2]);
+        Cks_range_set = true;
+        i             = 2; /* add 2 to Param */
+        break;
+      case 's':
+        Starting_Address        = GetHex(argv[Param + 1]);
+        Starting_Address_Setted = true;
+        i                       = 1; /* add 1 to Param */
+        break;
+      case 'w':
+        Swap_Wordwise = true;
+        i             = 0;
+        break;
+      case 'C':
+        Crc_Poly   = GetHex(argv[Param + 1]);
+        Crc_Init   = GetHex(argv[Param + 2]);
+        Crc_RefIn  = GetBoolean(argv[Param + 3]);
+        Crc_RefOut = GetBoolean(argv[Param + 4]);
+        Crc_XorOut = GetHex(argv[Param + 5]);
+        CrcParamsCheck();
+        i = 5; /* add 5 to Param */
+        break;
+
+      case '?':
+      case 'h':
+      default:
         usage();
+      } /* switch */
 
-    strcpy(Extension, "bin"); /* default is for binary file extension */
+      /* Last parameter is not a filename */
+      if (Param == argc - 1) usage();
 
-    /* read file */
-    Starting_Address = 0;
+      // fprintf(stderr,"Param: %d, option: %c\n",Param,c);
 
-    /*
-    use p for parsing arguments
-    use i for number of parameters to skip
-    use c for the current option
-    */
-    for (Param = 1; Param < argc; Param++)
-    {
-        int i = 0;
-        char c;
-
-        p = argv[Param];
-        c = *(p+1); /* Get option character */
-
-		if ( _IS_OPTION_(*p) )
-        {
-            // test for no space between option and parameter
-            if (strlen(p) != 2) usage();
-
-            switch(c)
-            {
-            /* file extension */
-            case 'c':
-                Enable_Checksum_Error = true;
-                i = 0;
-                break;
-            case 'd':
-                DisplayCheckMethods();
-            case 'e':
-                GetExtension(argv[Param + 1],Extension);
-                i = 1; /* add 1 to Param */
-                break;
-            case 'f':
-                Cks_Addr = GetHex(argv[Param + 1]);
-                Cks_Addr_set = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'F':
-                Cks_Addr = GetHex(argv[Param + 1]);
-                Cks_Value = GetHex(argv[Param + 2]);
-                Force_Value = true;
-                i = 2; /* add 2 to Param */
-                break;
-            case 'k':
-                Cks_Type = GetHex(argv[Param + 1]);
-                {
-                    if (Cks_Type > LAST_CHECK_METHOD) usage();
-                }
-                i = 1; /* add 1 to Param */
-                break;
-            case 'l':
-                Max_Length = GetHex(argv[Param + 1]);
-                Max_Length_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'm':
-                Minimum_Block_Size = GetHex(argv[Param + 1]);
-                Minimum_Block_Size_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'p':
-                Pad_Byte = GetHex(argv[Param + 1]);
-                i = 1; /* add 1 to Param */
-                break;
-            case 'r':
-                Cks_Start = GetHex(argv[Param + 1]);
-                Cks_End = GetHex(argv[Param + 2]);
-                Cks_range_set = true;
-                i = 2; /* add 2 to Param */
-                break;
-            case 's':
-                Starting_Address = GetHex(argv[Param + 1]);
-                Starting_Address_Setted = true;
-                i = 1; /* add 1 to Param */
-                break;
-            case 'w':
-                Swap_Wordwise = true;
-                i = 0;
-                break;
-            case 'C':
-                Crc_Poly = GetHex(argv[Param + 1]);
-                Crc_Init = GetHex(argv[Param + 2]);
-                Crc_RefIn = GetBoolean(argv[Param + 3]);
-                Crc_RefOut = GetBoolean(argv[Param + 4]);
-                Crc_XorOut = GetHex(argv[Param + 5]);
-                CrcParamsCheck();
-                i = 5; /* add 5 to Param */
-                break;
-
-            case '?':
-            case 'h':
-            default:
-                usage();
-            } /* switch */
-
-            /* Last parameter is not a filename */
-            if (Param == argc-1) usage();
-
-            // fprintf(stderr,"Param: %d, option: %c\n",Param,c);
-
-            /* if (Param + i) < (argc -1) */
-            if (Param < argc -1 -i) Param += i;
-            else usage();
-
-        }
-        else
-            break;
-        /* if option */
-    } /* for Param */
-
-    /* when user enters input file name */
-
-    /* Assume last parameter is filename */
-    strcpy(Filename,argv[argc -1]);
-
-    /* Just a normal file name */
-    NoFailOpenInputFile (Filename);
-    PutExtension(Filename, Extension);
-    NoFailOpenOutputFile(Filename);
-    Fileread = true;
-
-    /* To begin, assume the lowest address is at the end of the memory.
-     While reading each records, subsequent addresses will lower this number.
-     At the end of the input file, this value will be the lowest address.
-
-     A similar assumption is made for highest address. It starts at the
-     beginning of memory. While reading each records, subsequent addresses will raise this number.
-     At the end of the input file, this value will be the highest address. */
-    Lowest_Address = (unsigned int)-1;
-    Highest_Address = 0;
-    Records_Start = 0;
-    Record_Nb = 0;
-
-    /* get highest and lowest addresses so that we can allocate the right size */
-    do
-    {
-        unsigned int i;
-
-        /* Read a line from input file. */
-        GetLine(Line,Filin);
-        Record_Nb++;
-
-        /* Remove carriage return/line feed at the end of line. */
-        i = strlen(Line);
-
-        if (--i != 0)
-        {
-            if (Line[i] == '\n') Line[i] = '\0';
-
-            p = (char *) Data_Str;
-
-            switch(Line[1])
-            {
-            case '0':
-                break;
-
-            /* 16 bits address */
-            case '1':
-                result = sscanf (Line,"S%1x%2x%4x",&Type,&Nb_Bytes,&First_Word);
-	            if (result != 3) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 3;
-                break;
-
-            /* 24 bits address */
-            case '2':
-                result = sscanf (Line,"S%1x%2x%6x",&Type,&Nb_Bytes,&First_Word);
-	            if (result != 3) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 4;
-                break;
-
-            /* 32 bits address */
-            case '3':
-                result = sscanf (Line,"S%1x%2x%8x",&Type,&Nb_Bytes,&First_Word);
-	            if (result != 3) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 5;
-                break;
-            }
-
-            Phys_Addr = First_Word;
-
-            /* Set the lowest address as base pointer. */
-            if (Phys_Addr < Lowest_Address)
-                Lowest_Address = Phys_Addr;
-
-            /* Same for the top address. */
-            temp = Phys_Addr + Nb_Bytes -1;
-
-            if (temp > Highest_Address)
-                Highest_Address = temp;
-        }
-    }
-    while (!feof (Filin));
-
-    if (Starting_Address_Setted == true)
-    {
-        Records_Start = Lowest_Address;
-        Lowest_Address = Starting_Address;
+      /* if (Param + i) < (argc -1) */
+      if (Param < argc - 1 - i)
+        Param += i;
+      else
+        usage();
     }
     else
+      break;
+    /* if option */
+  } /* for Param */
+
+  /* when user enters input file name */
+
+  /* Assume last parameter is filename */
+  strcpy(Filename, argv[argc - 1]);
+
+  /* Just a normal file name */
+  NoFailOpenInputFile(Filename);
+  PutExtension(Filename, Extension);
+  NoFailOpenOutputFile(Filename);
+  Fileread = true;
+
+  /* To begin, assume the lowest address is at the end of the memory.
+   While reading each records, subsequent addresses will lower this number.
+   At the end of the input file, this value will be the lowest address.
+
+   A similar assumption is made for highest address. It starts at the
+   beginning of memory. While reading each records, subsequent addresses will raise this number.
+   At the end of the input file, this value will be the highest address. */
+  Lowest_Address  = (unsigned int) -1;
+  Highest_Address = 0;
+  Records_Start   = 0;
+  Record_Nb       = 0;
+
+  /* get highest and lowest addresses so that we can allocate the right size */
+  do
+  {
+    unsigned int i;
+
+    /* Read a line from input file. */
+    GetLine(Line, Filin);
+    Record_Nb++;
+
+    /* Remove carriage return/line feed at the end of line. */
+    i = strlen(Line);
+
+    if (--i != 0)
     {
-        Records_Start = Lowest_Address;
-        Starting_Address = Lowest_Address;
+      if (Line[i] == '\n') Line[i] = '\0';
+
+      p = (char *) Data_Str;
+
+      switch (Line[1])
+      {
+      case '0':
+        break;
+
+      /* 16 bits address */
+      case '1':
+        result = sscanf(Line, "S%1x%2x%4x", &Type, &Nb_Bytes, &First_Word);
+        if (result != 3) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 3;
+        break;
+
+      /* 24 bits address */
+      case '2':
+        result = sscanf(Line, "S%1x%2x%6x", &Type, &Nb_Bytes, &First_Word);
+        if (result != 3) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 4;
+        break;
+
+      /* 32 bits address */
+      case '3':
+        result = sscanf(Line, "S%1x%2x%8x", &Type, &Nb_Bytes, &First_Word);
+        if (result != 3) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 5;
+        break;
+      }
+
+      Phys_Addr = First_Word;
+
+      /* Set the lowest address as base pointer. */
+      if (Phys_Addr < Lowest_Address) Lowest_Address = Phys_Addr;
+
+      /* Same for the top address. */
+      temp = Phys_Addr + Nb_Bytes - 1;
+
+      if (temp > Highest_Address) Highest_Address = temp;
     }
+  } while (!feof(Filin));
 
-    if (Max_Length_Setted == false)
-        Max_Length = Highest_Address - Lowest_Address + 1;
-    else
-        Highest_Address = Lowest_Address + Max_Length - 1;
+  if (Starting_Address_Setted == true)
+  {
+    Records_Start  = Lowest_Address;
+    Lowest_Address = Starting_Address;
+  }
+  else
+  {
+    Records_Start    = Lowest_Address;
+    Starting_Address = Lowest_Address;
+  }
 
-    /* Now, that we know the buffer size, we can allocate it. */
-    /* allocate a buffer */
-    Memory_Block = (byte *) NoFailMalloc(Max_Length);
+  if (Max_Length_Setted == false)
+    Max_Length = Highest_Address - Lowest_Address + 1;
+  else
+    Highest_Address = Lowest_Address + Max_Length - 1;
 
-    /* For EPROM or FLASH memory types, fill unused bytes with FF or the value specified by the p option */
-    memset (Memory_Block,Pad_Byte,Max_Length);
+  /* Now, that we know the buffer size, we can allocate it. */
+  /* allocate a buffer */
+  Memory_Block = (byte *) NoFailMalloc(Max_Length);
 
-    rewind(Filin);
-    Record_Nb = 0;
+  /* For EPROM or FLASH memory types, fill unused bytes with FF or the value specified by the p
+   * option */
+  memset(Memory_Block, Pad_Byte, Max_Length);
 
-    /* Read the file & process the lines. */
-    do /* repeat until EOF(Filin) */
+  rewind(Filin);
+  Record_Nb = 0;
+
+  /* Read the file & process the lines. */
+  do /* repeat until EOF(Filin) */
+  {
+    int i;
+
+    Checksum = 0;
+
+    /* Read a line from input file. */
+    GetLine(Line, Filin);
+    Record_Nb++;
+
+    /* Remove carriage return/line feed at the end of line. */
+    i = strlen(Line);
+
+    if (--i != 0)
     {
-        int i;
+      if (Line[i] == '\n') Line[i] = '\0';
 
-        Checksum = 0;
+      /* Scan starting address and nb of bytes. */
+      /* Look at the record type after the 'S' */
+      Type = 0;
 
-        /* Read a line from input file. */
-        GetLine(Line,Filin);
-        Record_Nb++;
+      switch (Line[1])
+      {
+      case '0':
+        result = sscanf(Line, "S0%2x0000484452%2x", &Nb_Bytes, &Record_Checksum);
+        if (result != 2) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + 0x48 + 0x44 + 0x52;
 
-        /* Remove carriage return/line feed at the end of line. */
-        i = strlen(Line);
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = 0;
+        break;
 
-        if (--i != 0)
+      /* 16 bits address */
+      case '1':
+        result = sscanf(Line, "S%1x%2x%4x%s", &Type, &Nb_Bytes, &Address, Data_Str);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Address >> 8) + (Address & 0xFF);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 3;
+        break;
+
+      /* 24 bits address */
+      case '2':
+        result = sscanf(Line, "S%1x%2x%6x%s", &Type, &Nb_Bytes, &Address, Data_Str);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Address >> 16) + (Address >> 8) + (Address & 0xFF);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 4;
+        break;
+
+      /* 32 bits address */
+      case '3':
+        result = sscanf(Line, "S%1x%2x%8x%s", &Type, &Nb_Bytes, &Address, Data_Str);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Address >> 24) + (Address >> 16) + (Address >> 8) + (Address & 0xFF);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = Nb_Bytes - 5;
+        break;
+
+      case '5':
+        result = sscanf(Line, "S%1x%2x%4x%2x", &Type, &Nb_Bytes, &Record_Count, &Record_Checksum);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Record_Count >> 8) + (Record_Count & 0xFF);
+
+        /* Adjust Nb_Bytes for the number of data bytes */
+        Nb_Bytes = 0;
+        break;
+
+      case '7':
+        result = sscanf(Line, "S%1x%2x%8x%2x", &Type, &Nb_Bytes, &Exec_Address, &Record_Checksum);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Exec_Address >> 24) + (Exec_Address >> 16) + (Exec_Address >> 8) +
+                   (Exec_Address & 0xFF);
+        Nb_Bytes = 0;
+        break;
+
+      case '8':
+        result = sscanf(Line, "S%1x%2x%6x%2x", &Type, &Nb_Bytes, &Exec_Address, &Record_Checksum);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Exec_Address >> 16) + (Exec_Address >> 8) + (Exec_Address & 0xFF);
+        Nb_Bytes = 0;
+        break;
+      case '9':
+        result = sscanf(Line, "S%1x%2x%4x%2x", &Type, &Nb_Bytes, &Exec_Address, &Record_Checksum);
+        if (result != 4) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        Checksum = Nb_Bytes + (Exec_Address >> 8) + (Exec_Address & 0xFF);
+        Nb_Bytes = 0;
+        break;
+      }
+
+      p = (char *) Data_Str;
+
+      /* If we're reading the last record, ignore it. */
+      switch (Type)
+      {
+      /* Data record */
+      case 1:
+      case 2:
+      case 3:
+        if (Nb_Bytes == 0)
         {
-            if (Line[i] == '\n') Line[i] = '\0';
-
-            /* Scan starting address and nb of bytes. */
-            /* Look at the record type after the 'S' */
-            Type = 0;
-
-            switch(Line[1])
-            {
-            case '0':
-                result = sscanf (Line,"S0%2x0000484452%2x",&Nb_Bytes,&Record_Checksum);
-	            if (result != 2) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + 0x48 + 0x44 + 0x52;
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = 0;
-                break;
-
-            /* 16 bits address */
-            case '1':
-                result = sscanf (Line,"S%1x%2x%4x%s",&Type,&Nb_Bytes,&Address,Data_Str);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Address >> 8) + (Address & 0xFF);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 3;
-                break;
-
-            /* 24 bits address */
-            case '2':
-                result = sscanf (Line,"S%1x%2x%6x%s",&Type,&Nb_Bytes,&Address,Data_Str);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Address >> 16) + (Address >> 8) + (Address & 0xFF);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 4;
-                break;
-
-            /* 32 bits address */
-            case '3':
-                result = sscanf (Line,"S%1x%2x%8x%s",&Type,&Nb_Bytes,&Address,Data_Str);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Address >> 24) + (Address >> 16) + (Address >> 8) + (Address & 0xFF);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = Nb_Bytes - 5;
-                break;
-
-            case '5':
-                result = sscanf (Line,"S%1x%2x%4x%2x",&Type,&Nb_Bytes,&Record_Count,&Record_Checksum);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Record_Count >> 8) + (Record_Count & 0xFF);
-
-                /* Adjust Nb_Bytes for the number of data bytes */
-                Nb_Bytes = 0;
-                break;
-
-            case '7':
-                result = sscanf (Line,"S%1x%2x%8x%2x",&Type,&Nb_Bytes,&Exec_Address,&Record_Checksum);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Exec_Address >> 24) + (Exec_Address >> 16) + (Exec_Address >> 8) + (Exec_Address & 0xFF);
-                Nb_Bytes = 0;
-                break;
-
-            case '8':
-                result = sscanf (Line,"S%1x%2x%6x%2x",&Type,&Nb_Bytes,&Exec_Address,&Record_Checksum);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Exec_Address >> 16) + (Exec_Address >> 8) + (Exec_Address & 0xFF);
-                Nb_Bytes = 0;
-                break;
-            case '9':
-                result = sscanf (Line,"S%1x%2x%4x%2x",&Type,&Nb_Bytes,&Exec_Address,&Record_Checksum);
-	            if (result != 4) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                Checksum = Nb_Bytes + (Exec_Address >> 8) + (Exec_Address & 0xFF);
-                Nb_Bytes = 0;
-                break;
-            }
-
-            p = (char *) Data_Str;
-
-            /* If we're reading the last record, ignore it. */
-            switch (Type)
-            {
-            /* Data record */
-            case 1:
-            case 2:
-            case 3:
-                if (Nb_Bytes == 0)
-                {
-                    fprintf(stderr,"0 byte length Data record ignored\n");
-                    break;
-                }
-
-                Phys_Addr = Address;
-
-                /* Read the Data bytes. */
-                i = Nb_Bytes;
-
-                do
-                {
-                    result = sscanf (p, "%2x",&temp2);
-		            if (result != 1) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                    p += 2;
-
-                    /* Overlapping record will erase the pad bytes */
-                    if (Swap_Wordwise)
-                    {
-                        if (Memory_Block[Phys_Addr ^ 1] != Pad_Byte) fprintf(stderr,"Overlapped record detected\n");
-                        Memory_Block[Phys_Addr++ ^ 1] = temp2;
-                    }
-                    else
-                    {
-                        if (Memory_Block[Phys_Addr] != Pad_Byte) fprintf(stderr,"Overlapped record detected\n");
-                        Memory_Block[Phys_Addr++] = temp2;
-                    }
-
-                    Checksum = (Checksum + temp2) & 0xFF;
-                }
-                while (--i != 0);
-
-                /* Read the Checksum value. */
-                result = sscanf (p, "%2x",&Record_Checksum);
-	            if (result != 1) fprintf(stderr,"Error in line %d of hex file\n", Record_Nb);
-                break;
-
-            case 5:
-                fprintf(stderr,"Record total: %d\n",Record_Count);
-                break;
-
-            case 7:
-                fprintf(stderr,"Execution Address (unused): %08X\n",Exec_Address);
-                break;
-
-            case 8:
-                fprintf(stderr,"Execution Address (unused): %06X\n",Exec_Address);
-                break;
-
-            case 9:
-                fprintf(stderr,"Execution Address (unused): %04X\n",Exec_Address);
-                break;
-
-            /* Ignore all other records */
-            default:;
-            }
-
-            Record_Checksum &= 0xFF;
-
-            /* Verify Checksum value. */
-            if (((Record_Checksum + Checksum) != 0xFF) && Enable_Checksum_Error)
-            {
-                fprintf(stderr,"Checksum error in record %d: should be %02X\n",Record_Nb, 255-Checksum);
-                Status_Checksum_Error = true;
-            }
+          fprintf(stderr, "0 byte length Data record ignored\n");
+          break;
         }
+
+        Phys_Addr = Address;
+
+        /* Read the Data bytes. */
+        i = Nb_Bytes;
+
+        do
+        {
+          result = sscanf(p, "%2x", &temp2);
+          if (result != 1) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+          p += 2;
+
+          /* Overlapping record will erase the pad bytes */
+          if (Swap_Wordwise)
+          {
+            if (Memory_Block[Phys_Addr ^ 1] != Pad_Byte)
+              fprintf(stderr, "Overlapped record detected\n");
+            Memory_Block[Phys_Addr++ ^ 1] = temp2;
+          }
+          else
+          {
+            if (Memory_Block[Phys_Addr] != Pad_Byte)
+              fprintf(stderr, "Overlapped record detected\n");
+            Memory_Block[Phys_Addr++] = temp2;
+          }
+
+          Checksum = (Checksum + temp2) & 0xFF;
+        } while (--i != 0);
+
+        /* Read the Checksum value. */
+        result = sscanf(p, "%2x", &Record_Checksum);
+        if (result != 1) fprintf(stderr, "Error in line %d of hex file\n", Record_Nb);
+        break;
+
+      case 5:
+        fprintf(stderr, "Record total: %d\n", Record_Count);
+        break;
+
+      case 7:
+        fprintf(stderr, "Execution Address (unused): %08X\n", Exec_Address);
+        break;
+
+      case 8:
+        fprintf(stderr, "Execution Address (unused): %06X\n", Exec_Address);
+        break;
+
+      case 9:
+        fprintf(stderr, "Execution Address (unused): %04X\n", Exec_Address);
+        break;
+
+      /* Ignore all other records */
+      default:;
+      }
+
+      Record_Checksum &= 0xFF;
+
+      /* Verify Checksum value. */
+      if (((Record_Checksum + Checksum) != 0xFF) && Enable_Checksum_Error)
+      {
+        fprintf(stderr, "Checksum error in record %d: should be %02X\n", Record_Nb, 255 - Checksum);
+        Status_Checksum_Error = true;
+      }
     }
-    while (!feof (Filin));
-    /*-----------------------------------------------------------------------------*/
+  } while (!feof(Filin));
+  /*-----------------------------------------------------------------------------*/
 
-    fprintf(stdout,"Binary file start = %08X\n",Lowest_Address);
-    fprintf(stdout,"Records start     = %08X\n",Records_Start);
-    fprintf(stdout,"Highest address   = %08X\n",Highest_Address);
-    fprintf(stdout,"Pad Byte          = %X\n",  Pad_Byte);
+  fprintf(stdout, "Binary file start = %08X\n", Lowest_Address);
+  fprintf(stdout, "Records start     = %08X\n", Records_Start);
+  fprintf(stdout, "Highest address   = %08X\n", Highest_Address);
+  fprintf(stdout, "Pad Byte          = %X\n", Pad_Byte);
 
-    WriteMemory();
+  WriteMemory();
 
 #ifdef USE_FILE_BUFFERS
-    free (FilinBuf);
-    free (FiloutBuf);
+  free(FilinBuf);
+  free(FiloutBuf);
 #endif
 
-    fclose (Filin);
-    fclose (Filout);
+  fclose(Filin);
+  fclose(Filout);
 
-    if (Status_Checksum_Error && Enable_Checksum_Error)
-    {
-        fprintf(stderr,"Checksum error detected.\n");
-        return 1;
-    }
+  if (Status_Checksum_Error && Enable_Checksum_Error)
+  {
+    fprintf(stderr, "Checksum error detected.\n");
+    return 1;
+  }
 
-    if (!Fileread)
-        usage();
-    return 0;
+  if (!Fileread) usage();
+  return 0;
 }

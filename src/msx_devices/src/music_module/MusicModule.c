@@ -1,9 +1,9 @@
 /*
  * MusicModule.c - Driver for the Philips Music Module.
  *
- * The Music Module (NMS1205) is a sound expansion for MSX computers. It provides the MSX-AUDIO standard
- * and an additional MIDI interface to drive MIDI devices. This driver only implements the MIDI interface,
- * as the MSX-AUDIO standard is already implemented in the MSX-AUDIO driver.
+ * The Music Module (NMS1205) is a sound expansion for MSX computers. It provides the MSX-AUDIO
+ * standard and an additional MIDI interface to drive MIDI devices. This driver only implements the
+ * MIDI interface, as the MSX-AUDIO standard is already implemented in the MSX-AUDIO driver.
  */
 
 #include "msx_devices_availability.h"
@@ -16,8 +16,9 @@
 void music_module_send_midi_byte_internal(const uint8_t data)
 {
   VIS_MIDI(data);
-  
-  while (!(music_module_midi_readback & ACIA_STATUS_TX_EMPTY));
+
+  while (!(music_module_midi_readback & ACIA_STATUS_TX_EMPTY))
+    ;
   music_module_midi_data = data;
 }
 
@@ -36,7 +37,7 @@ void music_module_send_midi_data_1(uint8_t data)
 /* Send two bytes of MIDI data to the Music Module device.            */
 /* ------------------------------------------------------------------ */
 void music_module_send_midi_data_2(uint8_t data_1, uint8_t data_2)
-{ 
+{
   music_module_send_midi_data_1(data_1);
   music_module_send_midi_data_1(data_2);
 }

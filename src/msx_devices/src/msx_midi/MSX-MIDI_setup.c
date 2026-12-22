@@ -9,7 +9,7 @@
 #include "MSX-MIDI_internal.h"
 
 /* ------------------------------------------------------------------ */
-/* I/O port definitions                                               */ 
+/* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
 static __sfr __at 0xe2 msx_midi_external_ctrl;
 
@@ -19,7 +19,7 @@ static __sfr __at 0xe2 msx_midi_external_ctrl;
 bool msx_midi_present(void)
 {
   msx_midi_external_ctrl = 0x01;
-  msx_midi_external_cmd = 0x01;
+  msx_midi_external_cmd  = 0x01;
   if (msx_midi_external_readback == 0x05)
   {
     g_msx_midi_external = true;

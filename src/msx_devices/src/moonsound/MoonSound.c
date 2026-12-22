@@ -2,7 +2,7 @@
  * MoonSound.c - Driver for MoonSound by MoonSoft and compatible devices
  *
  * MoonSound is a MSX sound expansion featuring a Yamaha YMF278B (OPL4) FM/Wave chip.
- * 
+ *
  * The OPL4 exposes two interfaces:
  *   - FM synthesis: two register arrays (array 0 and array 1)
  *   - Wave playback: a separate register array
@@ -24,11 +24,15 @@
 #include "MoonSound_internal.h"
 #include "MoonSound_adpcm_internal.h"
 
-#define OPL_FNUM_MAX        0x3FF
+#define OPL_FNUM_MAX 0x3FF
 
 // Spin-wait until the OPL4 is ready for a new command or memory load
-#define OPL4_WAIT    while(moonsound_status_reg & 0x01);
-#define OPL4_WAIT_LD while(moonsound_status_reg & 0x02);
+#define OPL4_WAIT                                                                                  \
+  while (moonsound_status_reg & 0x01)                                                              \
+    ;
+#define OPL4_WAIT_LD                                                                               \
+  while (moonsound_status_reg & 0x02)                                                              \
+    ;
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
@@ -36,9 +40,9 @@
 OPL_MODE g_opl_mode = OPL_MODE_OPL4;
 
 static int8_t  g_stereo_detune = 0;
-static uint8_t g_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];         /* last A0+n written by the player */
-static uint8_t g_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];        /* last B0+n written by the player */
-static uint8_t g_sent_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];    /* what chip 1 currently holds */
+static uint8_t g_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY];      /* last A0+n written by the player */
+static uint8_t g_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];     /* last B0+n written by the player */
+static uint8_t g_sent_fnum_low[OPL_4_FM_CHANNELS_PER_ARRAY]; /* what chip 1 currently holds */
 static uint8_t g_sent_block_key[OPL_4_FM_CHANNELS_PER_ARRAY];
 
 /* ------------------------------------------------------------------ */
@@ -88,7 +92,7 @@ void moonsound_reset_timer_flag(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Configure OPL4 timer registers to generate an IRQ at the given     */ 
+/* Configure OPL4 timer registers to generate an IRQ at the given     */
 /* frequency (Hz).                                                    */
 /* ------------------------------------------------------------------ */
 void moonsound_set_timer(const uint16_t deci_hz)
@@ -188,7 +192,7 @@ uint8_t moonsound_read_fm_register_array_0(const uint8_t reg)
 /* ------------------------------------------------------------------ */
 /* Write to FM register array 1                                       */
 /* Writes to addresses below OPL_REG_AM_VIB are ignored, except the   */
-/* connection-select register.                                        */ 
+/* connection-select register.                                        */
 /* ------------------------------------------------------------------ */
 void moonsound_write_fm_register_array_1(const uint8_t reg, const uint8_t value)
 {
@@ -249,7 +253,7 @@ uint8_t moonsound_read_wave_register(const uint8_t reg)
 }
 
 /* ------------------------------------------------------------------ */
-/* Stream 'size' bytes of sample data into OPL4 wave memory starting  */ 
+/* Stream 'size' bytes of sample data into OPL4 wave memory starting  */
 /* at the current address pointer.                                    */
 /* ------------------------------------------------------------------ */
 void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size)
@@ -276,8 +280,8 @@ void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size)
  * registers whose value did not change. */
 static void moonsound_write_detuned(const uint8_t ch, const bool force_block_key)
 {
-  int16_t fnum = (int16_t)(((uint16_t)(g_block_key[ch] & OPL_FNUM_HIGH_MASK) << 8)
-                           | g_fnum_low[ch]);
+  int16_t fnum =
+      (int16_t) (((uint16_t) (g_block_key[ch] & OPL_FNUM_HIGH_MASK) << 8) | g_fnum_low[ch]);
   uint8_t low;
   uint8_t block_key;
 
@@ -291,18 +295,18 @@ static void moonsound_write_detuned(const uint8_t ch, const bool force_block_key
     fnum = OPL_FNUM_MAX;
   }
 
-  low = (uint8_t)fnum;
-  block_key = (uint8_t)((g_block_key[ch] & ~OPL_FNUM_HIGH_MASK) | (uint8_t)(fnum >> 8));
+  low       = (uint8_t) fnum;
+  block_key = (uint8_t) ((g_block_key[ch] & ~OPL_FNUM_HIGH_MASK) | (uint8_t) (fnum >> 8));
 
   /* A0 before B0, as on a real OPL2 */
   if (low != g_sent_fnum_low[ch])
   {
-    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_FNUM_LOW + ch), low);
+    moonsound_write_fm_register_array_1((uint8_t) (OPL_REG_FNUM_LOW + ch), low);
     g_sent_fnum_low[ch] = low;
   }
   if (force_block_key || block_key != g_sent_block_key[ch])
   {
-    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_KEYON_BLOCK + ch), block_key);
+    moonsound_write_fm_register_array_1((uint8_t) (OPL_REG_KEYON_BLOCK + ch), block_key);
     g_sent_block_key[ch] = block_key;
   }
 }
@@ -316,25 +320,26 @@ void moonsound_stereo_init(void)
 
   for (ch = 0; ch < OPL_4_FM_CHANNELS_PER_ARRAY; ch++)
   {
-    g_fnum_low[ch] = 0;
-    g_block_key[ch] = 0;
-    g_sent_fnum_low[ch] = 0;
+    g_fnum_low[ch]       = 0;
+    g_block_key[ch]      = 0;
+    g_sent_fnum_low[ch]  = 0;
     g_sent_block_key[ch] = 0;
-    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_FNUM_LOW + ch), 0);
-    moonsound_write_fm_register_array_1((uint8_t)(OPL_REG_KEYON_BLOCK + ch), 0);
+    moonsound_write_fm_register_array_1((uint8_t) (OPL_REG_FNUM_LOW + ch), 0);
+    moonsound_write_fm_register_array_1((uint8_t) (OPL_REG_KEYON_BLOCK + ch), 0);
   }
 }
 
 void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
 {
-  if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
+  if (reg >= OPL_REG_FEEDBACK_CONNECTION &&
+      reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
   {
     /* In OPL3 mode the channel is silent unless a pan bit is set, so the
      * pan bits are forced here instead of trusting the OPL2 player's value */
-    const uint8_t base = (uint8_t)(value & ~OPL_STEREO_BITS);
+    const uint8_t base = (uint8_t) (value & ~OPL_STEREO_BITS);
 
-    moonsound_write_fm_register_array_0(reg, (uint8_t)(base | OPL_VOICE_TO_LEFT));
-    moonsound_write_fm_register_array_1(reg, (uint8_t)(base | OPL_VOICE_TO_RIGHT));
+    moonsound_write_fm_register_array_0(reg, (uint8_t) (base | OPL_VOICE_TO_LEFT));
+    moonsound_write_fm_register_array_1(reg, (uint8_t) (base | OPL_VOICE_TO_RIGHT));
     return;
   }
 
@@ -342,8 +347,8 @@ void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
   {
     if (reg >= OPL_REG_FNUM_LOW && reg < (OPL_REG_FNUM_LOW + OPL_4_FM_CHANNELS_PER_ARRAY))
     {
-      const uint8_t ch = (uint8_t)(reg - OPL_REG_FNUM_LOW);
-      g_fnum_low[ch] = value;
+      const uint8_t ch = (uint8_t) (reg - OPL_REG_FNUM_LOW);
+      g_fnum_low[ch]   = value;
       moonsound_write_fm_register_array_0(reg, value);
       moonsound_write_detuned(ch, false);
       return;
@@ -351,13 +356,13 @@ void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
 
     if (reg >= OPL_REG_KEYON_BLOCK && reg < (OPL_REG_KEYON_BLOCK + OPL_4_FM_CHANNELS_PER_ARRAY))
     {
-      const uint8_t ch = (uint8_t)(reg - OPL_REG_KEYON_BLOCK);
-      g_block_key[ch] = value;
+      const uint8_t ch = (uint8_t) (reg - OPL_REG_KEYON_BLOCK);
+      g_block_key[ch]  = value;
       moonsound_write_fm_register_array_0(reg, value);
       moonsound_write_detuned(ch, true);
       return;
     }
-  }    
+  }
 
   moonsound_write_fm_register_array_0(reg, value);
 
@@ -379,9 +384,11 @@ void moonsound_write_fm_stereo(const uint8_t reg, const uint8_t value)
 /* ------------------------------------------------------------------ */
 void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value)
 {
-  if (reg >= OPL_REG_FEEDBACK_CONNECTION && reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
+  if (reg >= OPL_REG_FEEDBACK_CONNECTION &&
+      reg < (OPL_REG_FEEDBACK_CONNECTION + OPL_4_FM_CHANNELS_PER_ARRAY))
   {
-    moonsound_write_fm_register_array_0(reg, (uint8_t)((value & ~OPL_STEREO_BITS) | OPL_VOICE_TO_LEFT | OPL_VOICE_TO_RIGHT));
+    moonsound_write_fm_register_array_0(
+        reg, (uint8_t) ((value & ~OPL_STEREO_BITS) | OPL_VOICE_TO_LEFT | OPL_VOICE_TO_RIGHT));
     return;
   }
 
@@ -409,19 +416,19 @@ void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value)
  * ---------------------------------------------------------------------- */
 
 /* Y8950 ADPCM registers without an opl.h define */
-#define MOONSOUND_ADPCM_REG_START_LOW     0x09
-#define MOONSOUND_ADPCM_REG_START_HIGH    0x0A
-#define MOONSOUND_ADPCM_REG_STOP_LOW      0x0B
-#define MOONSOUND_ADPCM_REG_STOP_HIGH     0x0C
-#define MOONSOUND_ADPCM_REG_DELTA_N_LOW   0x10
-#define MOONSOUND_ADPCM_REG_DELTA_N_HIGH  0x11
-#define MOONSOUND_ADPCM_REG_LEVEL         0x12
+#define MOONSOUND_ADPCM_REG_START_LOW    0x09
+#define MOONSOUND_ADPCM_REG_START_HIGH   0x0A
+#define MOONSOUND_ADPCM_REG_STOP_LOW     0x0B
+#define MOONSOUND_ADPCM_REG_STOP_HIGH    0x0C
+#define MOONSOUND_ADPCM_REG_DELTA_N_LOW  0x10
+#define MOONSOUND_ADPCM_REG_DELTA_N_HIGH 0x11
+#define MOONSOUND_ADPCM_REG_LEVEL        0x12
 
 /* Control register bit that has no opl.h define */
-#define MOONSOUND_ADPCM_CTRL_REC          0x40
+#define MOONSOUND_ADPCM_CTRL_REC 0x40
 
 /* Wave channel used for sample playback */
-#define MOONSOUND_ADPCM_WAVE_CHANNEL      (OPL_4_WAVE_CHANNELS - 1)
+#define MOONSOUND_ADPCM_WAVE_CHANNEL (OPL_4_WAVE_CHANNELS - 1)
 
 /* Shared with MoonSound_adpcm_load.c */
 uint32_t g_adpcm_write_pos;
@@ -431,18 +438,18 @@ uint8_t  g_adpcm_slots_used;
 uint16_t g_adpcm_slot_start[MOONSOUND_ADPCM_HEADER_SLOTS];
 uint16_t g_adpcm_slot_stop[MOONSOUND_ADPCM_HEADER_SLOTS];
 
-static uint16_t g_adpcm_start;          /* regs 0x09/0x0A, units of 8 samples */
-static uint16_t g_adpcm_stop;           /* regs 0x0B/0x0C, inclusive block    */
-static uint16_t g_adpcm_delta_n;        /* regs 0x10/0x11                     */
-static uint8_t  g_adpcm_level;          /* reg 0x12, 0 = silent, 255 = full   */
+static uint16_t g_adpcm_start;   /* regs 0x09/0x0A, units of 8 samples */
+static uint16_t g_adpcm_stop;    /* regs 0x0B/0x0C, inclusive block    */
+static uint16_t g_adpcm_delta_n; /* regs 0x10/0x11                     */
+static uint8_t  g_adpcm_level;   /* reg 0x12, 0 = silent, 255 = full   */
 
 /* The start address register also sets where written data lands, and
  * every sample starts decoding from a fresh state */
 static void moonsound_adpcm_set_write_pos(void)
 {
-  g_adpcm_write_pos = (uint32_t)g_adpcm_start << 3;
-  g_adpcm_yn = 0x8000;
-  g_adpcm_step = 127;
+  g_adpcm_write_pos = (uint32_t) g_adpcm_start << 3;
+  g_adpcm_yn        = 0x8000;
+  g_adpcm_step      = 127;
 }
 
 /* ------------------------------------------------------------------ */
@@ -452,10 +459,10 @@ static void moonsound_adpcm_set_write_pos(void)
 /* ------------------------------------------------------------------ */
 void moonsound_adpcm_reset(void)
 {
-  g_adpcm_start = 0;
-  g_adpcm_stop = 0;
-  g_adpcm_delta_n = 0;
-  g_adpcm_level = 0xFF;
+  g_adpcm_start      = 0;
+  g_adpcm_stop       = 0;
+  g_adpcm_delta_n    = 0;
+  g_adpcm_level      = 0xFF;
   g_adpcm_slots_used = 0;
 
   moonsound_adpcm_set_write_pos();
@@ -471,25 +478,25 @@ void moonsound_adpcm_reset(void)
 static void moonsound_adpcm_apply_pitch(void)
 {
   /* ratio * 65536, with ratio = rate / 44100 (99432 / 44100 = 2.25469) */
-  uint32_t x = (uint32_t)g_adpcm_delta_n << 1;
-  int8_t octave;
+  uint32_t x = (uint32_t) g_adpcm_delta_n << 1;
+  int8_t   octave;
   uint16_t fnum;
 
-  x += ((uint32_t)g_adpcm_delta_n * 16691UL) >> 16;
+  x += ((uint32_t) g_adpcm_delta_n * 16691UL) >> 16;
 
   if (x >= 0x20000UL)
   {
     octave = 1;
-    fnum = (uint16_t)((x - 0x20000UL) >> 7);
+    fnum   = (uint16_t) ((x - 0x20000UL) >> 7);
   }
   else if (x >= 0x10000UL)
   {
     octave = 0;
-    fnum = (uint16_t)((x - 0x10000UL) >> 6);
+    fnum   = (uint16_t) ((x - 0x10000UL) >> 6);
   }
   else
   {
-    uint16_t v = (uint16_t)x;
+    uint16_t v = (uint16_t) x;
 
     octave = -1;
     while (v < 0x8000 && octave > -8)
@@ -497,13 +504,15 @@ static void moonsound_adpcm_apply_pitch(void)
       v <<= 1;
       octave--;
     }
-    fnum = (v >= 0x8000) ? (uint16_t)((v - 0x8000) >> 5) : 0;
+    fnum = (v >= 0x8000) ? (uint16_t) ((v - 0x8000) >> 5) : 0;
   }
 
   moonsound_write_wave_register(OPL_WAVE_OCTAVE + MOONSOUND_ADPCM_WAVE_CHANNEL,
-                                (uint8_t)(((uint8_t)octave & 0x0F) << 4) | (uint8_t)(fnum >> 7));
-  moonsound_write_wave_register(OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL,
-                                (uint8_t)(((fnum & 0x7F) << 1) | OPL4_TONE_NUMBER_BIT8));   /* RAM tones (384+) always have bit 8 set */
+                                (uint8_t) (((uint8_t) octave & 0x0F) << 4) | (uint8_t) (fnum >> 7));
+  moonsound_write_wave_register(
+      OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL,
+      (uint8_t) (((fnum & 0x7F) << 1) |
+                 OPL4_TONE_NUMBER_BIT8)); /* RAM tones (384+) always have bit 8 set */
 }
 
 /* ------------------------------------------------------------------ */
@@ -511,7 +520,7 @@ static void moonsound_adpcm_apply_pitch(void)
 /* ------------------------------------------------------------------ */
 static void moonsound_adpcm_apply_level(void)
 {
-  uint8_t v = g_adpcm_level;
+  uint8_t v  = g_adpcm_level;
   uint8_t tl = 127;
 
   if (v)
@@ -526,13 +535,14 @@ static void moonsound_adpcm_apply_level(void)
     }
 
     /* 16 steps per halving, mantissa approximates log2 linearly */
-    att = (int16_t)16 * (8 - e) - ((v & 0x7F) >> 3);
+    att = (int16_t) 16 * (8 - e) - ((v & 0x7F) >> 3);
     if (att < 0) att = 0;
     if (att > 127) att = 127;
-    tl = (uint8_t)att;
+    tl = (uint8_t) att;
   }
 
-  moonsound_write_wave_register(OPL_WAVE_LEVEL + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)((tl << 1) | OPL4_LEVEL_DIRECT_BIT));
+  moonsound_write_wave_register(OPL_WAVE_LEVEL + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                (uint8_t) ((tl << 1) | OPL4_LEVEL_DIRECT_BIT));
 }
 
 static void moonsound_adpcm_key_off(void)
@@ -559,7 +569,7 @@ static uint8_t moonsound_adpcm_find_slot(void)
 static void moonsound_adpcm_play(void)
 {
   const uint8_t slot = moonsound_adpcm_find_slot();
-  uint16_t tone;
+  uint16_t      tone;
 
   moonsound_adpcm_key_off();
 
@@ -570,14 +580,17 @@ static void moonsound_adpcm_play(void)
 
   tone = MOONSOUND_ADPCM_FIRST_TONE + slot;
 
-  moonsound_write_wave_register(OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)(tone >> 8));
-  moonsound_write_wave_register(OPL_WAVE_TONE_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL, (uint8_t)(tone & 0xFF));
+  moonsound_write_wave_register(OPL_WAVE_F_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                (uint8_t) (tone >> 8));
+  moonsound_write_wave_register(OPL_WAVE_TONE_NUMBER + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                (uint8_t) (tone & 0xFF));
   OPL4_WAIT_LD
 
   moonsound_adpcm_apply_pitch();
   moonsound_adpcm_apply_level();
 
-  moonsound_write_wave_register(OPL_WAVE_MISC + MOONSOUND_ADPCM_WAVE_CHANNEL, OPL_KEY_ON);   /* key on, pan centre */
+  moonsound_write_wave_register(OPL_WAVE_MISC + MOONSOUND_ADPCM_WAVE_CHANNEL,
+                                OPL_KEY_ON); /* key on, pan centre */
 }
 
 static void moonsound_adpcm_write_control(const uint8_t value)
@@ -618,45 +631,45 @@ void moonsound_write_adpcm(const uint8_t reg, const uint8_t value)
   VIS_ADPCM(reg, value);
   switch (reg)
   {
-    case OPL_ADPCM_CONTROL:
-      moonsound_adpcm_write_control(value);
-      break;
+  case OPL_ADPCM_CONTROL:
+    moonsound_adpcm_write_control(value);
+    break;
 
-    case MOONSOUND_ADPCM_REG_START_LOW:
-      g_adpcm_start = (g_adpcm_start & 0xFF00) | value;
-      moonsound_adpcm_set_write_pos();
-      break;
+  case MOONSOUND_ADPCM_REG_START_LOW:
+    g_adpcm_start = (g_adpcm_start & 0xFF00) | value;
+    moonsound_adpcm_set_write_pos();
+    break;
 
-    case MOONSOUND_ADPCM_REG_START_HIGH:
-      g_adpcm_start = (g_adpcm_start & 0x00FF) | ((uint16_t)value << 8);
-      moonsound_adpcm_set_write_pos();
-      break;
+  case MOONSOUND_ADPCM_REG_START_HIGH:
+    g_adpcm_start = (g_adpcm_start & 0x00FF) | ((uint16_t) value << 8);
+    moonsound_adpcm_set_write_pos();
+    break;
 
-    case MOONSOUND_ADPCM_REG_STOP_LOW:
-      g_adpcm_stop = (g_adpcm_stop & 0xFF00) | value;
-      break;
+  case MOONSOUND_ADPCM_REG_STOP_LOW:
+    g_adpcm_stop = (g_adpcm_stop & 0xFF00) | value;
+    break;
 
-    case MOONSOUND_ADPCM_REG_STOP_HIGH:
-      g_adpcm_stop = (g_adpcm_stop & 0x00FF) | ((uint16_t)value << 8);
-      break;
+  case MOONSOUND_ADPCM_REG_STOP_HIGH:
+    g_adpcm_stop = (g_adpcm_stop & 0x00FF) | ((uint16_t) value << 8);
+    break;
 
-    case MOONSOUND_ADPCM_REG_DELTA_N_LOW:
-      g_adpcm_delta_n = (g_adpcm_delta_n & 0xFF00) | value;
-      moonsound_adpcm_apply_pitch();
-      break;
+  case MOONSOUND_ADPCM_REG_DELTA_N_LOW:
+    g_adpcm_delta_n = (g_adpcm_delta_n & 0xFF00) | value;
+    moonsound_adpcm_apply_pitch();
+    break;
 
-    case MOONSOUND_ADPCM_REG_DELTA_N_HIGH:
-      g_adpcm_delta_n = (g_adpcm_delta_n & 0x00FF) | ((uint16_t)value << 8);
-      moonsound_adpcm_apply_pitch();
-      break;
+  case MOONSOUND_ADPCM_REG_DELTA_N_HIGH:
+    g_adpcm_delta_n = (g_adpcm_delta_n & 0x00FF) | ((uint16_t) value << 8);
+    moonsound_adpcm_apply_pitch();
+    break;
 
-    case MOONSOUND_ADPCM_REG_LEVEL:
-      g_adpcm_level = value;
-      moonsound_adpcm_apply_level();
-      break;
+  case MOONSOUND_ADPCM_REG_LEVEL:
+    g_adpcm_level = value;
+    moonsound_adpcm_apply_level();
+    break;
 
-    default:
-      break;
+  default:
+    break;
   }
 }
 
@@ -676,7 +689,6 @@ void moonsound_percussion_to_wave_volume_stub(const uint8_t reg, const uint8_t v
   moonsound_percussion_to_wave_volume(reg, value);
   page_mapping_activate_player_pages();
 }
-
 
 /* ------------------------------------------------------------------ */
 /* SID to OPL conversion routine place holders.                       */

@@ -50,13 +50,11 @@
 /* ------------------------------------------------------------------ */
 typedef uint16_t dos2_mapper_handle_t;
 
-#define MAPPER_INVALID ((dos2_mapper_handle_t)0xffff)
+#define MAPPER_INVALID ((dos2_mapper_handle_t) 0xffff)
 
-#define MAPPER_SLOT(handle) \
-    ((uint8_t)(((dos2_mapper_handle_t)(handle)) >> 8))
+#define MAPPER_SLOT(handle) ((uint8_t) (((dos2_mapper_handle_t) (handle)) >> 8))
 
-#define MAPPER_SEGMENT(handle) \
-    ((uint8_t)((dos2_mapper_handle_t)(handle)))
+#define MAPPER_SEGMENT(handle) ((uint8_t) ((dos2_mapper_handle_t) (handle)))
 
 /* ------------------------------------------------------------------ */
 /* Public functions                                                   */
@@ -83,7 +81,7 @@ typedef uint16_t dos2_mapper_handle_t;
  * when a segment is no longer needed.
  */
 uint8_t dos2_mapper_init(void) __sdcccall(1);
-void dos2_mapper_shutdown(void);
+void    dos2_mapper_shutdown(void);
 
 /*
  * Allocate/free.
@@ -96,7 +94,7 @@ void dos2_mapper_shutdown(void);
  * transient program terminates.
  */
 dos2_mapper_handle_t dos2_mapper_alloc(void) __sdcccall(1);
-uint8_t dos2_mapper_free(dos2_mapper_handle_t handle) __sdcccall(1);
+uint8_t              dos2_mapper_free(dos2_mapper_handle_t handle) __sdcccall(1);
 
 /*
  * Direct page mapping.

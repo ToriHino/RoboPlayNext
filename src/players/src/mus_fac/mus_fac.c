@@ -23,7 +23,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-const char* get_player_info(void)
+const char *get_player_info(void)
 {
   return "FAC SoundTracker player V1.1 by RoboSoft";
 }
@@ -33,9 +33,9 @@ const char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-const char* get_song_title(void)
+const char *get_song_title(void)
 {
-   return g_song_name;
+  return g_song_name;
 }
 
 /* =========================================================
@@ -43,7 +43,7 @@ const char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-const char* get_song_author(void)
+const char *get_song_author(void)
 {
   return g_author;
 }
@@ -53,28 +53,28 @@ const char* get_song_author(void)
  *
  * Get additional description of currently loaded song
  * ========================================================= */
-const char* get_song_description(void)
+const char *get_song_description(void)
 {
-  switch(g_mus_header->version)
+  switch (g_mus_header->version)
   {
-    case 0x00:
-    case 0x01:
-      if(g_mus_header->device_id == DEVICE_MUSIC)
-        return "FAC SoundTracker v1.0  6CH MSX-MUSIC + PERCUSSION";
-      else
-        return "FAC SoundTracker v1.0  9CH MSX-AUDIO";
-    case 0x02:
-      if(g_mus_header->device_id == DEVICE_MUSIC)
-        return "FAC SoundTracker v2.0  6CH MSX-MUSIC + PERCUSSION";
-      else
-        return "FAC SoundTracker v2.0  9CH MSX-AUDIO";
-    case 0x03:
-      if(g_mus_header->device_id == DEVICE_MUSIC)
-        return "FAC SoundTracker PRO  6CH MSX-MUSIC + PERCUSSION";
-      else
-        return "FAC SoundTracker PRO  9CH MSX-AUDIO";
-    default:
-      return "Unknown tracker version";
+  case 0x00:
+  case 0x01:
+    if (g_mus_header->device_id == DEVICE_MUSIC)
+      return "FAC SoundTracker v1.0  6CH MSX-MUSIC + PERCUSSION";
+    else
+      return "FAC SoundTracker v1.0  9CH MSX-AUDIO";
+  case 0x02:
+    if (g_mus_header->device_id == DEVICE_MUSIC)
+      return "FAC SoundTracker v2.0  6CH MSX-MUSIC + PERCUSSION";
+    else
+      return "FAC SoundTracker v2.0  9CH MSX-AUDIO";
+  case 0x03:
+    if (g_mus_header->device_id == DEVICE_MUSIC)
+      return "FAC SoundTracker PRO  6CH MSX-MUSIC + PERCUSSION";
+    else
+      return "FAC SoundTracker PRO  9CH MSX-AUDIO";
+  default:
+    return "Unknown tracker version";
   }
 }
 
@@ -82,12 +82,12 @@ const char* get_song_description(void)
  * Player interface: get_subsongs
  *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function 
+ * Note: This format does not support subsongs, so this function
  * returns a fixed value of 0.
  * ========================================================= */
 uint8_t get_subsongs(void)
 {
-    return 0;
+  return 0;
 }
 
 /* =========================================================
@@ -97,8 +97,8 @@ uint8_t get_subsongs(void)
  * ========================================================= */
 float get_refresh_rate(void)
 {
-    /* Fixed replay rate of 60Hz */
-    return 60.0;
+  /* Fixed replay rate of 60Hz */
+  return 60.0;
 }
 
 /* =========================================================
@@ -116,24 +116,23 @@ bool load(const char *file_name)
   g_player_interface->file_open(file_name);
 
   // Skip the first 7 bytes of the MUS file, which contain the 'BLOAD' header
-  g_player_interface->file_seek(7, FILE_SEEK_START); 
-  
+  g_player_interface->file_seek(7, FILE_SEEK_START);
+
   g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
 
   g_player_interface->file_close();
 
-  g_mus_header = (void *)(SONG_BASE_ADDRESS + MAX_SONG_SIZE);
+  g_mus_header = (void *) (SONG_BASE_ADDRESS + MAX_SONG_SIZE);
 
   // V1.0 files have no version field; that offset holds unrelated data */
-  if(g_mus_header->version > 0x03)
-    g_mus_header->version = 0x01;
+  if (g_mus_header->version > 0x03) g_mus_header->version = 0x01;
 
-  if(g_mus_header->version == 0x03)
+  if (g_mus_header->version == 0x03)
   {
     g_pattern_data = SONG_BASE;
 
     uint8_t value = 0x00;
-    while((uint16_t)g_pattern_data < (SONG_BASE_ADDRESS + MAX_SONG_SIZE))
+    while ((uint16_t) g_pattern_data < (SONG_BASE_ADDRESS + MAX_SONG_SIZE))
     {
       *g_pattern_data ^= value;
       value++;
@@ -150,9 +149,9 @@ bool load(const char *file_name)
   g_author[length] = '\0';
 
   uint16_t song_length = (g_mus_header->number_of_tracks + 1) * STEP_DATA_SIZE * PATTERN_SIZE;
-  if(song_length > MAX_SONG_SIZE) song_length = MAX_SONG_SIZE;
-  
-  g_song_end = (uint8_t *)(SONG_BASE_ADDRESS + song_length);
+  if (song_length > MAX_SONG_SIZE) song_length = MAX_SONG_SIZE;
+
+  g_song_end = (uint8_t *) (SONG_BASE_ADDRESS + song_length);
 
   // Reset ADPCM
   OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
@@ -183,22 +182,23 @@ void rewind(int8_t subsong)
   /* No subsongs in this format */
   subsong;
 
-  for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+  for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
   {
-    if(g_mus_header->device_id == DEVICE_AUDIO)
+    if (g_mus_header->device_id == DEVICE_AUDIO)
     {
-      for(uint8_t j = 0; j < INSTRUMENT_DATA_SIZE - 1; j++)
+      for (uint8_t j = 0; j < INSTRUMENT_DATA_SIZE - 1; j++)
       {
         OPL_1_WRITE(g_instrument_registers[i][j], g_mus_header->voice_data_audio[i][j]);
       }
-      OPL_1_WRITE(g_instrument_registers[i][INSTRUMENT_DATA_SIZE - 1], g_mus_header->voice_data_audio[i][INSTRUMENT_DATA_SIZE - 1] | OPL_VOICE_TO_LEFT);
+      OPL_1_WRITE(g_instrument_registers[i][INSTRUMENT_DATA_SIZE - 1],
+                  g_mus_header->voice_data_audio[i][INSTRUMENT_DATA_SIZE - 1] | OPL_VOICE_TO_LEFT);
     }
-    else if(i < FIRST_DRUM_CHANNEL)           
+    else if (i < FIRST_DRUM_CHANNEL)
     {
       OPLL_WRITE(OPLL_REG_INST_VOLUME(i), g_mus_header->instrument_volume_music[i]);
     }
 
-    g_mus_status_table[i].note_active = false;
+    g_mus_status_table[i].note_active         = false;
     g_mus_status_table[i].note_frequency.low  = 0;
     g_mus_status_table[i].note_frequency.high = 0;
 
@@ -207,7 +207,7 @@ void rewind(int8_t subsong)
     g_mus_status_table[i].detune_value          = 0;
   }
 
-  if(g_mus_header->device_id == DEVICE_MUSIC)
+  if (g_mus_header->device_id == DEVICE_MUSIC)
   {
     // Set MSX-MUSIC to percussion mode
     OPLL_WRITE(OPLL_REG_RHYTHM_MODE, OPLL_RHYTHM_ENABLE);
@@ -235,7 +235,7 @@ void rewind(int8_t subsong)
     g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
 
     // Set user tone settings
-    for(uint8_t i = 0; i < 8; i++)
+    for (uint8_t i = 0; i < 8; i++)
     {
       OPLL_WRITE(OPLL_REG_INSTRUMENT(i), g_mus_header->original_data_music[i]);
     }
@@ -245,7 +245,7 @@ void rewind(int8_t subsong)
     OPL_1_WRITE(OPL_REG_PERCUSSION, g_mus_header->sustain_audio);
   }
 
-  g_speed = g_mus_header->speed;
+  g_speed       = g_mus_header->speed;
   g_speed_count = g_speed - 1;
 
   g_pattern_data = SONG_BASE;
@@ -255,64 +255,74 @@ void rewind(int8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
 bool update(void)
 {
   g_speed_count++;
-  
-  if(g_speed_count == g_speed)
+
+  if (g_speed_count == g_speed)
   {
     g_speed_count = 0;
 
     // Play next step line
-    for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+    for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
     {
       uint8_t data = *g_pattern_data++;
 
-      if(data && (g_mus_header->device_id == DEVICE_AUDIO || (g_mus_header->device_id == DEVICE_MUSIC && i < NR_OF_CHANNELS - NR_OF_DRUM_CHANNELS)))
+      if (data &&
+          (g_mus_header->device_id == DEVICE_AUDIO ||
+           (g_mus_header->device_id == DEVICE_MUSIC && i < NR_OF_CHANNELS - NR_OF_DRUM_CHANNELS)))
       {
-        if(data < NOTE_OFF)
+        if (data < NOTE_OFF)
         {
           note_on(i, data);
         }
         else
         {
-          if(g_mus_header->version <= 1)
+          if (g_mus_header->version <= 1)
           {
-              /* SoundTracker V1.0 */
-              if(data & 0x40) note_off(i);
+            /* SoundTracker V1.0 */
+            if (data & 0x40) note_off(i);
           }
           else
           {
             // SoundTracker V2.0 or higher
-            if(data == NOTE_OFF) note_off(i);
-            else if(data == DETUNE_UP) detune_up(i);
-            else if(data == DETUNE_DOWN) detune_down(i);
-            else if(data < PITCH_BEND_DOWN) pitch_bend_up(i, data);
-            else if(data < TEMPO_CHANGE) pitch_bend_down(i, data);
-            else if(data < VOLUME_CHANGE) change_tempo(data);
-            else if(data  < BRIGHTNESS_CHANGE) change_volume(i, data);
-            else change_brightness(i, data);
+            if (data == NOTE_OFF)
+              note_off(i);
+            else if (data == DETUNE_UP)
+              detune_up(i);
+            else if (data == DETUNE_DOWN)
+              detune_down(i);
+            else if (data < PITCH_BEND_DOWN)
+              pitch_bend_up(i, data);
+            else if (data < TEMPO_CHANGE)
+              pitch_bend_down(i, data);
+            else if (data < VOLUME_CHANGE)
+              change_tempo(data);
+            else if (data < BRIGHTNESS_CHANGE)
+              change_volume(i, data);
+            else
+              change_brightness(i, data);
           }
         }
       }
     }
 
-    if(g_mus_header->device_id == DEVICE_MUSIC)
+    if (g_mus_header->device_id == DEVICE_MUSIC)
     {
       // Skip frequency
-      g_pattern_data ++;
+      g_pattern_data++;
 
-      uint8_t volume = *g_pattern_data++;
+      uint8_t volume    = *g_pattern_data++;
       uint8_t drum_data = *g_pattern_data++;
-      if(g_mus_header->version >= 0x02) drum_data >>= 4;
+      if (g_mus_header->version >= 0x02) drum_data >>= 4;
 
-      if(drum_data)
+      if (drum_data)
       {
         g_percussion_data[9].data = g_drum_presets[drum_data - 1] | OPLL_RHYTHM_ENABLE;
-        if(g_percussion_data[9].data & OPLL_SNAREDRUM_ON) g_percussion_data[7].data = 0x05;
+        if (g_percussion_data[9].data & OPLL_SNAREDRUM_ON) g_percussion_data[7].data = 0x05;
 
         volume >>= 4;
         g_percussion_data[3].data = ((g_percussion_data[3].data & 0xf0) | volume) ^ 0x0f;
@@ -321,13 +331,13 @@ bool update(void)
     }
     else
     {
-      if(g_play_samples && *g_pattern_data)
+      if (g_play_samples && *g_pattern_data)
       {
-        uint8_t frequency = *g_pattern_data++;
-        uint8_t volume = *g_pattern_data++;
+        uint8_t frequency     = *g_pattern_data++;
+        uint8_t volume        = *g_pattern_data++;
         uint8_t sample_number = *g_pattern_data++;
 
-        if(g_mus_header->version >= 0x02) sample_number &= 0x0F;
+        if (g_mus_header->version >= 0x02) sample_number &= 0x0F;
 
         play_sample(frequency, volume, sample_number);
       }
@@ -343,19 +353,19 @@ bool update(void)
     handle_pitch_bend();
   }
 
-  if(g_mus_header->device_id == DEVICE_MUSIC)
+  if (g_mus_header->device_id == DEVICE_MUSIC)
   {
     // Handle FM percussion
-    for(uint8_t i = 0; i < 10; i++)
+    for (uint8_t i = 0; i < 10; i++)
     {
       OPLL_WRITE(g_percussion_data[i].reg, g_percussion_data[i].data);
     }
 
-    if(g_percussion_data[7].data != 0x01) g_percussion_data[7].data -= 0x02;
+    if (g_percussion_data[7].data != 0x01) g_percussion_data[7].data -= 0x02;
     g_percussion_data[9].data = OPLL_RHYTHM_ENABLE;
   }
 
-  if(g_pattern_data >= g_song_end) return false;
+  if (g_pattern_data >= g_song_end) return false;
 
   return true;
 }
@@ -364,16 +374,17 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
-bool load_sample_kit(const char* file_name, const char* extension)
+bool load_sample_kit(const char *file_name, const char *extension)
 {
   bool result = false;
 
-  char* sample_kit_name = (char *)READ_BUFFER;
+  char *sample_kit_name = (char *) READ_BUFFER;
 
   strcpy(sample_kit_name, file_name);
   uint8_t found = strlen(sample_kit_name) - 1;
-  while(sample_kit_name[found] != '\\' && sample_kit_name[found] != ':' && found > 0) found--;
-  if(found) 
+  while (sample_kit_name[found] != '\\' && sample_kit_name[found] != ':' && found > 0)
+    found--;
+  if (found)
     sample_kit_name[found + 1] = '\0';
   else
     sample_kit_name[found] = '\0';
@@ -381,7 +392,7 @@ bool load_sample_kit(const char* file_name, const char* extension)
   uint8_t l = strlen(sample_kit_name);
   uint8_t c = 0;
 
-  while(c < 8 && g_mus_header->sample_kit_name[c] != ' ')
+  while (c < 8 && g_mus_header->sample_kit_name[c] != ' ')
   {
     sample_kit_name[l + c] = g_mus_header->sample_kit_name[c];
     c++;
@@ -390,7 +401,7 @@ bool load_sample_kit(const char* file_name, const char* extension)
 
   strcat(sample_kit_name, extension);
 
-  if(!g_player_interface->file_exists(sample_kit_name))
+  if (!g_player_interface->file_exists(sample_kit_name))
   {
     // Try to load the drum kit based on the file name
     strcpy(sample_kit_name, file_name);
@@ -398,34 +409,35 @@ bool load_sample_kit(const char* file_name, const char* extension)
     strcat(sample_kit_name, extension);
   }
 
-  if(g_player_interface->file_exists(sample_kit_name))
+  if (g_player_interface->file_exists(sample_kit_name))
   {
     result = true;
 
     g_player_interface->file_open(sample_kit_name);
 
     // Skip the first 7 bytes of the sample kit file, which contain the 'BLOAD' header
-    g_player_interface->file_seek(7, FILE_SEEK_START); 
+    g_player_interface->file_seek(7, FILE_SEEK_START);
 
-    for(int i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++)
     {
-      g_player_interface->file_read((uint8_t *)READ_BUFFER, READ_BUFFER_SIZE);
-      g_player_interface->write_opl_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->file_read((uint8_t *) READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->write_opl_adpcm_data((uint8_t *) READ_BUFFER, READ_BUFFER_SIZE);
     }
     g_player_interface->file_close();
   }
 
-  
   /* Sample block table: {start, stop} Y8950 register values */
-  g_player_interface->set_opl_adpcm_sample_table((const uint16_t *)g_sample_blocks, sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]));
+  g_player_interface->set_opl_adpcm_sample_table(
+      (const uint16_t *) g_sample_blocks, sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]));
 
   return result;
 }
 
 void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
 {
-  if(sample_number == 0 || sample_number > sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0])) return;
-  if(frequency == 0 || frequency > sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0])) return;
+  if (sample_number == 0 || sample_number > sizeof(g_sample_blocks) / sizeof(g_sample_blocks[0]))
+    return;
+  if (frequency == 0 || frequency > sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0])) return;
 
   sample_number--;
   frequency--;
@@ -446,10 +458,10 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
 
 void frequency_up(uint8_t channel, uint8_t value)
 {
-  if(!(g_mus_status_table[channel].note_frequency.high & 0x01))
+  if (!(g_mus_status_table[channel].note_frequency.high & 0x01))
   {
     g_mus_status_table[channel].note_frequency.low += value;
-    if(g_mus_status_table[channel].note_frequency.low > 0xB2)
+    if (g_mus_status_table[channel].note_frequency.low > 0xB2)
     {
       g_mus_status_table[channel].note_frequency.low -= 0xB2;
       g_mus_status_table[channel].note_frequency.low += 0x59;
@@ -458,20 +470,23 @@ void frequency_up(uint8_t channel, uint8_t value)
   }
   else
   {
-    if(g_mus_status_table[channel].note_frequency.low + value > 255)
-        g_mus_status_table[channel].note_frequency.high += 0x01;
+    if (g_mus_status_table[channel].note_frequency.low + value > 255)
+      g_mus_status_table[channel].note_frequency.high += 0x01;
 
     g_mus_status_table[channel].note_frequency.low += value;
   }
 
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
-    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
+    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel,
+                g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
-    uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
+    uint16_t freq = ((uint16_t) (g_mus_status_table[channel].note_frequency.high << 8) +
+                     g_mus_status_table[channel].note_frequency.low) >>
+                    1;
 
     OPLL_WRITE(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
     OPLL_WRITE(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8) | OPLL_KEYON_BIT);
@@ -480,10 +495,10 @@ void frequency_up(uint8_t channel, uint8_t value)
 
 void frequency_down(uint8_t channel, uint8_t value)
 {
-  if(g_mus_status_table[channel].note_frequency.high & 0x01)
+  if (g_mus_status_table[channel].note_frequency.high & 0x01)
   {
     g_mus_status_table[channel].note_frequency.low -= value;
-    if(g_mus_status_table[channel].note_frequency.low < 0x46)
+    if (g_mus_status_table[channel].note_frequency.low < 0x46)
     {
       g_mus_status_table[channel].note_frequency.low -= 0x45;
       g_mus_status_table[channel].note_frequency.low += 0x8B;
@@ -492,20 +507,23 @@ void frequency_down(uint8_t channel, uint8_t value)
   }
   else
   {
-    if(g_mus_status_table[channel].note_frequency.low < value)
+    if (g_mus_status_table[channel].note_frequency.low < value)
       g_mus_status_table[channel].note_frequency.high -= 0x01;
 
     g_mus_status_table[channel].note_frequency.low -= value;
   }
 
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
-    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
+    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel,
+                g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
-    uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
+    uint16_t freq = ((uint16_t) (g_mus_status_table[channel].note_frequency.high << 8) +
+                     g_mus_status_table[channel].note_frequency.low) >>
+                    1;
 
     OPLL_WRITE(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
     OPLL_WRITE(OPLL_REG_KEYON_BLOCK(channel), (freq >> 8) | OPLL_KEYON_BIT);
@@ -514,35 +532,39 @@ void frequency_down(uint8_t channel, uint8_t value)
 
 void handle_pitch_bend(void)
 {
-  for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+  for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
   {
-    if(g_mus_status_table[i].pitch_bend_value_up)
+    if (g_mus_status_table[i].pitch_bend_value_up)
       frequency_up(i, g_mus_status_table[i].pitch_bend_value_up);
 
-    if(g_mus_status_table[i].pitch_bend_value_down)
+    if (g_mus_status_table[i].pitch_bend_value_down)
       frequency_down(i, g_mus_status_table[i].pitch_bend_value_down);
   }
 }
 
 void note_on(uint8_t channel, uint8_t data)
 {
-  g_mus_status_table[channel].note_active = true;
-  g_mus_status_table[channel].pitch_bend_value_up = 0;
+  g_mus_status_table[channel].note_active           = true;
+  g_mus_status_table[channel].pitch_bend_value_up   = 0;
   g_mus_status_table[channel].pitch_bend_value_down = 0;
 
-  g_mus_status_table[channel].note_frequency.low  = g_frequency_table[data - 1].low + g_mus_status_table[channel].detune_value;
+  g_mus_status_table[channel].note_frequency.low =
+      g_frequency_table[data - 1].low + g_mus_status_table[channel].detune_value;
   g_mus_status_table[channel].note_frequency.high = g_frequency_table[data - 1].high;
 
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     OPL_1_WRITE(OPL_REG_FNUM_LOW + channel, g_mus_status_table[channel].note_frequency.low);
 
     OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high);
-    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
+    OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel,
+                g_mus_status_table[channel].note_frequency.high | OPL_KEYON_BIT);
   }
   else
   {
-    uint16_t freq = ((uint16_t)(g_mus_status_table[channel].note_frequency.high << 8) + g_mus_status_table[channel].note_frequency.low) >> 1;
+    uint16_t freq = ((uint16_t) (g_mus_status_table[channel].note_frequency.high << 8) +
+                     g_mus_status_table[channel].note_frequency.low) >>
+                    1;
 
     OPLL_WRITE(OPLL_REG_FNUM_LOW(channel), freq & 0xff);
 
@@ -555,7 +577,7 @@ void note_off(uint8_t channel)
 {
   g_mus_status_table[channel].note_active = false;
 
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     OPL_1_WRITE(OPL_REG_KEYON_BLOCK + channel, 0x00);
   }
@@ -569,7 +591,7 @@ void detune_up(uint8_t channel)
 {
   g_mus_status_table[channel].detune_value++;
 
-  if(g_mus_status_table[channel].note_active)
+  if (g_mus_status_table[channel].note_active)
   {
     frequency_up(channel, 1);
   }
@@ -579,7 +601,7 @@ void detune_down(uint8_t channel)
 {
   g_mus_status_table[channel].detune_value--;
 
-  if(g_mus_status_table[channel].note_active)
+  if (g_mus_status_table[channel].note_active)
   {
     frequency_down(channel, 1);
   }
@@ -587,11 +609,11 @@ void detune_down(uint8_t channel)
 
 void pitch_bend_up(uint8_t channel, uint8_t data)
 {
-  uint8_t value = data - PITCH_BEND_UP;
+  uint8_t value                                     = data - PITCH_BEND_UP;
   g_mus_status_table[channel].pitch_bend_value_up   = value;
   g_mus_status_table[channel].pitch_bend_value_down = 0;
 
-  if(g_mus_status_table[channel].note_active)
+  if (g_mus_status_table[channel].note_active)
   {
     frequency_up(channel, g_mus_status_table[channel].pitch_bend_value_up);
   }
@@ -599,11 +621,11 @@ void pitch_bend_up(uint8_t channel, uint8_t data)
 
 void pitch_bend_down(uint8_t channel, uint8_t data)
 {
-  uint8_t value = data - PITCH_BEND_DOWN;
+  uint8_t value                                     = data - PITCH_BEND_DOWN;
   g_mus_status_table[channel].pitch_bend_value_up   = 0;
   g_mus_status_table[channel].pitch_bend_value_down = value;
 
-  if(g_mus_status_table[channel].note_active)
+  if (g_mus_status_table[channel].note_active)
   {
     frequency_down(channel, g_mus_status_table[channel].pitch_bend_value_down);
   }
@@ -611,8 +633,8 @@ void pitch_bend_down(uint8_t channel, uint8_t data)
 
 void change_tempo(uint8_t data)
 {
-  int16_t speed = (int16_t)MAX_TEMPO - data;
-  g_speed = (speed < 1) ? 1 : (uint8_t)speed;
+  int16_t speed = (int16_t) MAX_TEMPO - data;
+  g_speed       = (speed < 1) ? 1 : (uint8_t) speed;
 }
 
 void change_volume(uint8_t channel, uint8_t data)
@@ -620,8 +642,8 @@ void change_volume(uint8_t channel, uint8_t data)
   data &= 0x3F;
   data ^= 0x3F;
 
-  uint8_t  value;
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  uint8_t value;
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     value = (g_mus_header->voice_data_audio[channel][VOLUME_REGISTER_INDEX] & OPL_KSL_MASK) | data;
     OPL_1_WRITE(g_instrument_registers[channel][VOLUME_REGISTER_INDEX], value);
@@ -635,12 +657,13 @@ void change_volume(uint8_t channel, uint8_t data)
 
 void change_brightness(uint8_t channel, uint8_t data)
 {
-  if(g_mus_header->device_id == DEVICE_AUDIO)
+  if (g_mus_header->device_id == DEVICE_AUDIO)
   {
     data &= 0x3F;
     data ^= 0x3F;
 
-    uint8_t  value = (g_mus_header->voice_data_audio[channel][BRIGHTNESS_REGISTER_INDEX] & OPL_KSL_MASK) | data;
+    uint8_t value =
+        (g_mus_header->voice_data_audio[channel][BRIGHTNESS_REGISTER_INDEX] & OPL_KSL_MASK) | data;
     OPL_1_WRITE(g_instrument_registers[channel][BRIGHTNESS_REGISTER_INDEX], value);
   }
 }

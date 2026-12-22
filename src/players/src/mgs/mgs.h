@@ -18,9 +18,9 @@
 #define MGS_WAVE_SIZE       32
 #define MGS_MAX_WAVES       32
 #define MGS_OPLL_PATCH_SIZE 8
-#define MGS_LOOP_DEPTH      6       /* nested [ ... ] per track          */
-#define MGS_RHYTHM_TRACK    15      /* rhythm track when #opll_mode = 1  */
-#define MGS_TEMPO_TABLE_LEN 48      /* bytes following a 0x41 tempo cmd  */
+#define MGS_LOOP_DEPTH      6  /* nested [ ... ] per track          */
+#define MGS_RHYTHM_TRACK    15 /* rhythm track when #opll_mode = 1  */
+#define MGS_TEMPO_TABLE_LEN 48 /* bytes following a 0x41 tempo cmd  */
 
 #define MGS_FLAG_COMPRESSED   0x80
 #define MGS_FLAG_DIS_MGSRC    0x40
@@ -40,14 +40,10 @@
  *       The SCC uses the same values: its clock is twice the PSG clock but
  *       it divides by 32 instead of 16.
  */
-static const uint16_t g_default_opll_fnum[12] =
-{
-  0x0AC,0x0B6,0x0C2,0x0CD,0x0D9,0x0E6,0x0F4,0x102,0x111,0x122,0x133,0x145
-};
-static const uint16_t g_default_psg_period[12] =
-{
-  0x0D5D,0x0C9C,0x0BE7,0x0B3C,0x0A9B,0x0A02,0x0973,0x08EB,0x086B,0x07F2,0x0780,0x0714
-};
+static const uint16_t g_default_opll_fnum[12]  = {0x0AC, 0x0B6, 0x0C2, 0x0CD, 0x0D9, 0x0E6,
+                                                  0x0F4, 0x102, 0x111, 0x122, 0x133, 0x145};
+static const uint16_t g_default_psg_period[12] = {0x0D5D, 0x0C9C, 0x0BE7, 0x0B3C, 0x0A9B, 0x0A02,
+                                                  0x0973, 0x08EB, 0x086B, 0x07F2, 0x0780, 0x0714};
 
 typedef enum
 {
@@ -72,61 +68,61 @@ typedef enum
  * 'data' points into the song buffer (NULL = undefined). */
 typedef struct
 {
-  const uint8_t *data;     /* @e: command stream, @r: al ar dr sl sr rr */
-  uint8_t  length;         /* @e stream length, 0 for @r                 */
-  uint8_t  mode;           /* 0-3                                        */
-  uint8_t  noise_freq;     /* 0-31                                       */
-  bool     adsr_style;     /* true = @r                                  */
+  const uint8_t *data;       /* @e: command stream, @r: al ar dr sl sr rr */
+  uint8_t        length;     /* @e stream length, 0 for @r                 */
+  uint8_t        mode;       /* 0-3                                        */
+  uint8_t        noise_freq; /* 0-31                                       */
+  bool           adsr_style; /* true = @r                                  */
 } mgs_envelope_t;
 
 typedef struct
 {
-  uint8_t *start;          /* first byte after the '[' operands */
-  uint8_t  count;          /* remaining passes, 0 = infinite    */
+  uint8_t *start; /* first byte after the '[' operands */
+  uint8_t  count; /* remaining passes, 0 = infinite    */
 } mgs_loop_t;
 
 typedef struct
 {
-  bool     active;
-  bool     rhythm;         /* OPLL rhythm track (track 15, #opll_mode 1) */
-  bool     looped;         /* has wrapped around via '$' or infinite [ ] */
-  bool     tie;            /* '&' seen: next note is slurred            */
-  uint8_t *ptr;
-  uint8_t *loop_ptr;       /* '$' loop point, NULL = none               */
-  uint16_t step;           /* ticks left in current note/rest           */
-  uint16_t gate;           /* ticks until key-off, 0 = none pending     */
-  uint16_t default_len;    /* 'l': ticks 1..256 (frames in legacy 0x43)  */
-  uint8_t  phase;          /* tick position in the 192-tick bar, 0..192 */
-  uint8_t  note;           /* 0..11 = C..B, 12 = rest                   */
-  uint8_t  octave;         /* 0-based: value of the 'Dn' operand        */
-  uint8_t  volume;
-  uint8_t  patch;
-  int16_t  detune;
-  uint8_t  q;
+  bool          active;
+  bool          rhythm; /* OPLL rhythm track (track 15, #opll_mode 1) */
+  bool          looped; /* has wrapped around via '$' or infinite [ ] */
+  bool          tie;    /* '&' seen: next note is slurred            */
+  uint8_t      *ptr;
+  uint8_t      *loop_ptr;    /* '$' loop point, NULL = none               */
+  uint16_t      step;        /* ticks left in current note/rest           */
+  uint16_t      gate;        /* ticks until key-off, 0 = none pending     */
+  uint16_t      default_len; /* 'l': ticks 1..256 (frames in legacy 0x43)  */
+  uint8_t       phase;       /* tick position in the 192-tick bar, 0..192 */
+  uint8_t       note;        /* 0..11 = C..B, 12 = rest                   */
+  uint8_t       octave;      /* 0-based: value of the 'Dn' operand        */
+  uint8_t       volume;
+  uint8_t       patch;
+  int16_t       detune;
+  uint8_t       q;
   mgs_channel_t out_ch;
 
   /* command state */
-  uint8_t  release;        /* 'k': PSG/SCC release, frames per volume step */
-  uint8_t  rel_cnt;
-  uint8_t  last_vol;       /* last volume written (chip scale 0..15)    */
-  uint8_t  out_vol;        /* volume register cache, 0xFF = unknown     */
-  bool     keyed_off;      /* PSG/SCC: note released                    */
+  uint8_t release; /* 'k': PSG/SCC release, frames per volume step */
+  uint8_t rel_cnt;
+  uint8_t last_vol;  /* last volume written (chip scale 0..15)    */
+  uint8_t out_vol;   /* volume register cache, 0xFF = unknown     */
+  bool    keyed_off; /* PSG/SCC: note released                    */
 
   /* software envelope (@e) state, PSG/SCC tracks */
-  const uint8_t *env_ptr;  /* command stream, NULL = none               */
-  uint8_t  env_len;
-  uint8_t  env_pos;
-  uint8_t  env_loop;       /* '[' (0x40) position                       */
-  uint8_t  env_wait;       /* frames left on the current step           */
-  uint8_t  env_slope;      /* length of the running slope, 0 = none     */
-  uint8_t  env_vol;        /* current envelope level 0..15              */
-  uint8_t  env_frac;       /* slope remainder                           */
-  uint8_t  env_dabs;       /* |target - start| of the running slope     */
-  bool     env_dneg;
-  uint8_t  psg_mode;       /* 'En' 0..3                                 */
-  uint8_t  hw_env;         /* 's' shape, 0xFF = none                    */
-  bool     hw_env_on;      /* 'so' / 'sf'                               */
-  uint16_t hw_env_speed;   /* 'm'                                       */
+  const uint8_t *env_ptr; /* command stream, NULL = none               */
+  uint8_t        env_len;
+  uint8_t        env_pos;
+  uint8_t        env_loop;  /* '[' (0x40) position                       */
+  uint8_t        env_wait;  /* frames left on the current step           */
+  uint8_t        env_slope; /* length of the running slope, 0 = none     */
+  uint8_t        env_vol;   /* current envelope level 0..15              */
+  uint8_t        env_frac;  /* slope remainder                           */
+  uint8_t        env_dabs;  /* |target - start| of the running slope     */
+  bool           env_dneg;
+  uint8_t        psg_mode;     /* 'En' 0..3                                 */
+  uint8_t        hw_env;       /* 's' shape, 0xFF = none                    */
+  bool           hw_env_on;    /* 'so' / 'sf'                               */
+  uint16_t       hw_env_speed; /* 'm'                                       */
 
   uint8_t    loop_depth;
   mgs_loop_t loops[MGS_LOOP_DEPTH];
@@ -134,43 +130,43 @@ typedef struct
 
 typedef struct
 {
-  uint8_t  *song;
-  uint16_t  song_size;
+  uint8_t *song;
+  uint16_t song_size;
 
-  char      version[4];
-  char      title[64];
-  bool      compressed;
-  uint16_t  text_len;
+  char     version[4];
+  char     title[64];
+  bool     compressed;
+  uint16_t text_len;
 
-  uint8_t  *bin_header;
-  uint8_t   flags;
-  uint16_t  tempo;         /* current tempo (0x41 changes it)   */
-  uint16_t  tempo_init;    /* tempo from the binary header      */
-  uint8_t   ftbl[193];     /* frames elapsed after i ticks of a 192-tick bar */
-  bool      opll_rhythm;
-  uint8_t   machine_id;
-  uint16_t  track_offset[MGS_MAX_TRACKS];
+  uint8_t *bin_header;
+  uint8_t  flags;
+  uint16_t tempo;      /* current tempo (0x41 changes it)   */
+  uint16_t tempo_init; /* tempo from the binary header      */
+  uint8_t  ftbl[193];  /* frames elapsed after i ticks of a 192-tick bar */
+  bool     opll_rhythm;
+  uint8_t  machine_id;
+  uint16_t track_offset[MGS_MAX_TRACKS];
 
-  const uint8_t   *patches[MGS_MAX_PATCHES];   /* 8 bytes each, NULL = undefined */
-  const uint8_t   *waves[MGS_MAX_WAVES];       /* 32 bytes each, NULL = undefined */
-  mgs_envelope_t   envs[MGS_MAX_ENVS];
+  const uint8_t *patches[MGS_MAX_PATCHES]; /* 8 bytes each, NULL = undefined */
+  const uint8_t *waves[MGS_MAX_WAVES];     /* 32 bytes each, NULL = undefined */
+  mgs_envelope_t envs[MGS_MAX_ENVS];
 
   /* Optional #psg_tune / #opll_tune (12 words each, note C..B) */
-  uint16_t  psg_tune[12];
-  uint16_t  opll_tune[12];
-  bool      has_psg_tune;
-  bool      has_opll_tune;
+  uint16_t psg_tune[12];
+  uint16_t opll_tune[12];
+  bool     has_psg_tune;
+  bool     has_opll_tune;
 
   mgs_track_t tracks[MGS_MAX_TRACKS];
-  uint8_t  master_vol;
-  uint8_t  psg_mixer;      /* shadow of PSG R#7                 */
-  uint8_t  rhythm_vol[5];  /* BD SD TOM CYM HH, 0..15           */
-  uint8_t  bad_cmd;        /* last unknown opcode that stopped a track */
-  uint8_t  active_count;
-  bool     playing;
-  bool     has_opll;
-  bool     has_scc;
-  bool     has_psg;
+  uint8_t     master_vol;
+  uint8_t     psg_mixer;     /* shadow of PSG R#7                 */
+  uint8_t     rhythm_vol[5]; /* BD SD TOM CYM HH, 0..15           */
+  uint8_t     bad_cmd;       /* last unknown opcode that stopped a track */
+  uint8_t     active_count;
+  bool        playing;
+  bool        has_opll;
+  bool        has_scc;
+  bool        has_psg;
 } mgs_player_t;
 
 /* =========================================================
@@ -183,8 +179,7 @@ static mgs_player_t g;
  * Function declarations
  * ========================================================= */
 
-bool mgs_find_binary_header(const uint8_t *data, uint16_t size,
-                            uint16_t *out_offset);
+bool mgs_find_binary_header(const uint8_t *data, uint16_t size, uint16_t *out_offset);
 bool mgs_parse_binary_header(mgs_player_t *p);
 bool mgs_parse_track0(mgs_player_t *p);
 

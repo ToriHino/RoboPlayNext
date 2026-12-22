@@ -11,5 +11,4 @@ void page_mapping_reset_player_data_page(void);
 void page_mapping_restore_application_pages(void);
 void page_mapping_restore_application_page_2(void);
 
-
 #endif /* __PAGE_MAPPING_H */

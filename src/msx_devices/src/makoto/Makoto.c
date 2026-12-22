@@ -75,7 +75,7 @@ bool makoto_present(void)
     return false;
   }
 
-  device_id = makoto_data_0;
+  device_id          = makoto_data_0;
   g_makoto_available = (device_id == MAKOTO_DEVICE_ID);
 
   return g_makoto_available;
@@ -122,7 +122,7 @@ void makoto_write_register_internal(const uint8_t bank, const uint8_t reg, const
 
     if (reg == MAKOTO_REG_TIMER_CTRL)
     {
-      g_makoto_shadow_27 = (uint8_t)(value & MAKOTO_TC_KEEP_MASK);
+      g_makoto_shadow_27 = (uint8_t) (value & MAKOTO_TC_KEEP_MASK);
     }
   }
   else if (bank == MAKOTO_BANK_1)
@@ -145,27 +145,27 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
   {
     switch (reg)
     {
-      case 0x24:                /* Timer A high */
-      case 0x25:                /* Timer A low */
-      case 0x26:                /* Timer B */
-        return false;
+    case 0x24: /* Timer A high */
+    case 0x25: /* Timer A low */
+    case 0x26: /* Timer B */
+      return false;
 
-      case 0x27:                /* Channel 3 mode + timer control */
-        /* take the channel 3 mode from the song, keep the driver's timer load/enable bits */
-        *value = (uint8_t)((*value & MAKOTO_TC_MODE_MASK) | (g_makoto_shadow_27 & 0x0Fu));
-        return true;
+    case 0x27: /* Channel 3 mode + timer control */
+      /* take the channel 3 mode from the song, keep the driver's timer load/enable bits */
+      *value = (uint8_t) ((*value & MAKOTO_TC_MODE_MASK) | (g_makoto_shadow_27 & 0x0Fu));
+      return true;
 
-      case 0x29:                /* 6-channel mode + IRQ enables */
-        *value &= 0x80;         /* keep the OPNA mode, drop the IRQ enables */
-        return true;
+    case 0x29:        /* 6-channel mode + IRQ enables */
+      *value &= 0x80; /* keep the OPNA mode, drop the IRQ enables */
+      return true;
 
-      case 0x2D:                /* Prescaler select */
-      case 0x2E:
-      case 0x2F:
-        return false;           /* the host owns the chip clock */
+    case 0x2D: /* Prescaler select */
+    case 0x2E:
+    case 0x2F:
+      return false; /* the host owns the chip clock */
 
-      default:
-        return true;
+    default:
+      return true;
     }
   }
 
@@ -216,7 +216,8 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
 
 //   /* Unload and disable both timers, keep the channel 3 mode, clear pending flags. */
 //   makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_CTRL,
-//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) | MAKOTO_TC_RESET_FLAGS));
+//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) |
+//                                  MAKOTO_TC_RESET_FLAGS));
 // }
 
 // /* ------------------------------------------------------------------ */
@@ -257,8 +258,9 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
 //     }
 
 //     timer_a = (uint16_t)(1024UL - ticks);
-//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_HI, (uint8_t)(timer_a >> 2));
-//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_LO, (uint8_t)(timer_a & 0x03u));
+//     makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_HI, (uint8_t)(timer_a >>
+//     2)); makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_A_LO, (uint8_t)(timer_a &
+//     0x03u));
 
 //     control = MAKOTO_TC_LOAD_A | MAKOTO_TC_ENABLE_A;
 //   }
@@ -277,7 +279,8 @@ static bool makoto_filter_write(const uint8_t bank, const uint8_t reg, uint8_t *
 
 //   /* Start the timer (flag set only, no IRQ) and clear any stale flag. */
 //   makoto_write_register_internal(MAKOTO_BANK_0, MAKOTO_REG_TIMER_CTRL,
-//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) | control | MAKOTO_TC_RESET_FLAGS));
+//                                  (uint8_t)((g_makoto_shadow_27 & MAKOTO_TC_MODE_MASK) | control |
+//                                  MAKOTO_TC_RESET_FLAGS));
 // }
 
 /* ------------------------------------------------------------------ */
@@ -307,7 +310,7 @@ void makoto_write_register(const uint8_t bank, const uint8_t reg, const uint8_t 
     VIS_OPNA1(reg, filtered);
   }
 
-  makoto_write_register_internal(bank, reg, filtered);  
+  makoto_write_register_internal(bank, reg, filtered);
 }
 
 uint8_t makoto_read_ssg_register(const uint8_t reg)

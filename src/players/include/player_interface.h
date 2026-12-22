@@ -12,16 +12,16 @@
 
 #define PLAYER_BASE_ADDRESS 0x4000
 #define MAX_PLAYER_SIZE     0x4000
-#define PLAYER_BASE         ((uint8_t *)PLAYER_BASE_ADDRESS)
+#define PLAYER_BASE         ((uint8_t *) PLAYER_BASE_ADDRESS)
 
-#define SONG_BASE_ADDRESS   0x8000
-#define SONG_DATA_SIZE      0x4000
-#define SONG_BASE           ((uint8_t *)SONG_BASE_ADDRESS)
+#define SONG_BASE_ADDRESS 0x8000
+#define SONG_DATA_SIZE    0x4000
+#define SONG_BASE         ((uint8_t *) SONG_BASE_ADDRESS)
 
 // ASCII signature at offset 0 of every RoboPlay player binary
 #define PLAYER_SIGNATURE "ROBOPLAYER"
 
-// List of supported types of audio 
+// List of supported types of audio
 typedef enum
 {
   AUDIO_TYPE_ADPCM,
@@ -57,7 +57,7 @@ typedef struct
   /* -------------------------------------------------------------------------
    * Player identification and version
    * ---------------------------------------------------------------------- */
-  const char signature[10];       // Always "ROBOPLAYER" in ASCII
+  const char    signature[10]; // Always "ROBOPLAYER" in ASCII
   const uint8_t major_version;
   const uint8_t minor_version;
 
@@ -68,25 +68,25 @@ typedef struct
   /*
    * Get descriptive information about the loaded player
    */
-  const char * (*get_player_info)(void);
+  const char *(*get_player_info)(void);
 
   /*
    * Get the song tile of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  const char * (*get_song_title)(void);
+  const char *(*get_song_title)(void);
 
   /*
    * Get the song author of current loaded song. When the music format does not
    * support meta data this will return a '-' string.
    */
-  const char * (*get_song_author)(void);
+  const char *(*get_song_author)(void);
 
   /*
    * Get additional description of the song currently loaded. When the music format does not
    * support meta data, the player can fill in additional data or returns a '-' string.
    */
-  const char * (*get_song_description)(void);
+  const char *(*get_song_description)(void);
 
   /*
    * Returns the number of subsongs
@@ -109,7 +109,7 @@ typedef struct
    * The player must use the open / read / seek / close framework
    * callbacks to access the file rather than performing direct I/O.
    */
-  bool (*load)(const char* const file_name);
+  bool (*load)(const char *const file_name);
 
   /*
    * Rewinds the player to the start of the specified subsong.
@@ -132,21 +132,21 @@ typedef struct
   /* -------------------------------------------------------------------------
    * Audio support — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
-  
+
   /*
    * Used by players to indicate which audio type(s) they use
    */
-   void (*use_audio_type)(const AUDIO_TYPE type);
+  void (*use_audio_type)(const AUDIO_TYPE type);
 
   /* -------------------------------------------------------------------------
    * Timing control — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
 
-   /*
-    * Used by players to indicate a request to read the new refresh rate
-    */
+  /*
+   * Used by players to indicate a request to read the new refresh rate
+   */
   void (*update_refresh_rate)(void);
-  
+
   /* -------------------------------------------------------------------------
    * File I/O — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */
@@ -154,7 +154,7 @@ typedef struct
   /*
    * Checks whether a file exists
    */
-  bool (*file_exists)(const char * const file_name);
+  bool (*file_exists)(const char *const file_name);
 
   /*
    * Opens a file for reading.
@@ -162,15 +162,15 @@ typedef struct
    * Only one file may be open at a time. The player must call close before
    * opening another file.
    */
-  void (*file_open)(const char * const file_name);
+  void (*file_open)(const char *const file_name);
 
   /*
    * Opens a file for reading that is part of the RoboPlay framework.
    *
-   * This is used by players that need to access files which are distributed 
-   * with the framework, e.g. instrument banks or sample data. 
+   * This is used by players that need to access files which are distributed
+   * with the framework, e.g. instrument banks or sample data.
    */
-  void (*file_open_from_framework)(const char * const filename);
+  void (*file_open_from_framework)(const char *const filename);
 
   /*
    * Closes the currently open file.
@@ -185,7 +185,7 @@ typedef struct
   /*
    * Reads a number of bytes from the currently open file.
    */
-  uint16_t (*file_read)(void * const destination, const uint16_t length);
+  uint16_t (*file_read)(void *const destination, const uint16_t length);
 
   /*
    * Reads bytes in to the active segment from the currently open file.
@@ -264,7 +264,7 @@ typedef struct
   /*
    * Write sample data to the OPL4 sample memory.
    */
-  void (*write_opl_wave_data)(const uint8_t* const data, const uint16_t size);
+  void (*write_opl_wave_data)(const uint8_t *const data, const uint16_t size);
 
   /*
    * Blocks until the OPL4 wave upload is complete.
@@ -295,13 +295,12 @@ typedef struct
   /*
    * Writes OPL ADPCM sample data.
    */
-  void (*write_opl_adpcm_data)(const uint8_t* const data, const uint16_t size);
+  void (*write_opl_adpcm_data)(const uint8_t *const data, const uint16_t size);
 
   /*
    * List of start/stop addresses for each OPL ADPCM sample
    */
   void (*set_opl_adpcm_sample_table)(const uint16_t *start_stop, uint8_t count);
-
 
   /* -------------------------------------------------------------------------
    * MIDI support
@@ -412,7 +411,7 @@ typedef struct
   /*
    * Sets the SCC waveform for a channel.
    */
-  void (*set_scc_waveform)(const uint8_t channel, const uint8_t* waveform);
+  void (*set_scc_waveform)(const uint8_t channel, const uint8_t *waveform);
 
   /*
    * Sets the SCC frequency for a channel.
@@ -439,15 +438,15 @@ typedef struct
   uint8_t (*read_sid_register)(const uint8_t reg);
 
   /*
-  * Optional lyric / status message support.
-  * Player calls this with a null-terminated string the host should
-  * display in the status/message area.  Pass NULL to clear it.
-  */
+   * Optional lyric / status message support.
+   * Player calls this with a null-terminated string the host should
+   * display in the status/message area.  Pass NULL to clear it.
+   */
   void (*set_message)(const char *text);
 } PLAYER_INTERFACE;
 
 // Global entry point for the interface
-static PLAYER_INTERFACE * const g_player_interface = (PLAYER_INTERFACE *)PLAYER_BASE_ADDRESS;
+static PLAYER_INTERFACE *const g_player_interface = (PLAYER_INTERFACE *) PLAYER_BASE_ADDRESS;
 
 // Convenience macro's
 #define OPL_1_WRITE(reg, val)      g_player_interface->write_opl_fm_register((reg), (val))

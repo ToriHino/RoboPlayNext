@@ -1,4 +1,4 @@
-/* 
+/*
  * RoboPlay main entry point.
  */
 
@@ -26,7 +26,6 @@ void app_bootstrap_abort_exit(void)
 
   // Restore the DOS location from before RoboPlay changed it
   dialog_restore_start_location();
- 
 }
 
 /* ------------------------------------------------------------------ */
@@ -44,8 +43,7 @@ int main(char **argv, int argc)
   dos2_define_abort_exit_routine(app_bootstrap_abort_exit);
 
   // Read configuration options
-  if (!config_load())
-    config_defaults();
+  if (!config_load()) config_defaults();
 
   // Initialize the RoboPlay application
   roboplay_app_init();

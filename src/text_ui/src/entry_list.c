@@ -28,16 +28,16 @@
 #define MAX_DRIVES 8
 #define MAX_DIRS   99
 #define MAX_FILES  148
-#define MAX_ROWS   18           /* rows 1..18 on screen */
+#define MAX_ROWS   18 /* rows 1..18 on screen */
 
 /* ------------------------------------------------------------------ */
 /* ENTRY structure                                                    */
 /* ------------------------------------------------------------------ */
 typedef struct
 {
-  char        row_text[ROW_TEXT_LENGTH + 1];  /* 19 chars + NULL */
-  FOLDER_ENTRY_TYPE type;                     /*  1 byte         */
-} ENTRY;                                      /* 20 bytes        */
+  char              row_text[ROW_TEXT_LENGTH + 1]; /* 19 chars + NULL */
+  FOLDER_ENTRY_TYPE type;                          /*  1 byte         */
+} ENTRY;                                           /* 20 bytes        */
 
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
@@ -54,21 +54,21 @@ typedef struct
  * whatever size the compiler gives the enum member. */
 #define ENTRY_ARRAYS_BASE 0x8000u
 
-static ENTRY * const g_drives = (ENTRY *)(ENTRY_ARRAYS_BASE);
-static ENTRY * const g_dirs   = (ENTRY *)(ENTRY_ARRAYS_BASE + (MAX_DRIVES) * sizeof(ENTRY));
-static ENTRY * const g_files  = (ENTRY *)(ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS) * sizeof(ENTRY));
+static ENTRY *const g_drives = (ENTRY *) (ENTRY_ARRAYS_BASE);
+static ENTRY *const g_dirs   = (ENTRY *) (ENTRY_ARRAYS_BASE + (MAX_DRIVES) * sizeof(ENTRY));
+static ENTRY *const g_files =
+    (ENTRY *) (ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS) * sizeof(ENTRY));
 
 /* Fails to compile (negative array size) if the arrays do not fit in page 2 */
-typedef char entry_arrays_fit_check[
-  (ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS + MAX_FILES) * sizeof(ENTRY) <= 0xC000u) ? 1 : -1];
-typedef char entry_count_fits_check[
-  (MAX_DRIVES + MAX_DIRS + MAX_FILES <= 255) ? 1 : -1];
+typedef char entry_arrays_fit_check
+    [(ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS + MAX_FILES) * sizeof(ENTRY) <= 0xC000u) ? 1 : -1];
+typedef char entry_count_fits_check[(MAX_DRIVES + MAX_DIRS + MAX_FILES <= 255) ? 1 : -1];
 
 static uint8_t g_drive_count;
 static uint8_t g_dir_count;
 static uint8_t g_file_count;
 
-static ENTRY *g_visible_entries[MAX_ROWS];
+static ENTRY  *g_visible_entries[MAX_ROWS];
 static uint8_t g_visible_count;
 static uint8_t g_first_visible_index;
 
@@ -76,9 +76,9 @@ static const char g_empty_row[ROW_TEXT_LENGTH + 1] = "          ";
 
 static uint8_t g_selected_row = 1;
 
-/* ------------------------------------------------------------------ */ 
+/* ------------------------------------------------------------------ */
 /* Entry list building functions                                      */
-/* ------------------------------------------------------------------ */ 
+/* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
 /* format_name                                                        */
@@ -112,14 +112,14 @@ static void format_name(char *name, FOLDER_ENTRY_TYPE type)
       char buf[NAME_LENGTH];
       memset(buf, ' ', sizeof(buf));
 
-      uint8_t base_len = (uint8_t)(dot - name);
+      uint8_t base_len = (uint8_t) (dot - name);
       if (base_len > 8) base_len = 8;
       memcpy(buf, name, base_len);
 
       buf[8] = '.';
 
-      const char *ext   = dot + 1;
-      uint8_t   ext_len = strlen(ext);
+      const char *ext     = dot + 1;
+      uint8_t     ext_len = strlen(ext);
       if (ext_len > 3) ext_len = 3;
       memcpy(&buf[9], ext, ext_len);
 
@@ -178,7 +178,7 @@ static void draw_entry_row(const ENTRY *e, uint8_t row)
 /* ------------------------------------------------------------------ */
 static void format_file_size(char *buf, uint32_t size)
 {
-  char   suffix;
+  char     suffix;
   uint32_t whole;
   uint8_t  frac;
 
@@ -191,13 +191,13 @@ static void format_file_size(char *buf, uint32_t size)
   else if (size < 1024UL * 1024UL)
   {
     whole  = size / 1024UL;
-    frac   = (uint8_t)((size % 1024UL) * 10 / 1024UL);
+    frac   = (uint8_t) ((size % 1024UL) * 10 / 1024UL);
     suffix = 'K';
   }
   else
   {
     whole  = size / (1024UL * 1024UL);
-    frac   = (uint8_t)((size % (1024UL * 1024UL)) * 10 / (1024UL * 1024UL));
+    frac   = (uint8_t) ((size % (1024UL * 1024UL)) * 10 / (1024UL * 1024UL));
     suffix = 'M';
   }
 
@@ -208,24 +208,27 @@ static void format_file_size(char *buf, uint32_t size)
     if (whole < 10)
     {
       buf[0] = ' ';
-      buf[1] = '0' + (uint8_t)whole;
+      buf[1] = '0' + (uint8_t) whole;
       buf[2] = '.';
       buf[3] = '0' + frac;
     }
     else
     {
-      buf[0] = '0' + (uint8_t)(whole / 10);
-      buf[1] = '0' + (uint8_t)(whole % 10);
+      buf[0] = '0' + (uint8_t) (whole / 10);
+      buf[1] = '0' + (uint8_t) (whole % 10);
       buf[2] = '.';
       buf[3] = '0' + frac;
     }
   }
   else
   {
-    buf[3] = '0' + (uint8_t)(whole % 10); whole /= 10;
-    buf[2] = whole > 0 ? '0' + (uint8_t)(whole % 10) : ' '; whole /= 10;
-    buf[1] = whole > 0 ? '0' + (uint8_t)(whole % 10) : ' '; whole /= 10;
-    buf[0] = whole > 0 ? '0' + (uint8_t)(whole % 10) : ' ';
+    buf[3] = '0' + (uint8_t) (whole % 10);
+    whole /= 10;
+    buf[2] = whole > 0 ? '0' + (uint8_t) (whole % 10) : ' ';
+    whole /= 10;
+    buf[1] = whole > 0 ? '0' + (uint8_t) (whole % 10) : ' ';
+    whole /= 10;
+    buf[0] = whole > 0 ? '0' + (uint8_t) (whole % 10) : ' ';
   }
 
   buf[4] = suffix;
@@ -252,18 +255,16 @@ void entry_list_build(void)
 
   for (uint8_t bit = 0; bit < 8; bit++)
   {
-    if (!(drives & (1u << bit)))
-      continue;
+    if (!(drives & (1u << bit))) continue;
 
-    if (g_drive_count >= MAX_DRIVES)
-      break;
+    if (g_drive_count >= MAX_DRIVES) break;
 
-    ENTRY *e   = &g_drives[g_drive_count++];
-    char name_buf[NAME_LENGTH];
+    ENTRY *e = &g_drives[g_drive_count++];
+    char   name_buf[NAME_LENGTH];
     name_buf[0] = 'A' + bit;
     name_buf[1] = ':';
     name_buf[2] = '\0';
-    e->type  = FOLDER_ENTRY_TYPE_DRIVE;
+    e->type     = FOLDER_ENTRY_TYPE_DRIVE;
     format_name(name_buf, FOLDER_ENTRY_TYPE_DRIVE);
     memcpy(e->row_text, name_buf, NAME_LENGTH - 1);
     e->row_text[NAME_LENGTH - 1] = ' ';
@@ -275,14 +276,14 @@ void entry_list_build(void)
    * 2. Scan directory — insert dirs and files sorted
    * ------------------------------------------------------------------ */
 
-  uint8_t errb = dos2_find_first(ATTR_DIRECTORY, "*.*");
+  uint8_t errb  = dos2_find_first(ATTR_DIRECTORY, "*.*");
   uint8_t count = 0;
   while (!errb)
   {
-    uint8_t   attr   = g_file_info_block.attribs;
-    bool    is_dir = (attr & ATTR_DIRECTORY) != 0;
+    uint8_t     attr   = g_file_info_block.attribs;
+    bool        is_dir = (attr & ATTR_DIRECTORY) != 0;
     const char *name   = g_file_info_block.filename;
-    
+
     /* Skip . (self) but keep .. (parent) */
     if (is_dir && name[0] == '.' && name[1] == '\0')
     {
@@ -310,10 +311,10 @@ void entry_list_build(void)
 
       /* Write candidate into the next free slot, then sort it in */
       ENTRY *e = &g_dirs[g_dir_count];
-      char name_buf[NAME_LENGTH];
+      char   name_buf[NAME_LENGTH];
       strncpy(name_buf, name, NAME_LENGTH - 1);
       name_buf[NAME_LENGTH - 1] = '\0';
-      e->type = FOLDER_ENTRY_TYPE_DIRECTORY;
+      e->type                   = FOLDER_ENTRY_TYPE_DIRECTORY;
       format_name(name_buf, e->type);
       memcpy(e->row_text, name_buf, NAME_LENGTH - 1);
       e->row_text[NAME_LENGTH - 1] = ' ';
@@ -329,13 +330,13 @@ void entry_list_build(void)
         continue;
       }
 
-      ENTRY *e = &g_files[g_file_count];
+      ENTRY   *e        = &g_files[g_file_count];
       uint32_t filesize = g_file_info_block.filesize;
-      char size_text[6];
-      char name_buf[NAME_LENGTH];
+      char     size_text[6];
+      char     name_buf[NAME_LENGTH];
       strncpy(name_buf, name, NAME_LENGTH - 1);
       name_buf[NAME_LENGTH - 1] = '\0';
-      e->type = FOLDER_ENTRY_TYPE_FILE;
+      e->type                   = FOLDER_ENTRY_TYPE_FILE;
       format_name(name_buf, e->type);
       format_file_size(size_text, filesize);
       memcpy(e->row_text, name_buf, NAME_LENGTH - 1);
@@ -345,7 +346,7 @@ void entry_list_build(void)
       insert_sorted_array(g_files, &g_file_count, e);
     }
 
-     errb = dos2_find_next();
+    errb = dos2_find_next();
   }
 }
 
@@ -362,12 +363,12 @@ void entry_list_build(void)
 /* ------------------------------------------------------------------ */
 void entry_list_draw(void)
 {
-  uint8_t row = 1;
+  uint8_t row         = 1;
   uint8_t total_count = g_drive_count + g_dir_count + g_file_count;
 
   if (total_count == 0)
   {
-    g_visible_count = 0;
+    g_visible_count       = 0;
     g_first_visible_index = 0;
   }
   else if (g_first_visible_index >= total_count)
@@ -380,7 +381,7 @@ void entry_list_draw(void)
   uint8_t drive_start = 0;
   uint8_t dir_start   = 0;
   uint8_t file_start  = 0;
-  uint8_t index     = g_first_visible_index;
+  uint8_t index       = g_first_visible_index;
 
   if (index < g_drive_count)
   {
@@ -398,7 +399,7 @@ void entry_list_draw(void)
     else
     {
       index -= g_dir_count;
-      dir_start = g_dir_count;
+      dir_start  = g_dir_count;
       file_start = index;
     }
   }
@@ -446,8 +447,7 @@ void entry_list_set_first_visible_index(uint8_t index)
     return;
   }
 
-  if (index >= total_count)
-    index = total_count - 1;
+  if (index >= total_count) index = total_count - 1;
 
   g_first_visible_index = index;
 }
@@ -455,14 +455,13 @@ void entry_list_set_first_visible_index(uint8_t index)
 /* ------------------------------------------------------------------ */
 /* entry_list_scroll_page_down                                        */
 /*                                                                    */
-/* Scrolls the entry list down by one page (MAX_ROWS). If the end of  */ 
+/* Scrolls the entry list down by one page (MAX_ROWS). If the end of  */
 /* the list is reached, it adjusts to show the last page.             */
-/* ------------------------------------------------------------------ */  
+/* ------------------------------------------------------------------ */
 void entry_list_scroll_page_down(void)
 {
   uint8_t total_count = g_drive_count + g_dir_count + g_file_count;
-  if (total_count <= MAX_ROWS)
-    return;
+  if (total_count <= MAX_ROWS) return;
 
   uint8_t next_index = g_first_visible_index + MAX_ROWS;
   if (next_index + MAX_ROWS > total_count)
@@ -476,7 +475,7 @@ void entry_list_scroll_page_down(void)
 /* ------------------------------------------------------------------ */
 /* entry_list_scroll_page_up                                          */
 /*                                                                    */
-/* Scrolls the entry list up by one page (MAX_ROWS). If the beginning */ 
+/* Scrolls the entry list up by one page (MAX_ROWS). If the beginning */
 /* of the list is reached, it adjusts to show the first page.         */
 /* ------------------------------------------------------------------ */
 void entry_list_scroll_page_up(void)
@@ -511,8 +510,7 @@ void entry_list_highlight_first(void)
 /* ------------------------------------------------------------------ */
 void entry_list_highlight_last(void)
 {
-  if (g_visible_count == 0)
-    return;
+  if (g_visible_count == 0) return;
 
   VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
   g_selected_row = g_visible_count;
@@ -524,7 +522,7 @@ void entry_list_highlight_last(void)
 /*                                                                    */
 /* Highlights the next entry in the list, if any. Updates the         */
 /* selected row accordingly.                                          */
-/* ------------------------------------------------------------------ */ 
+/* ------------------------------------------------------------------ */
 void entry_list_highlight_next(void)
 {
   if (g_selected_row < g_visible_count)
@@ -578,31 +576,25 @@ void entry_list_highlight_previous(void)
 /* ------------------------------------------------------------------ */
 bool entry_list_select_next_file(void)
 {
-  ENTRY *selected;
+  ENTRY  *selected;
   uint8_t file_index;
 
-  if (g_visible_count == 0 || g_selected_row == 0 ||
-      g_selected_row > g_visible_count)
-    return false;
+  if (g_visible_count == 0 || g_selected_row == 0 || g_selected_row > g_visible_count) return false;
 
   selected = g_visible_entries[g_selected_row - 1];
-  if (selected->type != FOLDER_ENTRY_TYPE_FILE)
-    return false;
+  if (selected->type != FOLDER_ENTRY_TYPE_FILE) return false;
 
   for (file_index = 0; file_index < g_file_count; file_index++)
   {
-    if (&g_files[file_index] == selected)
-      break;
+    if (&g_files[file_index] == selected) break;
   }
 
-  if (file_index + 1 >= g_file_count)
-    return false;
+  if (file_index + 1 >= g_file_count) return false;
 
   {
     uint8_t next_index = g_drive_count + g_dir_count + file_index + 1;
 
-    if (next_index >= g_first_visible_index &&
-        next_index < g_first_visible_index + g_visible_count)
+    if (next_index >= g_first_visible_index && next_index < g_first_visible_index + g_visible_count)
     {
       VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
       g_selected_row = next_index - g_first_visible_index + 1;
@@ -641,7 +633,7 @@ FOLDER_ENTRY_TYPE entry_list_get_selected_type(void)
 /* ------------------------------------------------------------------ */
 const char *entry_list_get_selected_name(void)
 {
-  static char name_buf[NAME_LENGTH];
+  static char  name_buf[NAME_LENGTH];
   const ENTRY *e = g_visible_entries[g_selected_row - 1];
   memcpy(name_buf, e->row_text, NAME_LENGTH - 1);
   name_buf[NAME_LENGTH - 1] = '\0';

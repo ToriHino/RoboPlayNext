@@ -9,17 +9,17 @@
 
 __at(RAM_VIS_LOG_ADDR) uint8_t g_vis_log_buf[VIS_LOG_SIZE * 3];
 
-uint16_t g_vis_log_mask = 0;                 /* explicit initialisers: valid even before the first vis_init() */
+uint16_t g_vis_log_mask = 0; /* explicit initialisers: valid even before the first vis_init() */
 uint8_t *g_vis_log_wp   = g_vis_log_buf;
-uint8_t  g_vis_idle     = 1;                 /* 1 = no displayed bar is decaying (all held or zero) */
+uint8_t  g_vis_idle     = 1; /* 1 = no displayed bar is decaying (all held or zero) */
 
-uint8_t * const g_vis_log_end = g_vis_log_buf + sizeof g_vis_log_buf;   /* link-time constant (lives in the code area) */
+uint8_t *const g_vis_log_end =
+    g_vis_log_buf + sizeof g_vis_log_buf; /* link-time constant (lives in the code area) */
 
-/* SID registers the hook looks at: voice control / AD / SR (4..6, 11..13, 18..20), filter routing (23), mode+volume (24) */
-const uint8_t g_vis_f_sid_tab[25] =
-{
-  0, 0, 0, 0, 1, 1, 1,   0, 0, 0, 0, 1, 1, 1,   0, 0, 0, 0, 1, 1, 1,   0, 0, 1, 1
-};
+/* SID registers the hook looks at: voice control / AD / SR (4..6, 11..13, 18..20), filter routing
+ * (23), mode+volume (24) */
+const uint8_t g_vis_f_sid_tab[25] = {0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1,
+                                     1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1};
 
 /* ------------------------------------------------------------------ */
 /* vis_log_push                                                       */
@@ -33,7 +33,9 @@ const uint8_t g_vis_f_sid_tab[25] =
 /* hand-written: SDCC builds an IX frame for the C version (~250 T-states); this is ~115 */
 void vis_log_push(uint8_t reg, uint16_t tagval) __naked
 {
-  (void)reg; (void)tagval;
+  (void) reg;
+  (void) tagval;
+  // clang-format off
   __asm
     ld      hl, (_g_vis_log_wp)
     ld      c, a                       ; C = reg
@@ -54,4 +56,5 @@ void vis_log_push(uint8_t reg, uint16_t tagval) __naked
     ld      (_g_vis_log_wp), hl
     ret
   __endasm;
+  // clang-format on
 }

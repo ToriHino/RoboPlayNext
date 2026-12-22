@@ -51,7 +51,7 @@ static void darky_write_register(uint8_t reg, uint8_t data)
 bool darky_present(void)
 {
   darky_switched_io_port = DARKY_DEVICE_ID;
-  return darky_switched_io_port == (uint8_t)~DARKY_DEVICE_ID;
+  return darky_switched_io_port == (uint8_t) ~DARKY_DEVICE_ID;
 }
 
 /* ------------------------------------------------------------------ */

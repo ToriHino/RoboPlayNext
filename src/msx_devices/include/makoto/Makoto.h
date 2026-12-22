@@ -1,8 +1,8 @@
 /*
- * Makoto.h - Driver for Makoto by Supersoniqs 
+ * Makoto.h - Driver for Makoto by Supersoniqs
  *
  * Makoto is a MSX sound expansion featuring a Yamaha YM2608 (OPNA) FM/SSG/ADPCM chip.
- * 
+ *
  * The Makoto exposes the YM2608 through four consecutive MSX I/O ports:
  *   0x14: status 0 / address 0
  *   0x15: SSG, common, and FM data (bank 0)
@@ -31,12 +31,12 @@ static __sfr __at 0x17 makoto_data_1;
 #define MAKOTO_BANK_1 1
 
 /* YM2608 status 0. */
-#define MAKOTO_STATUS_BUSY       0x80
-#define MAKOTO_STATUS_TIMER_A    0x01
-#define MAKOTO_STATUS_TIMER_B    0x02
+#define MAKOTO_STATUS_BUSY    0x80
+#define MAKOTO_STATUS_TIMER_A 0x01
+#define MAKOTO_STATUS_TIMER_B 0x02
 
 /* YM2608 identification value returned by address 0xFF on bank 0. */
-#define MAKOTO_DEVICE_ID         0x01
+#define MAKOTO_DEVICE_ID 0x01
 
 /* ------------------------------------------------------------------ */
 /* Timer configuration                                                */
@@ -46,23 +46,24 @@ static __sfr __at 0x17 makoto_data_1;
 /*   Timer B:  8 bit, tick = 16 x Timer A tick   (288 us at 8 MHz)    */
 /* ------------------------------------------------------------------ */
 #ifndef MAKOTO_CLOCK_HZ
-#define MAKOTO_CLOCK_HZ         8000000UL   /* YM2608 master clock on the cartridge */
+#define MAKOTO_CLOCK_HZ 8000000UL /* YM2608 master clock on the cartridge */
 #endif
-#define MAKOTO_TIMER_A_DIV      144UL
-#define MAKOTO_TIMER_B_DIV      2304UL
+#define MAKOTO_TIMER_A_DIV 144UL
+#define MAKOTO_TIMER_B_DIV 2304UL
 
-#define MAKOTO_REG_TIMER_A_HI   0x24u       /* Timer A bits 9..2 */
-#define MAKOTO_REG_TIMER_A_LO   0x25u       /* Timer A bits 1..0 */
-#define MAKOTO_REG_TIMER_B      0x26u
-#define MAKOTO_REG_TIMER_CTRL   0x27u       /* ch3 mode (7-6), flag resets (5-4), enable (3-2), load (1-0) */
+#define MAKOTO_REG_TIMER_A_HI 0x24u /* Timer A bits 9..2 */
+#define MAKOTO_REG_TIMER_A_LO 0x25u /* Timer A bits 1..0 */
+#define MAKOTO_REG_TIMER_B    0x26u
+#define MAKOTO_REG_TIMER_CTRL                                                                      \
+  0x27u /* ch3 mode (7-6), flag resets (5-4), enable (3-2), load (1-0) */
 
-#define MAKOTO_TC_MODE_MASK     0xC0u
-#define MAKOTO_TC_LOAD_A        0x01u
-#define MAKOTO_TC_LOAD_B        0x02u
-#define MAKOTO_TC_ENABLE_A      0x04u
-#define MAKOTO_TC_ENABLE_B      0x08u
-#define MAKOTO_TC_RESET_FLAGS   0x30u       /* reset flag A and flag B */
-#define MAKOTO_TC_KEEP_MASK     0xCFu       /* everything except the write-only reset bits */
+#define MAKOTO_TC_MODE_MASK   0xC0u
+#define MAKOTO_TC_LOAD_A      0x01u
+#define MAKOTO_TC_LOAD_B      0x02u
+#define MAKOTO_TC_ENABLE_A    0x04u
+#define MAKOTO_TC_ENABLE_B    0x08u
+#define MAKOTO_TC_RESET_FLAGS 0x30u /* reset flag A and flag B */
+#define MAKOTO_TC_KEEP_MASK   0xCFu /* everything except the write-only reset bits */
 
 /* ------------------------------------------------------------------ */
 /* Detection and initialization                                       */

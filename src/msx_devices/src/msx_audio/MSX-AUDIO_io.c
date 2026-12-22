@@ -12,26 +12,26 @@
  *
  * All accesses to the chip must come from one context (see io_timing.h).
  */
- 
+
 #include <stdint.h>
- 
+
 #include "io_timing.h"
- 
-#include "msx_audio/MSX-AUDIO.h"  /* msx_audio_address_port / _data_port */
+
+#include "msx_audio/MSX-AUDIO.h" /* msx_audio_address_port / _data_port */
 #include "MSX-AUDIO_io.h"
- 
+
 #define MSX_AUDIO_NS_AFTER_ADDRESS 3360UL
 #define MSX_AUDIO_NS_AFTER_DATA    23520UL
- 
+
 #define MSX_AUDIO_TICKS_AFTER_ADDRESS IO_TICKS_FROM_NS(MSX_AUDIO_NS_AFTER_ADDRESS) /* 2 */
 #define MSX_AUDIO_TICKS_AFTER_DATA    IO_TICKS_FROM_NS(MSX_AUDIO_NS_AFTER_DATA)    /* 8 */
- 
+
 /* Z80 mode: loops of io_z80_delay(). The call overhead alone (~30 T) covers
    the address delay; the data delay needs the loop on top. */
-#define MSX_AUDIO_Z80_LOOPS_AFTER_DATA    6
- 
+#define MSX_AUDIO_Z80_LOOPS_AFTER_DATA 6
+
 static IO_DELAY g_msx_audio_delay;
- 
+
 /* Must be called (from msx_audio_present) before any other access.
    Safe to call more than once. */
 void msx_audio_io_init(void)
@@ -39,7 +39,7 @@ void msx_audio_io_init(void)
   io_timing_init();
   io_delay_reset(&g_msx_audio_delay);
 }
- 
+
 void msx_audio_io_settle(void)
 {
   if (io_timing_has_timer())
@@ -47,18 +47,18 @@ void msx_audio_io_settle(void)
     io_delay_wait(&g_msx_audio_delay);
   }
 }
- 
+
 void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
 {
   if (io_timing_has_timer())
   {
-    io_delay_wait(&g_msx_audio_delay);          /* previous write settled */
+    io_delay_wait(&g_msx_audio_delay); /* previous write settled */
     msx_audio_address_port = reg;
     io_delay_start(&g_msx_audio_delay, MSX_AUDIO_TICKS_AFTER_ADDRESS);
- 
+
     io_delay_wait(&g_msx_audio_delay);
     msx_audio_data_port = value;
-    io_delay_start(&g_msx_audio_delay, MSX_AUDIO_TICKS_AFTER_DATA);  /* paid lazily */
+    io_delay_start(&g_msx_audio_delay, MSX_AUDIO_TICKS_AFTER_DATA); /* paid lazily */
   }
   else
   {
@@ -68,14 +68,14 @@ void msx_audio_write_register_internal(const uint8_t reg, const uint8_t value)
     msx_audio_data_port = value;
     __asm__("in  a, (0x9a)");
     __asm__("in  a, (0x9a)");
- }
+  }
 }
- 
+
 uint8_t msx_audio_read_register_internal(const uint8_t reg)
 {
   if (io_timing_has_timer())
   {
-    io_delay_wait(&g_msx_audio_delay);          /* pending data delay first */
+    io_delay_wait(&g_msx_audio_delay); /* pending data delay first */
     msx_audio_address_port = reg;
     io_delay_start(&g_msx_audio_delay, MSX_AUDIO_TICKS_AFTER_ADDRESS);
     io_delay_wait(&g_msx_audio_delay);
@@ -84,7 +84,6 @@ uint8_t msx_audio_read_register_internal(const uint8_t reg)
   {
     msx_audio_address_port = reg;
   }
- 
+
   return msx_audio_data_port;
 }
- 

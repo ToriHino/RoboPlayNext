@@ -17,7 +17,7 @@
 void soundstar_write_register_internal(const uint8_t reg, const uint8_t value)
 {
   soundstar_register_port = reg;
-  soundstar_value_port = value;
+  soundstar_value_port    = value;
 }
 /* ------------------------------------------------------------------ */
 /* Write a value to a SoundStar register.                             */

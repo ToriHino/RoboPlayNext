@@ -19,15 +19,17 @@ bool g_msx_midi_external = false;
 void msx_midi_send_byte_internal(const uint8_t data)
 {
   VIS_MIDI(data);
-  
+
   if (g_msx_midi_external)
   {
-    while (!(msx_midi_external_readback & 0x01));
+    while (!(msx_midi_external_readback & 0x01))
+      ;
     msx_midi_external_data = data;
   }
   else
   {
-    while (!(msx_midi_readback & 0x01));
+    while (!(msx_midi_readback & 0x01))
+      ;
     msx_midi_data = data;
   }
 }
@@ -49,7 +51,7 @@ void msx_midi_send_data_1(uint8_t data)
 /* Send two bytes of MIDI data to the MSX-MIDI device.               */
 /* ------------------------------------------------------------------ */
 void msx_midi_send_data_2(uint8_t data_1, uint8_t data_2)
-{ 
+{
   msx_midi_send_data_1(data_1);
   msx_midi_send_data_1(data_2);
 }

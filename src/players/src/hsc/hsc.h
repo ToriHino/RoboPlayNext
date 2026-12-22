@@ -11,20 +11,20 @@
  * Constants
  * ========================================================= */
 
-#define NUMBER_OF_CHANNELS    OPL_2_FM_CHANNELS
+#define NUMBER_OF_CHANNELS OPL_2_FM_CHANNELS
 
 #define NUMBER_OF_INSTRUMENTS 128
 #define INSTRUMENT_SIZE       12
 
-#define TRACKLIST_SIZE        51
-#define PATTERN_LENGTH        64
-#define PATTERN_SIZE          (PATTERN_LENGTH * NUMBER_OF_CHANNELS * sizeof(HSC_NOTE))
+#define TRACKLIST_SIZE 51
+#define PATTERN_LENGTH 64
+#define PATTERN_SIZE   (PATTERN_LENGTH * NUMBER_OF_CHANNELS * sizeof(HSC_NOTE))
 
 /* =========================================================
  * Data structures
  * ========================================================= */
 
- // HSC_NOTE represents a single note/effect pair in a pattern.
+// HSC_NOTE represents a single note/effect pair in a pattern.
 typedef struct
 {
   uint8_t note;

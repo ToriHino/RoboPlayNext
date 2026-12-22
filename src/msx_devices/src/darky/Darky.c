@@ -1,14 +1,14 @@
-/* 
+/*
  * Darky.c - Driver for SuperSoniqs Darky
  *
  * Darky is a MSX sound expansion featuring two MicroChip Technology AY8930 (ePSG) chips.
  */
 
- #include "msx_devices_availability.h"
+#include "msx_devices_availability.h"
 
 #include "vis_hooks.h"
 #include "darky/Darky.h"
- #include "Darky_internal.h"
+#include "Darky_internal.h"
 
 /* ------------------------------------------------------------------ */
 /* Write to an ePSG1 register.                                        */

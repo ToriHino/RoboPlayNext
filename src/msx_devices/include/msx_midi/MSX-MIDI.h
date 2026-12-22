@@ -13,7 +13,7 @@
 #define MSX_MIDI_DESCRIPTION "MSX-MIDI"
 
 /* ------------------------------------------------------------------ */
-/* I/O port definitions                                               */ 
+/* I/O port definitions                                               */
 /* ------------------------------------------------------------------ */
 static __sfr __at 0xe8 msx_midi_data;
 static __sfr __at 0xe9 msx_midi_readback;

@@ -12,11 +12,11 @@
  * Constants
  * ========================================================= */
 
-#define NAME_SIZE 24
+#define NAME_SIZE            24
 #define INSTRUMENT_NAME_SIZE 23
 #define INSTRUMENT_DATA_SIZE 11
-#define ID_SIZE 9
-#define EVENT_SIZE 3
+#define ID_SIZE              9
+#define EVENT_SIZE           3
 
 #define NUMBER_OF_CHANNELS    9
 #define NUMBER_OF_INSTRUMENTS 26
@@ -27,15 +27,15 @@
 
 #define READ_BUFFER_SIZE 512
 
-#define PATTERNS_PER_SEGMENT  9
+#define PATTERNS_PER_SEGMENT 9
 
-#define MAX_PATTERN_NUMBER    127
-#define MAX_PATTERN_LINE      63
+#define MAX_PATTERN_NUMBER 127
+#define MAX_PATTERN_LINE   63
 
-#define MAX_VOLUME            63
+#define MAX_VOLUME 63
 
-#define DEFAULT_REFRESH     50.0
-#define DEFAULT_SPEED       6
+#define DEFAULT_REFRESH 50.0
+#define DEFAULT_SPEED   6
 
 #define FREQ_START 0x156
 #define FREQ_END   0x2ae
@@ -60,17 +60,15 @@
 #define CMD_EXT_SLIDE_VOL_DOWN_FINE 0x05
 
 // Volume table mapping 0-63 volume levels to OPL register values
-const uint8_t g_volume_table[] =
-{
-  0/31,    95/31,   182/31,  262/31,  336/31,  405/31,  470/31,  530/31,  587/31,  641/31,
-	693/31,  741/31,  788/31,  832/31,  875/31,  916/31,  955/31,  993/31,  1029/31, 1064/31, 
-  1098/31, 1131/31, 1163/31, 1193/31, 1223/31, 1252/31, 1280/31, 1308/31, 1335/31, 1360/31, 
-  1386/31, 1410/31, 1435/31, 1458/31, 1481/31, 1504/31, 1526/31, 1547/31, 1568/31, 1589/31, 
-  1609/31, 1629/31, 1648/31, 1667/31, 1686/31, 1704/31, 1722/31, 1740/31, 1757/31, 1774/31, 
-  1791/31, 1808/31, 1824/31, 1840/31,	1856/31, 1871/31, 1887/31, 1902/31, 1916/31, 1931/31, 
-  1945/31, 1960/31, 1974/31, 1980/31
-};
-
+const uint8_t g_volume_table[] = {
+    0 / 31,    95 / 31,   182 / 31,  262 / 31,  336 / 31,  405 / 31,  470 / 31,  530 / 31,
+    587 / 31,  641 / 31,  693 / 31,  741 / 31,  788 / 31,  832 / 31,  875 / 31,  916 / 31,
+    955 / 31,  993 / 31,  1029 / 31, 1064 / 31, 1098 / 31, 1131 / 31, 1163 / 31, 1193 / 31,
+    1223 / 31, 1252 / 31, 1280 / 31, 1308 / 31, 1335 / 31, 1360 / 31, 1386 / 31, 1410 / 31,
+    1435 / 31, 1458 / 31, 1481 / 31, 1504 / 31, 1526 / 31, 1547 / 31, 1568 / 31, 1589 / 31,
+    1609 / 31, 1629 / 31, 1648 / 31, 1667 / 31, 1686 / 31, 1704 / 31, 1722 / 31, 1740 / 31,
+    1757 / 31, 1774 / 31, 1791 / 31, 1808 / 31, 1824 / 31, 1840 / 31, 1856 / 31, 1871 / 31,
+    1887 / 31, 1902 / 31, 1916 / 31, 1931 / 31, 1945 / 31, 1960 / 31, 1974 / 31, 1980 / 31};
 
 /* =========================================================
  * Data structures
@@ -90,17 +88,17 @@ typedef struct
   char author[NAME_SIZE];
 
   AMD_INSTRUMENT instruments[NUMBER_OF_INSTRUMENTS];
-  
+
   uint8_t length;
   uint8_t max_pattern_number;
   uint8_t patterns[NUMBER_OF_PATTERNS];
 
   uint8_t id[ID_SIZE];
-  uint8_t version;              // 0x10 = normal module, 0x11 = packed module
+  uint8_t version; // 0x10 = normal module, 0x11 = packed module
 } AMD_HEADER;
 
 // Structure representing a single event in an AMD pattern
-typedef struct 
+typedef struct
 {
   uint8_t data_1;
   uint8_t data_2;
@@ -178,7 +176,6 @@ uint8_t g_regbd;
 
 AMD_CURRENT_EVENT g_current_event;
 AMD_LAST_EVENT    g_last_events[NUMBER_OF_CHANNELS];
-
 
 /*
  * Buffered file reading, used while loading packed modules.

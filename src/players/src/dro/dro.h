@@ -2,8 +2,8 @@
  * DRO: DOSBox Raw OPL player implementation for RoboPlay
  */
 
- #ifndef __DRO_H
- #define __DRO_H
+#ifndef __DRO_H
+#define __DRO_H
 
 #include <stdint.h>
 
@@ -15,7 +15,7 @@
 typedef enum
 {
   DRO_TYPE_0_1,
-  DRO_TYPE_2_0 
+  DRO_TYPE_2_0
 } DRO_TYPE;
 
 // Supported chip types
@@ -27,9 +27,9 @@ typedef enum
 } CHIP_TYPE;
 
 // Structure representing the generic part of the header of a .dro file
-typedef struct 
+typedef struct
 {
-  char signature[8];
+  char     signature[8];
   uint16_t version_major;
   uint16_t version_minor;
 } DRO_HEADER;
@@ -53,7 +53,7 @@ typedef struct
   uint8_t  compression;
   uint8_t  short_delay_code;
   uint8_t  long_delay_code;
-  uint8_t  code_map_length;   
+  uint8_t  code_map_length;
 } DRO2_HEADER;
 
 /* =========================================================
@@ -62,7 +62,7 @@ typedef struct
 
 static DRO_TYPE g_dro_type;
 
-static DRO_HEADER g_dro_header;
+static DRO_HEADER  g_dro_header;
 static DRO1_HEADER g_dro1_header;
 static DRO2_HEADER g_dro2_header;
 

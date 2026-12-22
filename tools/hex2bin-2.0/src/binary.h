@@ -1,7 +1,11 @@
 #ifndef _BINARY_H_
 #define _BINARY_H_
 
-typedef enum {false, true} bool;
+typedef enum
+{
+  false,
+  true
+} bool;
 
 extern const unsigned char Reflect8[256];
 
@@ -28,8 +32,8 @@ uint8_t u64_b2(uint64_t value);
 uint8_t u64_b1(uint64_t value);
 uint8_t u64_b0(uint64_t value);
 
-uint8_t nibble2ascii(uint8_t value);
-bool cs_isdecdigit(char c);
+uint8_t       nibble2ascii(uint8_t value);
+bool          cs_isdecdigit(char c);
 unsigned char tohex(unsigned char c);
 unsigned char todecimal(unsigned char c);
 

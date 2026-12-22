@@ -9,8 +9,8 @@
  * Constants
  * ========================================================= */
 
-#define SNG_PATTERN_SIZE 0x600
-#define SNG_MAX_PATTERNS 20
+#define SNG_PATTERN_SIZE         0x600
+#define SNG_MAX_PATTERNS         20
 #define SNG_PATTERNS_PER_SEGMENT (SONG_DATA_SIZE / 0x600)
 
 #define SNG_MAX_NR_OF_POSITIONS 100
@@ -20,8 +20,8 @@
 #define SNG_NR_OF_CHANNELS 5
 #define SNG_NR_OF_ROWS     64
 
-#define SNG_NUMBER_OF_INSTRUMENTS 48
-#define SNG_WAVE_SIZE 32
+#define SNG_NUMBER_OF_INSTRUMENTS  48
+#define SNG_WAVE_SIZE              32
 #define SNG_INSTRUMENT_NAME_LENGTH 8
 
 #define SNG_MAX_VOLUME 15
@@ -62,9 +62,9 @@ typedef struct
 // Structure representing the SNG song header
 typedef struct
 {
-  SNG_INSTRUMENT   instruments[SNG_NUMBER_OF_INSTRUMENTS];
-  uint8_t          song_length;
-  uint8_t          patterns[SNG_MAX_NR_OF_POSITIONS];
+  SNG_INSTRUMENT instruments[SNG_NUMBER_OF_INSTRUMENTS];
+  uint8_t        song_length;
+  uint8_t        patterns[SNG_MAX_NR_OF_POSITIONS];
 } SNG_HEADER;
 
 // Structure representing a single channel in an SNG song
@@ -72,7 +72,7 @@ typedef struct
 {
   uint16_t frequency;
   uint8_t  instrument;
-  uint8_t  volume;          /* Bit 7..4 = volume, Bit 3..0 = command */
+  uint8_t  volume; /* Bit 7..4 = volume, Bit 3..0 = command */
   uint8_t  value;
 } SNG_CHANNEL;
 
@@ -80,9 +80,9 @@ typedef struct
 typedef struct
 {
   uint16_t frequency;
-  uint8_t  volume;          /* Bit 7..4 = volume, Bit 3..0 = command */
-  uint8_t  value;   
-} SNG_CHANNEL_5;            /* Channel 5 has no instrument setting */
+  uint8_t  volume; /* Bit 7..4 = volume, Bit 3..0 = command */
+  uint8_t  value;
+} SNG_CHANNEL_5; /* Channel 5 has no instrument setting */
 
 // Structure representing a single row in an SNG pattern
 typedef struct
@@ -95,18 +95,18 @@ typedef struct
 typedef struct
 {
   uint8_t  segment;
-  SNG_ROW* data;
+  SNG_ROW *data;
 } SNG_PATTERN_DATA;
 
 // Structure representing transpose data in an SNG song
 typedef struct
 {
   SNG_DIRECTION direction;
-  uint8_t       value;    
+  uint8_t       value;
 } SNG_TRANSPOSE;
 
 // Structure representing modulation data in an SNG song
-typedef struct 
+typedef struct
 {
   SNG_DIRECTION direction;
   uint8_t       value;
@@ -115,7 +115,7 @@ typedef struct
 // Structure representing slide data in an SNG song
 typedef struct
 {
-  SNG_DIRECTION direction; 
+  SNG_DIRECTION direction;
   uint8_t       value;
   uint8_t       rest;
 } SNG_SLIDE;
@@ -123,8 +123,8 @@ typedef struct
 // Structure representing channel related data in an SNG song
 typedef struct
 {
-  uint8_t  instrument;
-  uint8_t  volume;
+  uint8_t instrument;
+  uint8_t volume;
 
   uint16_t frequency_work;
   uint16_t frequency_original;

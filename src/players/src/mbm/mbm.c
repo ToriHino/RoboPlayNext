@@ -21,7 +21,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-const char* get_player_info(void)
+const char *get_player_info(void)
 {
   return "MoonBlaster player V1.2 by RoboSoft";
 }
@@ -31,7 +31,7 @@ const char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-const char* get_song_title(void)
+const char *get_song_title(void)
 {
   return g_mbm_header.track_name;
 }
@@ -41,7 +41,7 @@ const char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-const char* get_song_author(void)
+const char *get_song_author(void)
 {
   return "-";
 }
@@ -51,9 +51,9 @@ const char* get_song_author(void)
  *
  * Returns the description of the currently loaded song.
  * ========================================================= */
-const char* get_song_description(void)
+const char *get_song_description(void)
 {
-  if(g_mbm_header.sustain & 0x20)
+  if (g_mbm_header.sustain & 0x20)
     return "MB1.4: 9CH MSX-AUDIO + 6CH MSX-MUSIC + PERCUSSION";
   else
     return "MB1.4: 9CH MSX-AUDIO + 9CH MSX-MUSIC";
@@ -87,7 +87,7 @@ float get_refresh_rate(void)
  * Loads the specified MBM file.
  * Returns true on success, false on failure.
  * ========================================================= */
-bool load(const char * file_name)
+bool load(const char *file_name)
 {
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL1);
   g_player_interface->use_audio_type(AUDIO_TYPE_ADPCM);
@@ -99,12 +99,13 @@ bool load(const char * file_name)
   /* Check for USER or EDIT mode */
   bool edit_mode = false;
   g_player_interface->file_read(&g_mbm_header.song_length, sizeof(g_mbm_header.song_length));
-  if(g_mbm_header.song_length == 0xFF) edit_mode = true;
+  if (g_mbm_header.song_length == 0xFF) edit_mode = true;
 
-  if(edit_mode)
+  if (edit_mode)
     g_player_interface->file_read(&g_mbm_header, sizeof(MBM_HEADER));
   else
-     g_player_interface->file_read(&g_mbm_header.id, sizeof (MBM_HEADER) - sizeof(g_mbm_header.song_length));
+    g_player_interface->file_read(&g_mbm_header.id,
+                                  sizeof(MBM_HEADER) - sizeof(g_mbm_header.song_length));
 
   g_mbm_header.track_name[40] = '\0';
 
@@ -112,10 +113,10 @@ bool load(const char * file_name)
 
   g_position_table = SONG_BASE;
 
-  if(edit_mode)
-    g_patterns = (uint8_t **)(SONG_BASE_ADDRESS + 201);
+  if (edit_mode)
+    g_patterns = (uint8_t **) (SONG_BASE_ADDRESS + 201);
   else
-    g_patterns = (uint8_t **)(SONG_BASE_ADDRESS + g_mbm_header.song_length + 1);
+    g_patterns = (uint8_t **) (SONG_BASE_ADDRESS + g_mbm_header.song_length + 1);
 
   g_player_interface->file_close();
 
@@ -142,32 +143,33 @@ void rewind(int8_t subsong)
 
   OPL_1_WRITE(0xBD, g_mbm_header.sustain & 0xC0);
 
-  /* Default sample delta-N (0x51F0) and level, so a sample without frequency / volume has defined values */
+  /* Default sample delta-N (0x51F0) and level, so a sample without frequency / volume has defined
+   * values */
   OPL_ADPCM_WRITE(0x10, 0xF0);
   OPL_ADPCM_WRITE(0x11, 0x51);
   OPL_ADPCM_WRITE(0x12, 0xFF);
 
-  for(uint8_t i = 0; i < STEREO_SETTING_SIZE; i++)
-      g_stereo_settings[i] = g_mbm_header.channel_chip_set[i];
+  for (uint8_t i = 0; i < STEREO_SETTING_SIZE; i++)
+    g_stereo_settings[i] = g_mbm_header.channel_chip_set[i];
 
-  for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+  for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
   {
-    g_mbm_status_table[i].frequency_mode = FREQUENCY_MODE_NORMAL;
+    g_mbm_status_table[i].frequency_mode   = FREQUENCY_MODE_NORMAL;
     g_mbm_status_table[i].pitch_bend_value = 0;
-    g_mbm_status_table[i].reverb_value = g_mbm_header.start_reverb[i];
+    g_mbm_status_table[i].reverb_value     = g_mbm_header.start_reverb[i];
 
     update_instrument_audio(i, g_mbm_header.start_instruments_audio[i]);
-    if(i < FIRST_DRUM_CHANNEL || !(g_mbm_header.sustain & 0x20))
+    if (i < FIRST_DRUM_CHANNEL || !(g_mbm_header.sustain & 0x20))
       update_instrument_music(i, g_mbm_header.start_instruments_music[i]);
   }
 
   /* Rhythm mode off */
   OPLL_WRITE(OPLL_REG_RHYTHM_MODE, 0x00);
 
-  if(g_mbm_header.sustain & 0x20)
+  if (g_mbm_header.sustain & 0x20)
   {
     /* Rhythm volumes (BD, SD/HH, TOM/CYM) in 0x36 - 0x38 and the frequencies of drum set 1 */
-    for(uint8_t i = 0; i < NR_OF_DRUM_CHANNELS; i++)
+    for (uint8_t i = 0; i < NR_OF_DRUM_CHANNELS; i++)
       OPLL_WRITE(OPLL_REG_INST_VOLUME(FIRST_DRUM_CHANNEL + i), g_mbm_header.drum_volumes_music[i]);
 
     update_drum_set_music(1);
@@ -177,7 +179,7 @@ void rewind(int8_t subsong)
 
   g_speed       = g_mbm_header.start_tempo;
   g_speed_count = 0;
-  
+
   g_position = MAX_POSITION;
   g_step     = MAX_STEP;
 }
@@ -186,7 +188,7 @@ void rewind(int8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
 bool update(void)
@@ -195,46 +197,47 @@ bool update(void)
   handle_frequency_mode();
 
   g_speed_count++;
-  if(g_speed_count >= g_speed)
+  if (g_speed_count >= g_speed)
   {
     g_speed_count = 0;
 
     /* Play next step line */
-    for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+    for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
     {
-      if(g_step_buffer[i])
+      if (g_step_buffer[i])
       {
-        if(g_step_buffer[i] <= NOTE_ON)
+        if (g_step_buffer[i] <= NOTE_ON)
           note_on_event(i);
-        else if(g_step_buffer[i] == NOTE_OFF)
+        else if (g_step_buffer[i] == NOTE_OFF)
           note_off_event(i);
-        else if(g_step_buffer[i] < VOLUME_CHANGE)
+        else if (g_step_buffer[i] < VOLUME_CHANGE)
           instrument_change_event(i);
-        else if(g_step_buffer[i] < STEREO_SET)
+        else if (g_step_buffer[i] < STEREO_SET)
           volume_change_event(i);
-        else if(g_step_buffer[i] < NOTE_LINK)
+        else if (g_step_buffer[i] < NOTE_LINK)
           stereo_change_event(i);
-        else if(g_step_buffer[i] < PITCH)
+        else if (g_step_buffer[i] < PITCH)
           note_link_event(i);
-        else if(g_step_buffer[i] < BRIGHTNESS_NEGATIVE)
+        else if (g_step_buffer[i] < BRIGHTNESS_NEGATIVE)
           pitch_event(i);
-        else if(g_step_buffer[i] < REVERB)
+        else if (g_step_buffer[i] < REVERB)
           brightness_negative_event(i);
-        else if(g_step_buffer[i] < BRIGHTNESS_POSITIVE)
+        else if (g_step_buffer[i] < BRIGHTNESS_POSITIVE)
           reverb_change_event(i);
-        else if(g_step_buffer[i] < SUSTAIN)
+        else if (g_step_buffer[i] < SUSTAIN)
           brightness_positive_event(i);
-        else if(g_step_buffer[i] == SUSTAIN)
+        else if (g_step_buffer[i] == SUSTAIN)
           sustain_event(i);
-        else modulation_event(i);
+        else
+          modulation_event(i);
       }
     }
 
     /* Play sample kit (only when the sample bit is set in the drum channel chip setting) */
-    if(g_play_samples && (g_stereo_settings[SAMPLE_CHANNEL] & CHANNEL_AUDIO))
+    if (g_play_samples && (g_stereo_settings[SAMPLE_CHANNEL] & CHANNEL_AUDIO))
     {
-      uint8_t frequency = g_step_buffer[9];
-      uint8_t volume = g_step_buffer[10];
+      uint8_t frequency     = g_step_buffer[9];
+      uint8_t volume        = g_step_buffer[10];
       uint8_t sample_number = g_step_buffer[11] >> 4;
 
       play_sample(frequency, volume, sample_number);
@@ -244,15 +247,15 @@ bool update(void)
     music_play_drum();
 
     /* Handle command channel */
-    if(g_step_buffer[COMMAND_CHANNEL])
+    if (g_step_buffer[COMMAND_CHANNEL])
     {
-      if(g_step_buffer[COMMAND_CHANNEL] <= COMMAND_TEMPO)
+      if (g_step_buffer[COMMAND_CHANNEL] <= COMMAND_TEMPO)
         tempo_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] == COMMAND_PATTERN_END)
+      else if (g_step_buffer[COMMAND_CHANNEL] == COMMAND_PATTERN_END)
         pattern_end_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] < COMMAND_STATUS_BYTE)
+      else if (g_step_buffer[COMMAND_CHANNEL] < COMMAND_STATUS_BYTE)
         drum_set_music_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] < COMMAND_TRANSPOSE)
+      else if (g_step_buffer[COMMAND_CHANNEL] < COMMAND_TRANSPOSE)
         status_byte_command();
       else
         transpose_command();
@@ -260,10 +263,10 @@ bool update(void)
   }
   else
   {
-    if(g_speed_count == (g_speed - 1))
+    if (g_speed_count == (g_speed - 1))
     {
       g_step++;
-      if(g_step > MAX_STEP)
+      if (g_step > MAX_STEP)
       {
         g_step = 0;
         next_song_position();
@@ -274,25 +277,22 @@ bool update(void)
       do
       {
         uint8_t value = *g_pattern_data++;
-        if(value >= 0xF3)
+        if (value >= 0xF3)
         {
-          for(uint8_t j = 0; j < (value - 0xF2); j++)
+          for (uint8_t j = 0; j < (value - 0xF2); j++)
             g_step_buffer[c++] = 0;
         }
         else
           g_step_buffer[c++] = value;
-      } while(c < STEP_BUFFER_SIZE);
+      } while (c < STEP_BUFFER_SIZE);
 
-
-      for(uint8_t i = 0; i < STEP_BUFFER_SIZE; i++)
+      for (uint8_t i = 0; i < STEP_BUFFER_SIZE; i++)
       {
-        if(g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
+        if (g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
         {
           g_mbm_status_table[i].frequency_mode = FREQUENCY_MODE_NORMAL;
-          if(is_audio_channel_active(i))
-            play_event(i, &g_mbm_status_table[i].audio);
-          if(is_music_channel_active(i))
-            play_event_music(i, &g_mbm_status_table[i].music);
+          if (is_audio_channel_active(i)) play_event(i, &g_mbm_status_table[i].audio);
+          if (is_music_channel_active(i)) play_event_music(i, &g_mbm_status_table[i].music);
         }
       }
     }
@@ -305,7 +305,6 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
-
 /* Write the frequency registers of an MSX-MUSIC (OPLL) channel */
 static void write_music_frequency(const uint8_t channel, const uint8_t low, const uint8_t high)
 {
@@ -315,19 +314,20 @@ static void write_music_frequency(const uint8_t channel, const uint8_t low, cons
 
 void next_song_position(void)
 {
-  if(g_position < g_mbm_header.song_length)
+  if (g_position < g_mbm_header.song_length)
   {
-      g_position++;
+    g_position++;
   }
   else
   {
-    if(g_mbm_header.loop_position != MAX_POSITION && g_position != MAX_POSITION)
+    if (g_mbm_header.loop_position != MAX_POSITION && g_position != MAX_POSITION)
       g_position = g_mbm_header.loop_position;
     else
       g_position = 0;
   }
 
-  g_pattern_data = g_patterns[g_position_table[g_position] - 1] + SONG_BASE_ADDRESS - sizeof(MBM_HEADER);
+  g_pattern_data =
+      g_patterns[g_position_table[g_position] - 1] + SONG_BASE_ADDRESS - sizeof(MBM_HEADER);
 }
 
 bool is_audio_channel_active(uint8_t channel)
@@ -339,10 +339,10 @@ bool is_audio_channel_active(uint8_t channel)
 
 bool is_music_channel_active(uint8_t channel)
 {
-  bool active = (g_stereo_settings[channel] & CHANNEL_MUSIC);;
+  bool active = (g_stereo_settings[channel] & CHANNEL_MUSIC);
+  ;
 
-  if(g_mbm_header.sustain & 0x20)
-    active = active && (channel < FIRST_DRUM_CHANNEL);
+  if (g_mbm_header.sustain & 0x20) active = active && (channel < FIRST_DRUM_CHANNEL);
 
   return active;
 }
@@ -375,10 +375,10 @@ void transpose_command(void)
 
 void handle_psg(void)
 {
-  if(g_psg_count)
+  if (g_psg_count)
   {
     g_psg_count--;
-    if(!g_psg_count)
+    if (!g_psg_count)
     {
       g_psg_volume = 0;
       PSG_1_WRITE(0x07, 0xBF);
@@ -394,31 +394,31 @@ void handle_psg(void)
 
 void handle_frequency_mode(void)
 {
-  for(uint8_t i = 0; i < NR_OF_CHANNELS; i++)
-  {      
-    if(g_mbm_status_table[i].frequency_mode == FREQUENCY_MODE_PITCH_BEND)
+  for (uint8_t i = 0; i < NR_OF_CHANNELS; i++)
+  {
+    if (g_mbm_status_table[i].frequency_mode == FREQUENCY_MODE_PITCH_BEND)
       handle_pitch_bend(i);
-    else if(g_mbm_status_table[i].frequency_mode >= FREQUENCY_MODE_MODULATION)
+    else if (g_mbm_status_table[i].frequency_mode >= FREQUENCY_MODE_MODULATION)
       handle_modulation(i);
   }
 }
 
 void handle_pitch_bend(const uint8_t channel)
 {
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
-    MBM_NOTE_DATA *audio = &g_mbm_status_table[channel].audio;
-    int8_t   bend      = g_mbm_status_table[channel].pitch_bend_value;
-    uint8_t  old_high  = audio->last_frequency_high;
-    uint16_t frequency = (uint16_t)(int16_t)bend;
+    MBM_NOTE_DATA *audio     = &g_mbm_status_table[channel].audio;
+    int8_t         bend      = g_mbm_status_table[channel].pitch_bend_value;
+    uint8_t        old_high  = audio->last_frequency_high;
+    uint16_t       frequency = (uint16_t) (int16_t) bend;
 
     frequency <<= 1;
-    frequency += ((uint16_t)old_high << 8) + audio->last_frequency_low;
+    frequency += ((uint16_t) old_high << 8) + audio->last_frequency_low;
 
     uint8_t high = frequency >> 8;
-    if(bend >= 0)
+    if (bend >= 0)
       high |= old_high & 0x02;
-    else if(!(high & 0x02))
+    else if (!(high & 0x02))
       high -= 2;
 
     audio->last_frequency_low  = frequency & 0xFF;
@@ -431,24 +431,24 @@ void handle_pitch_bend(const uint8_t channel)
     OPL_1_WRITE(reg, audio->last_frequency_high);
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
-    MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
-    int8_t   bend      = g_mbm_status_table[channel].pitch_bend_value;
-    uint8_t  old_high  = music->last_frequency_high;
-    uint16_t frequency = (uint16_t)(int16_t)bend;
-    uint8_t  extra;
+    MBM_NOTE_DATA *music     = &g_mbm_status_table[channel].music;
+    int8_t         bend      = g_mbm_status_table[channel].pitch_bend_value;
+    uint8_t        old_high  = music->last_frequency_high;
+    uint16_t       frequency = (uint16_t) (int16_t) bend;
+    uint8_t        extra;
 
-    frequency += ((uint16_t)old_high << 8) + music->last_frequency_low;
+    frequency += ((uint16_t) old_high << 8) + music->last_frequency_low;
 
     uint8_t high = frequency >> 8;
-    if(bend >= 0)
+    if (bend >= 0)
     {
       extra = old_high & 0x01;
     }
     else
     {
-      if(!(high & 0x01)) high--;
+      if (!(high & 0x01)) high--;
       extra = 0;
     }
 
@@ -456,47 +456,49 @@ void handle_pitch_bend(const uint8_t channel)
     music->last_frequency_high = high | extra;
 
     write_music_frequency(channel, music->last_frequency_low, music->last_frequency_high);
-  }   
+  }
 }
 
 void handle_modulation(const uint8_t channel)
 {
-  int16_t modulation_value = (g_modulation_values[g_mbm_status_table[channel].frequency_mode - FREQUENCY_MODE_MODULATION]);
+  int16_t modulation_value =
+      (g_modulation_values[g_mbm_status_table[channel].frequency_mode - FREQUENCY_MODE_MODULATION]);
 
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
-    uint16_t frequency = (g_mbm_status_table[channel].audio.last_frequency_high << 8) + 
-                          g_mbm_status_table[channel].audio.last_frequency_low;
+    uint16_t frequency = (g_mbm_status_table[channel].audio.last_frequency_high << 8) +
+                         g_mbm_status_table[channel].audio.last_frequency_low;
 
     /* modmm doubles the modulation value for the OPL F-number */
     frequency += modulation_value * 2;
 
-    g_mbm_status_table[channel].audio.last_frequency_low = frequency & 0xFF;
+    g_mbm_status_table[channel].audio.last_frequency_low  = frequency & 0xFF;
     g_mbm_status_table[channel].audio.last_frequency_high = frequency >> 8;
 
-    uint8_t reg  = g_audio_register_data[channel].frequency_register;
+    uint8_t reg = g_audio_register_data[channel].frequency_register;
     OPL_1_WRITE(reg, g_mbm_status_table[channel].audio.last_frequency_low);
 
     reg += 0x10;
     OPL_1_WRITE(reg, g_mbm_status_table[channel].audio.last_frequency_high);
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
-    uint16_t frequency = (g_mbm_status_table[channel].music.last_frequency_high << 8) + 
-                          g_mbm_status_table[channel].music.last_frequency_low;
+    uint16_t frequency = (g_mbm_status_table[channel].music.last_frequency_high << 8) +
+                         g_mbm_status_table[channel].music.last_frequency_low;
 
     frequency += modulation_value;
 
-    g_mbm_status_table[channel].music.last_frequency_low = frequency & 0xFF;
+    g_mbm_status_table[channel].music.last_frequency_low  = frequency & 0xFF;
     g_mbm_status_table[channel].music.last_frequency_high = frequency >> 8;
 
     write_music_frequency(channel, g_mbm_status_table[channel].music.last_frequency_low,
-                                   g_mbm_status_table[channel].music.last_frequency_high);
+                          g_mbm_status_table[channel].music.last_frequency_high);
   }
 
   g_mbm_status_table[channel].frequency_mode++;
-  if(g_mbm_status_table[channel].frequency_mode >= FREQUENCY_MODE_MODULATION + sizeof(g_modulation_values))
+  if (g_mbm_status_table[channel].frequency_mode >=
+      FREQUENCY_MODE_MODULATION + sizeof(g_modulation_values))
     g_mbm_status_table[channel].frequency_mode = FREQUENCY_MODE_MODULATION;
 }
 
@@ -504,25 +506,26 @@ void update_instrument_audio(uint8_t channel, uint8_t instrument)
 {
   g_mbm_status_table[channel].audio.last_instrument = instrument;
 
-  uint8_t *instrument_data = g_mbm_header.voice_data_audio[instrument - 1];
+  uint8_t *instrument_data                     = g_mbm_header.voice_data_audio[instrument - 1];
   g_mbm_status_table[channel].audio.brightness = instrument_data[2];
 
-  instrument_data[AUDIO_INSTRUMENT_DATA_SIZE - 1] = (instrument_data[AUDIO_INSTRUMENT_DATA_SIZE - 1] & 0x0F);
-  for(uint8_t j = 0; j < AUDIO_INSTRUMENT_DATA_SIZE; j++)
+  instrument_data[AUDIO_INSTRUMENT_DATA_SIZE - 1] =
+      (instrument_data[AUDIO_INSTRUMENT_DATA_SIZE - 1] & 0x0F);
+  for (uint8_t j = 0; j < AUDIO_INSTRUMENT_DATA_SIZE; j++)
   {
     uint8_t reg  = g_instrument_registers[channel][j];
     uint8_t data = instrument_data[j];
 
-    if(reg > 0xC5 && (g_mbm_header.sustain & 0x20))
+    if (reg > 0xC5 && (g_mbm_header.sustain & 0x20))
     {
       uint8_t feedback = (data & 0x0E) >> 1;
 
-      if(feedback > 4) feedback = 4;
+      if (feedback > 4) feedback = 4;
       data &= 0xF1;
       data |= (feedback << 1);
     }
     OPL_1_WRITE(reg, data);
-  }  
+  }
 }
 
 void update_instrument_music(uint8_t channel, uint8_t instrument_index)
@@ -532,15 +535,18 @@ void update_instrument_music(uint8_t channel, uint8_t instrument_index)
 
   g_mbm_status_table[channel].music.last_instrument = instrument;
 
-  if(instrument >= FIRST_CUSTOM_INSTRUMENT)
+  if (instrument >= FIRST_CUSTOM_INSTRUMENT)
   {
-    /* Original instrument: 8 bytes that go straight into the OPLL custom instrument registers 0 - 7 */
-    const uint8_t *data = g_mbm_header.original_instrument_data[(instrument - FIRST_CUSTOM_INSTRUMENT) % NR_OF_CUSTOM_INSTRUMENTS];
+    /* Original instrument: 8 bytes that go straight into the OPLL custom instrument registers 0
+     * - 7 */
+    const uint8_t *data =
+        g_mbm_header.original_instrument_data[(instrument - FIRST_CUSTOM_INSTRUMENT) %
+                                              NR_OF_CUSTOM_INSTRUMENTS];
 
     g_mbm_status_table[channel].music.brightness = data[2];
 
-    for(uint8_t i = 0; i < MUSIC_INSTRUMENT_LENGTH; i++)
-        OPLL_WRITE(i, data[i]);
+    for (uint8_t i = 0; i < MUSIC_INSTRUMENT_LENGTH; i++)
+      OPLL_WRITE(i, data[i]);
 
     /* Instrument 0 is the custom instrument */
     instrument = 0;
@@ -551,8 +557,9 @@ void update_instrument_music(uint8_t channel, uint8_t instrument_index)
 
 void update_drum_set_music(uint8_t drum_set)
 {
-  /* The drum frequencies are written as is (low, high) to channels 7 - 9 (OPLL 0x16 - 0x18 / 0x26 - 0x28) */
-  for(uint8_t i = FIRST_DRUM_CHANNEL; i < NR_OF_CHANNELS; i++)
+  /* The drum frequencies are written as is (low, high) to channels 7 - 9 (OPLL 0x16 - 0x18 / 0x26
+   * - 0x28) */
+  for (uint8_t i = FIRST_DRUM_CHANNEL; i < NR_OF_CHANNELS; i++)
   {
     uint16_t frequency = g_mbm_header.drum_frequencies_music[drum_set - 1][i - FIRST_DRUM_CHANNEL];
 
@@ -563,10 +570,10 @@ void update_drum_set_music(uint8_t drum_set)
 static uint8_t calculate_note(const uint8_t channel)
 {
   uint8_t note = g_step_buffer[channel] + g_transpose_value;
-  if(note > NOTE_ON + DEFAULT_TRANSPOSE)
-      note -= NOTE_ON;
-  else if(note < DEFAULT_TRANSPOSE + 1)
-      note += NOTE_ON;
+  if (note > NOTE_ON + DEFAULT_TRANSPOSE)
+    note -= NOTE_ON;
+  else if (note < DEFAULT_TRANSPOSE + 1)
+    note += NOTE_ON;
 
   return note - DEFAULT_TRANSPOSE;
 }
@@ -580,7 +587,8 @@ void play_event(const uint8_t channel, MBM_NOTE_DATA *note_data)
   uint16_t frequency = g_frequency_table[note - 1] << 1;
 
   /* mmple: reverb is added twice to the low byte only, then the 16 bit value is decremented */
-  frequency = (frequency & 0xFF00) | (uint8_t)((frequency & 0xFF) + (g_mbm_status_table[channel].reverb_value << 1));
+  frequency = (frequency & 0xFF00) |
+              (uint8_t) ((frequency & 0xFF) + (g_mbm_status_table[channel].reverb_value << 1));
   frequency--;
 
   note_data->next_frequency_low  = frequency & 0xFF;
@@ -605,26 +613,26 @@ void music_play_drum(void)
   uint8_t data = g_step_buffer[DRUM_CHANNEL] & 0x0F;
 
   /* Only when the drum channel is set to MSX-MUSIC */
-  if(data && (g_stereo_settings[SAMPLE_CHANNEL] & CHANNEL_MUSIC))
+  if (data && (g_stereo_settings[SAMPLE_CHANNEL] & CHANNEL_MUSIC))
   {
     uint8_t value = g_mbm_header.drum_setup_music_psg[data - 1];
 
-    if(value >= 0x20)
+    if (value >= 0x20)
     {
       /* Play PSG drum */
       uint8_t index = (((value << 3) | (value >> (8 - 3))) & 0x07) - 1;
 
       g_psg_count = g_psg_drums[index].psg_count;
 
-      for(uint8_t i = 0; i < g_psg_drums[index].data_size; i++)
+      for (uint8_t i = 0; i < g_psg_drums[index].data_size; i++)
       {
-          PSG_1_WRITE(g_psg_drums[index].data[i][0], g_psg_drums[index].data[i][1]);
+        PSG_1_WRITE(g_psg_drums[index].data[i][0], g_psg_drums[index].data[i][1]);
       }
 
       g_psg_volume = g_psg_drums[index].psg_volume;
       PSG_1_WRITE(0x08, g_psg_volume);
     }
-    if(g_mbm_header.sustain & 0x20)
+    if (g_mbm_header.sustain & 0x20)
     {
       /* Play FM drum */
       value &= 0x1F;
@@ -636,7 +644,7 @@ void music_play_drum(void)
 
 void note_on_event(const uint8_t channel)
 {
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     uint8_t reg  = g_audio_register_data[channel].frequency_register;
     uint8_t data = g_mbm_status_table[channel].audio.next_frequency_low;
@@ -647,13 +655,13 @@ void note_on_event(const uint8_t channel)
     reg += 0x10;
     data = g_mbm_status_table[channel].audio.next_frequency_high & 0xDF;
     OPL_1_WRITE(reg, data);
-    
+
     data = g_mbm_status_table[channel].audio.next_frequency_high | 0x20;
     OPL_1_WRITE(reg, data);
     g_mbm_status_table[channel].audio.last_frequency_high = data;
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
 
@@ -670,9 +678,9 @@ void note_on_event(const uint8_t channel)
 
 void note_off_event(const uint8_t channel)
 {
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
-    uint8_t reg = g_audio_register_data[channel].frequency_register;
+    uint8_t reg  = g_audio_register_data[channel].frequency_register;
     uint8_t data = g_mbm_status_table[channel].audio.last_frequency_low;
 
     OPL_1_WRITE(reg, data);
@@ -684,7 +692,7 @@ void note_off_event(const uint8_t channel)
     g_mbm_status_table[channel].audio.last_frequency_high = data;
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
 
@@ -699,12 +707,12 @@ void instrument_change_event(const uint8_t channel)
 
   uint8_t instrument = g_step_buffer[channel] - INSTRUMENT_CHANGE + 1;
 
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     update_instrument_audio(channel, instrument);
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     update_instrument_music(channel, instrument);
   }
@@ -712,19 +720,21 @@ void instrument_change_event(const uint8_t channel)
 
 void volume_change_event(const uint8_t channel)
 {
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     /* chmodv: the value 0 - 62 is the total level, written as is */
-    OPL_1_WRITE(g_audio_register_data[channel].volume_register, g_step_buffer[channel] - VOLUME_CHANGE);
-  }   
+    OPL_1_WRITE(g_audio_register_data[channel].volume_register,
+                g_step_buffer[channel] - VOLUME_CHANGE);
+  }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     /* Volume 0 - 62 becomes 0 - 15; the custom instrument is instrument 0 */
     uint8_t instrument = g_mbm_status_table[channel].music.last_instrument;
-    if(instrument >= FIRST_CUSTOM_INSTRUMENT) instrument = 0;
+    if (instrument >= FIRST_CUSTOM_INSTRUMENT) instrument = 0;
 
-    OPLL_WRITE(OPLL_REG_INST_VOLUME(channel), (instrument << 4) | ((g_step_buffer[channel] - VOLUME_CHANGE) >> 2));
+    OPLL_WRITE(OPLL_REG_INST_VOLUME(channel),
+               (instrument << 4) | ((g_step_buffer[channel] - VOLUME_CHANGE) >> 2));
   }
 }
 
@@ -734,7 +744,7 @@ void stereo_change_event(const uint8_t channel)
 
   g_stereo_settings[channel] = g_step_buffer[channel] - STEREO_SET + 1;
 
-  if(!is_audio_channel_active(channel))
+  if (!is_audio_channel_active(channel))
   {
     uint8_t reg = g_audio_register_data[channel].frequency_register;
     OPL_1_WRITE(reg, 0x00);
@@ -742,25 +752,26 @@ void stereo_change_event(const uint8_t channel)
     OPL_1_WRITE(reg, 0x00);
   }
 
-  if(!is_music_channel_active(channel))
+  if (!is_music_channel_active(channel))
   {
     /* In rhythm mode channels 7 - 9 hold the drum frequencies, so leave those alone */
-    if(!(g_mbm_header.sustain & 0x20) || channel < FIRST_DRUM_CHANNEL)
+    if (!(g_mbm_header.sustain & 0x20) || channel < FIRST_DRUM_CHANNEL)
       write_music_frequency(channel, 0x00, 0x00);
   }
 }
 
 void note_link_event(const uint8_t channel)
 {
-  int8_t link = g_step_buffer[channel] - 189;
+  int8_t link                                = g_step_buffer[channel] - 189;
   g_mbm_status_table[channel].frequency_mode = FREQUENCY_MODE_NORMAL;
 
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     g_mbm_status_table[channel].audio.last_note += link;
 
-    uint8_t reg = g_audio_register_data[channel].frequency_register;
-    uint16_t frequency = (2 * g_frequency_table[g_mbm_status_table[channel].audio.last_note - 1]) - 1;
+    uint8_t  reg = g_audio_register_data[channel].frequency_register;
+    uint16_t frequency =
+        (2 * g_frequency_table[g_mbm_status_table[channel].audio.last_note - 1]) - 1;
 
     uint8_t data = frequency & 0xFF;
     data += g_mbm_status_table[channel].reverb_value;
@@ -777,7 +788,7 @@ void note_link_event(const uint8_t channel)
     g_mbm_status_table[channel].audio.last_frequency_high = data;
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
 
@@ -794,19 +805,20 @@ void note_link_event(const uint8_t channel)
 
 void pitch_event(const uint8_t channel)
 {
-  int8_t value = g_step_buffer[channel] - 208;
-  g_mbm_status_table[channel].frequency_mode = FREQUENCY_MODE_PITCH_BEND;
+  int8_t value                                 = g_step_buffer[channel] - 208;
+  g_mbm_status_table[channel].frequency_mode   = FREQUENCY_MODE_PITCH_BEND;
   g_mbm_status_table[channel].pitch_bend_value = value;
 
-  /* chpidm: prepare the MSX-AUDIO frequency for bending down (double F-number, one block lower) */
-  if(value < 0 && is_audio_channel_active(channel))
+  /* chpidm: prepare the MSX-AUDIO frequency for bending down (double F-number, one block lower)
+   */
+  if (value < 0 && is_audio_channel_active(channel))
   {
     MBM_NOTE_DATA *audio = &g_mbm_status_table[channel].audio;
-    uint8_t high = audio->last_frequency_high;
+    uint8_t        high  = audio->last_frequency_high;
 
-    if(!(high & 0x02))
+    if (!(high & 0x02))
     {
-      uint16_t fnum = (((uint16_t)(high & 0xDF) << 8) | audio->last_frequency_low) << 1;
+      uint16_t fnum = (((uint16_t) (high & 0xDF) << 8) | audio->last_frequency_low) << 1;
 
       audio->last_frequency_low  = fnum & 0xFF;
       audio->last_frequency_high = ((high & 0xFC) - 4) | ((fnum >> 8) & 0x03);
@@ -814,11 +826,11 @@ void pitch_event(const uint8_t channel)
   }
 
   /* chpidp: prepare the MSX-MUSIC frequency for bending down */
-  if(value < 0 && is_music_channel_active(channel))
+  if (value < 0 && is_music_channel_active(channel))
   {
     MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
 
-    if(!(music->last_frequency_high & 0x01))
+    if (!(music->last_frequency_high & 0x01))
     {
       music->last_frequency_high--;
       music->last_frequency_low <<= 1;
@@ -828,7 +840,7 @@ void pitch_event(const uint8_t channel)
 
 static void change_brightness(const uint8_t channel, const uint8_t delta)
 {
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     uint8_t value = delta + g_mbm_status_table[channel].audio.brightness;
 
@@ -838,7 +850,8 @@ static void change_brightness(const uint8_t channel, const uint8_t delta)
   }
 
   /* Only the custom instrument has a brightness; its register is shared by all channels */
-  if(is_music_channel_active(channel) && g_mbm_status_table[channel].music.last_instrument >= FIRST_CUSTOM_INSTRUMENT)
+  if (is_music_channel_active(channel) &&
+      g_mbm_status_table[channel].music.last_instrument >= FIRST_CUSTOM_INSTRUMENT)
   {
     uint8_t value = delta + g_mbm_status_table[channel].music.brightness;
 
@@ -867,7 +880,7 @@ void sustain_event(const uint8_t channel)
 {
   g_mbm_status_table[channel].frequency_mode = FREQUENCY_MODE_NORMAL;
 
-  if(is_audio_channel_active(channel))
+  if (is_audio_channel_active(channel))
   {
     uint8_t reg  = g_audio_register_data[channel].frequency_register;
     uint8_t data = g_mbm_status_table[channel].audio.last_frequency_low;
@@ -881,7 +894,7 @@ void sustain_event(const uint8_t channel)
     g_mbm_status_table[channel].audio.last_frequency_high = data;
   }
 
-  if(is_music_channel_active(channel))
+  if (is_music_channel_active(channel))
   {
     MBM_NOTE_DATA *music = &g_mbm_status_table[channel].music;
 
@@ -899,25 +912,24 @@ void modulation_event(const uint8_t channel)
 void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
 {
   /* Frequency 0 = keep the previous delta-N (1 - 60 select g_sample_delta_n) */
-  if(frequency)
+  if (frequency)
   {
     frequency--;
 
-    if(frequency < sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0]))
+    if (frequency < sizeof(g_sample_delta_n) / sizeof(g_sample_delta_n[0]))
     {
       OPL_ADPCM_WRITE(0x11, g_sample_delta_n[frequency].delta_n_high);
       OPL_ADPCM_WRITE(0x10, g_sample_delta_n[frequency].delta_n_low);
     }
   }
 
-  if(volume)
-    OPL_ADPCM_WRITE(0x12, (uint8_t)((volume << 1) | 1));
+  if (volume) OPL_ADPCM_WRITE(0x12, (uint8_t) ((volume << 1) | 1));
 
   /* Sample 0 = no new sample, 1 - 14 select a block from the sample kit header */
-  if(!sample_number) return;
+  if (!sample_number) return;
 
   sample_number--;
-  if(sample_number >= NR_OF_SAMPLE_BLOCKS) return;
+  if (sample_number >= NR_OF_SAMPLE_BLOCKS) return;
 
   OPL_ADPCM_WRITE(0x09, g_sample_blocks[sample_number].start_address_low);
   OPL_ADPCM_WRITE(0x0a, g_sample_blocks[sample_number].start_address_high);
@@ -929,16 +941,17 @@ void play_sample(uint8_t frequency, uint8_t volume, uint8_t sample_number)
   OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_START_BIT | 0x20);
 }
 
-bool load_sample_kit(const char* file_name)
+bool load_sample_kit(const char *file_name)
 {
   bool result = false;
 
-  char* sample_kit_name = (char *)READ_BUFFER;
+  char *sample_kit_name = (char *) READ_BUFFER;
 
   strcpy(sample_kit_name, file_name);
   uint8_t found = strlen(sample_kit_name) - 1;
-  while(sample_kit_name[found] != '\\' && sample_kit_name[found] != ':' && found > 0) found--;
-  if(found) 
+  while (sample_kit_name[found] != '\\' && sample_kit_name[found] != ':' && found > 0)
+    found--;
+  if (found)
     sample_kit_name[found + 1] = '\0';
   else
     sample_kit_name[found] = '\0';
@@ -946,7 +959,7 @@ bool load_sample_kit(const char* file_name)
   uint8_t l = strlen(sample_kit_name);
   uint8_t c = 0;
 
-  while(c < 8 && g_mbm_header.sample_kit_name[c] != ' ')
+  while (c < 8 && g_mbm_header.sample_kit_name[c] != ' ')
   {
     sample_kit_name[l + c] = g_mbm_header.sample_kit_name[c];
     c++;
@@ -955,7 +968,7 @@ bool load_sample_kit(const char* file_name)
 
   strcat(sample_kit_name, ".MBK");
 
-  if(!g_player_interface->file_exists(sample_kit_name))
+  if (!g_player_interface->file_exists(sample_kit_name))
   {
     /* Try to load the sample kit based on the file name */
     strcpy(sample_kit_name, file_name);
@@ -963,7 +976,7 @@ bool load_sample_kit(const char* file_name)
     strcat(sample_kit_name, ".MBK");
   }
 
-  if(g_player_interface->file_exists(sample_kit_name))
+  if (g_player_interface->file_exists(sample_kit_name))
   {
     result = true;
 
@@ -982,13 +995,13 @@ bool load_sample_kit(const char* file_name)
     OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, 0x60);
 
     /* The kit starts with a 56 byte block table (14 x start/end), which is not sample data */
-    g_player_interface->file_read((uint8_t *)g_sample_blocks, SAMPLE_FILE_HEADER_SIZE);
+    g_player_interface->file_read((uint8_t *) g_sample_blocks, SAMPLE_FILE_HEADER_SIZE);
 
     /* Followed by 32 KB of ADPCM data, loaded into sample RAM from address 0 */
-    for(uint8_t i = 0; i < NR_OF_SAMPLE_BLOCK_CHUNKS; i++)
+    for (uint8_t i = 0; i < NR_OF_SAMPLE_BLOCK_CHUNKS; i++)
     {
-      g_player_interface->file_read((uint8_t *)READ_BUFFER, READ_BUFFER_SIZE);
-      g_player_interface->write_opl_adpcm_data((uint8_t*)READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->file_read((uint8_t *) READ_BUFFER, READ_BUFFER_SIZE);
+      g_player_interface->write_opl_adpcm_data((uint8_t *) READ_BUFFER, READ_BUFFER_SIZE);
     }
     g_player_interface->file_close();
 
@@ -998,7 +1011,8 @@ bool load_sample_kit(const char* file_name)
     OPL_ADPCM_WRITE(OPL_ADPCM_CONTROL, OPL_ADPCM_RESET_BIT);
 
     /* Sample block table: {start, stop} Y8950 register values */
-    g_player_interface->set_opl_adpcm_sample_table((const uint16_t *)g_sample_blocks, NR_OF_SAMPLE_BLOCKS);
+    g_player_interface->set_opl_adpcm_sample_table((const uint16_t *) g_sample_blocks,
+                                                   NR_OF_SAMPLE_BLOCKS);
   }
 
   return result;

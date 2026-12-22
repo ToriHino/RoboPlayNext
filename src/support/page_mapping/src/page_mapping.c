@@ -1,8 +1,8 @@
 
-/* 
+/*
  * Page mapping
  *
- * Provides support functions to run application functions on P1 and P2 while 
+ * Provides support functions to run application functions on P1 and P2 while
  * another segment is active.
  */
 
@@ -25,17 +25,17 @@ static dos2_mapper_handle_t g_entry_list_page;
 void page_mapping_init(void)
 {
   // Initialize MSX-DOS2 mapper support
-  if(!dos2_mapper_init()) dos2_terminate(_IBDOS); 
+  if (!dos2_mapper_init()) dos2_terminate(_IBDOS);
 
   // Store application application pages
   g_application_page_1 = dos2_mapper_get_p1();
   g_application_page_2 = dos2_mapper_get_p2();
 
   // Allocate dedicated pages used by the application
-  g_player_page = dos2_mapper_alloc();
-  g_song_page = dos2_mapper_alloc();
+  g_player_page      = dos2_mapper_alloc();
+  g_song_page        = dos2_mapper_alloc();
   g_player_data_page = g_song_page;
-  g_entry_list_page = dos2_mapper_alloc();
+  g_entry_list_page  = dos2_mapper_alloc();
 }
 
 /* ------------------------------------------------------------------ */
@@ -100,8 +100,7 @@ void page_mapping_reset_player_data_page(void)
 /* ------------------------------------------------------------------ */
 void page_mapping_restore_application_pages(void)
 {
-  if(dos2_mapper_get_p1() == g_player_page)
-    g_player_data_page = dos2_mapper_get_p2();
+  if (dos2_mapper_get_p1() == g_player_page) g_player_data_page = dos2_mapper_get_p2();
 
   dos2_mapper_put_p1(g_application_page_1);
   dos2_mapper_put_p2(g_application_page_2);

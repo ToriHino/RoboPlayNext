@@ -51,7 +51,7 @@ typedef enum
   OPNA_BACKEND_NONE,
   OPNA_BACKEND_MAKOTO
 } OPNA_BACKEND;
-  
+
 typedef enum
 {
   PSG_BACKEND_NONE,
@@ -79,14 +79,14 @@ typedef enum
   SID_BACKEND_MOONSOUND
 } SID_BACKEND;
 
-#define PLAYER_HOST_AUDIO_EXPECT_MSX_AUDIO  0x0001U
-#define PLAYER_HOST_AUDIO_EXPECT_MOONSOUND  0x0002U
-#define PLAYER_HOST_AUDIO_EXPECT_MSX_MIDI   0x0004U
-#define PLAYER_HOST_AUDIO_EXPECT_MSX_MUSIC  0x0008U
-#define PLAYER_HOST_AUDIO_EXPECT_SFG        0x0010U
-#define PLAYER_HOST_AUDIO_EXPECT_SOUNDSTAR  0x0020U
-#define PLAYER_HOST_AUDIO_EXPECT_SCC        0x0040U
-#define PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ  0x0080U
+#define PLAYER_HOST_AUDIO_EXPECT_MSX_AUDIO 0x0001U
+#define PLAYER_HOST_AUDIO_EXPECT_MOONSOUND 0x0002U
+#define PLAYER_HOST_AUDIO_EXPECT_MSX_MIDI  0x0004U
+#define PLAYER_HOST_AUDIO_EXPECT_MSX_MUSIC 0x0008U
+#define PLAYER_HOST_AUDIO_EXPECT_SFG       0x0010U
+#define PLAYER_HOST_AUDIO_EXPECT_SOUNDSTAR 0x0020U
+#define PLAYER_HOST_AUDIO_EXPECT_SCC       0x0040U
+#define PLAYER_HOST_AUDIO_EXPECT_PLAYSONIQ 0x0080U
 
 /* =========================================================
  * Data structures
@@ -112,20 +112,20 @@ typedef struct PLAYER_HOST_AUDIO_DEVICE_FLAGS
 
 typedef struct PLAYER_HOST_AUDIO_SELECTION
 {
-  OPL_BACKEND opl_backend;
-  OPLL_BACKEND opll_backend;
-  ADPCM_BACKEND adpcm_backend;
-  MIDI_BACKEND midi_backend;
-  OPM_BACKEND opm_backend;
-  OPNA_BACKEND opna_backend;
-  PSG_BACKEND psg_backend;
+  OPL_BACKEND     opl_backend;
+  OPLL_BACKEND    opll_backend;
+  ADPCM_BACKEND   adpcm_backend;
+  MIDI_BACKEND    midi_backend;
+  OPM_BACKEND     opm_backend;
+  OPNA_BACKEND    opna_backend;
+  PSG_BACKEND     psg_backend;
   SAA1099_BACKEND saa1099_backend;
-  SCC_BACKEND scc_backend;
-  SID_BACKEND sid_backend;
-  uint8_t opl_mode;
-  bool set_opl_mode;
-  uint32_t declared_types;    /* bit n is set when the player declares AUDIO_TYPE n */
-  bool opl2_stereo_converted; /* Player declared OPL2 and the host converted it to dual OPL2 */
+  SCC_BACKEND     scc_backend;
+  SID_BACKEND     sid_backend;
+  uint8_t         opl_mode;
+  bool            set_opl_mode;
+  uint32_t        declared_types; /* bit n is set when the player declares AUDIO_TYPE n */
+  bool opl2_stereo_converted;     /* Player declared OPL2 and the host converted it to dual OPL2 */
 } PLAYER_HOST_AUDIO_SELECTION;
 
 /* =========================================================

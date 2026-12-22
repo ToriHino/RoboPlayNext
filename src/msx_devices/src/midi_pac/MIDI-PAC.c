@@ -1,6 +1,6 @@
 /*
  * MIDI-PAC.c - Driver for the MIDI-PAC by WORP3 and SuperSoniqs.
- * 
+ *
  * MIDI-PAC is an expansion for MSX computers, intended to play PSG and MSX-MUSIC over MIDI.
  * Next to that it can also drive MIDI devices in direct mode.
  */
@@ -21,14 +21,14 @@
  * MIDI-PAC player source waits this out to overcome turbo R speed.
  */
 #define MIDI_PAC_NS_AFTER_SELECT    6705UL
-#define MIDI_PAC_TICKS_AFTER_SELECT IO_TICKS_FROM_NS(MIDI_PAC_NS_AFTER_SELECT)  /* 3 */
+#define MIDI_PAC_TICKS_AFTER_SELECT IO_TICKS_FROM_NS(MIDI_PAC_NS_AFTER_SELECT) /* 3 */
 
 /* Z80 mode: loops of io_z80_delay(). The call overhead alone (~30 T-states)
    already covers the 24 clock cycles. */
 #define MIDI_PAC_Z80_LOOPS_AFTER_SELECT 0
 
 static IO_DELAY g_midi_pac_delay;
- 
+
 void midi_pac_select_register_internal(const uint8_t address)
 {
   midi_pac_register_address = address;
@@ -51,10 +51,11 @@ void midi_pac_send_byte_internal(const uint8_t data)
 {
   VIS_MIDI(data);
 
-  while (midi_pac_readback & 0x01);
+  while (midi_pac_readback & 0x01)
+    ;
 
   midi_pac_select_register_internal(MIDI_PAC_REG_DATA_OUT);
-  uint8_t handshake = midi_pac_readback & 0x02;
+  uint8_t handshake      = midi_pac_readback & 0x02;
   midi_pac_register_data = data;
   while ((midi_pac_readback & 0x02) == handshake)
   {

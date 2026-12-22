@@ -16,7 +16,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-const char* get_player_info(void)
+const char *get_player_info(void)
 {
   return "DOSBox Raw OPL Player v1.0 by RoboSoft";
 }
@@ -26,7 +26,7 @@ const char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-const char* get_song_title(void)
+const char *get_song_title(void)
 {
   return "-";
 }
@@ -36,7 +36,7 @@ const char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-const char* get_song_author(void)
+const char *get_song_author(void)
 {
   return "-";
 }
@@ -46,26 +46,40 @@ const char* get_song_author(void)
  *
  * Returns the description of the currently loaded song.
  * ========================================================= */
-const char* get_song_description(void)
+const char *get_song_description(void)
 {
-  if(g_dro_type == DRO_TYPE_0_1)
+  if (g_dro_type == DRO_TYPE_0_1)
   {
-    switch(g_dro1_header.hardware_type)
+    switch (g_dro1_header.hardware_type)
     {
-      case CHIP_TYPE_OPL2: return "DRO 0.1 format (OPL2 register dumps)"; break;
-      case CHIP_TYPE_OPL3: return "DRO 0.1 format (OPL3 register dumps)"; break;
-      case CHIP_TYPE_DUAL_OPL2: return "DRO 0.1 format (dual OPL2 register dumps)"; break;
-      default: return "DRO 0.1 format (OPL register dumps of unknown type)";
+    case CHIP_TYPE_OPL2:
+      return "DRO 0.1 format (OPL2 register dumps)";
+      break;
+    case CHIP_TYPE_OPL3:
+      return "DRO 0.1 format (OPL3 register dumps)";
+      break;
+    case CHIP_TYPE_DUAL_OPL2:
+      return "DRO 0.1 format (dual OPL2 register dumps)";
+      break;
+    default:
+      return "DRO 0.1 format (OPL register dumps of unknown type)";
     }
   }
-  else if(g_dro_type == DRO_TYPE_2_0)
+  else if (g_dro_type == DRO_TYPE_2_0)
   {
-    switch(g_dro2_header.hardware_type)
+    switch (g_dro2_header.hardware_type)
     {
-      case CHIP_TYPE_OPL2: return "DRO 2.0 format (OPL2 register dumps)"; break;
-      case CHIP_TYPE_OPL3: return "DRO 2.0 format (OPL3 register dumps)"; break;
-      case CHIP_TYPE_DUAL_OPL2: return "DRO 2.0 format (dual OPL2 register dumps)"; break;
-      default: return "DRO 2.0 format (OPL register dumps of unknown type)";
+    case CHIP_TYPE_OPL2:
+      return "DRO 2.0 format (OPL2 register dumps)";
+      break;
+    case CHIP_TYPE_OPL3:
+      return "DRO 2.0 format (OPL3 register dumps)";
+      break;
+    case CHIP_TYPE_DUAL_OPL2:
+      return "DRO 2.0 format (dual OPL2 register dumps)";
+      break;
+    default:
+      return "DRO 2.0 format (OPL register dumps of unknown type)";
     }
   }
   else
@@ -103,43 +117,44 @@ float get_refresh_rate(void)
  * Loads the specified DRO file.
  * Returns true on success, false on failure.
  * ========================================================= */
-bool load(const char* const file_name)
+bool load(const char *const file_name)
 {
   g_player_interface->file_open(file_name);
 
   g_player_interface->file_read(&g_dro_header, sizeof(DRO_HEADER));
-  if(strncmp(g_dro_header.signature, "DBRAWOPL", sizeof(g_dro_header.signature)))
+  if (strncmp(g_dro_header.signature, "DBRAWOPL", sizeof(g_dro_header.signature)))
   {
-      g_player_interface->file_close();
-      return false;
+    g_player_interface->file_close();
+    return false;
   }
 
-  if(g_dro_header.version_major == 0 && g_dro_header.version_minor == 1)
+  if (g_dro_header.version_major == 0 && g_dro_header.version_minor == 1)
   {
-      g_dro_type = DRO_TYPE_0_1;
+    g_dro_type = DRO_TYPE_0_1;
   }
-  else if(g_dro_header.version_major == 2 && g_dro_header.version_minor == 0)
+  else if (g_dro_header.version_major == 2 && g_dro_header.version_minor == 0)
   {
-      g_dro_type = DRO_TYPE_2_0;
+    g_dro_type = DRO_TYPE_2_0;
   }
   else
   {
-      g_player_interface->file_close();
-      return false;
+    g_player_interface->file_close();
+    return false;
   }
 
-  g_segment_index = 0;
+  g_segment_index                   = 0;
   g_segment_list[g_segment_index++] = g_player_interface->memory_get_initial_segment();
 
   uint32_t data_size = 0;
-  uint16_t offset = 0;
+  uint16_t offset    = 0;
 
-  if(g_dro_type == DRO_TYPE_0_1)
+  if (g_dro_type == DRO_TYPE_0_1)
   {
     g_player_interface->file_read(&g_dro1_header, sizeof(DRO1_HEADER));
 
     data_size = g_dro1_header.length_bytes;
-    if(g_dro1_header.hardware_extra[0] != 0x00 || g_dro1_header.hardware_extra[1] != 0x00 || g_dro1_header.hardware_extra[2] != 0x00)
+    if (g_dro1_header.hardware_extra[0] != 0x00 || g_dro1_header.hardware_extra[1] != 0x00 ||
+        g_dro1_header.hardware_extra[2] != 0x00)
     {
       // Early version of DRO 0.1 only used single uint8_t for hardware_type
       SONG_BASE[offset++] = g_dro1_header.hardware_extra[0];
@@ -150,12 +165,18 @@ bool load(const char* const file_name)
     }
 
     // Indicate which audio types are used
-    switch(g_dro1_header.hardware_type)
+    switch (g_dro1_header.hardware_type)
     {
-      case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
-      case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
-      case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
-    }      
+    case CHIP_TYPE_OPL2:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
+      break;
+    case CHIP_TYPE_OPL3:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+      break;
+    case CHIP_TYPE_DUAL_OPL2:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL);
+      break;
+    }
   }
   else
   {
@@ -165,38 +186,44 @@ bool load(const char* const file_name)
     data_size = g_dro2_header.length_pairs * 2;
 
     // Indicate which audio types are used
-    switch(g_dro2_header.hardware_type)
+    switch (g_dro2_header.hardware_type)
     {
-      case CHIP_TYPE_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2); break;
-      case CHIP_TYPE_OPL3: g_player_interface->use_audio_type(AUDIO_TYPE_OPL3); break;
-      case CHIP_TYPE_DUAL_OPL2: g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL); break;
+    case CHIP_TYPE_OPL2:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
+      break;
+    case CHIP_TYPE_OPL3:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
+      break;
+    case CHIP_TYPE_DUAL_OPL2:
+      g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL);
+      break;
     }
   }
 
-  while(data_size > 0)
+  while (data_size > 0)
   {
-      /* Request the rest of the segment, but never more than the stream holds */
-      const uint16_t space = SONG_DATA_SIZE - offset;
-      const uint16_t request = (data_size < space) ? (uint16_t)data_size : space;
+    /* Request the rest of the segment, but never more than the stream holds */
+    const uint16_t space   = SONG_DATA_SIZE - offset;
+    const uint16_t request = (data_size < space) ? (uint16_t) data_size : space;
 
-      const uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
+    const uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
 
-      /* Truncated file: stop instead of looping forever */
-      if(!bytes_read) break;
+    /* Truncated file: stop instead of looping forever */
+    if (!bytes_read) break;
 
-      data_size -= bytes_read;
-      offset += bytes_read;
+    data_size -= bytes_read;
+    offset += bytes_read;
 
-      if(offset == SONG_DATA_SIZE)
-      {
-          g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
-          g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
-          offset = 0;
-      }
+    if (offset == SONG_DATA_SIZE)
+    {
+      g_segment_list[g_segment_index] = g_player_interface->memory_allocate_segment();
+      g_player_interface->memory_activate_segment(g_segment_list[g_segment_index++]);
+      offset = 0;
+    }
   }
 
   g_player_interface->file_close();
-  return true;  
+  return true;
 }
 
 /* =========================================================
@@ -212,7 +239,7 @@ void rewind(const uint8_t subsong)
   g_segment_index = 0;
   g_player_interface->memory_activate_segment(g_segment_list[g_segment_index]);
   g_song_data = SONG_BASE;
- 
+
   g_delay_counter = 0;
   g_index_pointer = 0;
 
@@ -223,24 +250,24 @@ void rewind(const uint8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
- bool update(void)
+bool update(void)
 {
-  if(g_delay_counter) g_delay_counter--;
+  if (g_delay_counter) g_delay_counter--;
 
-  while(!g_delay_counter)
+  while (!g_delay_counter)
   {
-    if(g_dro_type == DRO_TYPE_0_1)
+    if (g_dro_type == DRO_TYPE_0_1)
     {
-      if(g_index_pointer > g_dro1_header.length_bytes) return false;
+      if (g_index_pointer > g_dro1_header.length_bytes) return false;
 
       handle_dro_1_update();
     }
     else
     {
-      if(++g_index_pointer > g_dro2_header.length_pairs) return false;
+      if (++g_index_pointer > g_dro2_header.length_pairs) return false;
 
       handle_dro_2_update();
     }
@@ -260,15 +287,15 @@ void rewind(const uint8_t subsong)
  * ========================================================= */
 uint8_t get_next_data_byte(void)
 {
-    uint8_t value = *g_song_data++;
+  uint8_t value = *g_song_data++;
 
-    if(g_song_data == (void*)(SONG_BASE_ADDRESS + SONG_DATA_SIZE))
-    {
-        g_song_data = SONG_BASE;
-        g_player_interface->memory_activate_segment(g_segment_list[++g_segment_index]);
-    }
+  if (g_song_data == (void *) (SONG_BASE_ADDRESS + SONG_DATA_SIZE))
+  {
+    g_song_data = SONG_BASE;
+    g_player_interface->memory_activate_segment(g_segment_list[++g_segment_index]);
+  }
 
-    return value;
+  return value;
 }
 
 /* ========================================================
@@ -279,40 +306,40 @@ uint8_t get_next_data_byte(void)
 void handle_dro_1_update(void)
 {
   uint8_t data_value;
-  
+
   uint8_t register_value = get_next_data_byte();
   g_index_pointer++;
 
-  switch(register_value)
+  switch (register_value)
   {
-    case 0x00:
-      g_delay_counter = get_next_data_byte();
-      g_index_pointer++;
-      break;
-    case 0x01:
-      g_delay_counter = get_next_data_byte();
-      g_index_pointer++;
-      g_delay_counter += (256 * get_next_data_byte());
-      g_index_pointer++;
-      break;
-    case 0x02:
-      g_high_opl_chip = false;
-      break;
-    case 0x03:
-      g_high_opl_chip = true;
-      break;
-    case 0x04:
-      register_value = get_next_data_byte();
-      g_index_pointer++;
-    default:
-      data_value = get_next_data_byte();
-      g_index_pointer++;
+  case 0x00:
+    g_delay_counter = get_next_data_byte();
+    g_index_pointer++;
+    break;
+  case 0x01:
+    g_delay_counter = get_next_data_byte();
+    g_index_pointer++;
+    g_delay_counter += (256 * get_next_data_byte());
+    g_index_pointer++;
+    break;
+  case 0x02:
+    g_high_opl_chip = false;
+    break;
+  case 0x03:
+    g_high_opl_chip = true;
+    break;
+  case 0x04:
+    register_value = get_next_data_byte();
+    g_index_pointer++;
+  default:
+    data_value = get_next_data_byte();
+    g_index_pointer++;
 
     // Send update to OPL
-    if(g_high_opl_chip)
-        OPL_2_WRITE(register_value, data_value);
+    if (g_high_opl_chip)
+      OPL_2_WRITE(register_value, data_value);
     else
-        OPL_1_WRITE(register_value, data_value);
+      OPL_1_WRITE(register_value, data_value);
   }
 }
 
@@ -324,13 +351,13 @@ void handle_dro_1_update(void)
 void handle_dro_2_update(void)
 {
   uint8_t register_index = get_next_data_byte();
-  uint8_t value = get_next_data_byte();
+  uint8_t value          = get_next_data_byte();
 
-  if(register_index == g_dro2_header.short_delay_code)
+  if (register_index == g_dro2_header.short_delay_code)
   {
     g_delay_counter = value + 1;
   }
-  else if(register_index == g_dro2_header.long_delay_code)
+  else if (register_index == g_dro2_header.long_delay_code)
   {
     g_delay_counter = (value + 1) << 8;
   }
@@ -338,7 +365,7 @@ void handle_dro_2_update(void)
   {
     uint8_t actual_register;
 
-    if(register_index & 0x80)
+    if (register_index & 0x80)
     {
       register_index &= 0x7f;
       actual_register = g_code_map[register_index];

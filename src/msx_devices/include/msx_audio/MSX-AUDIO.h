@@ -1,4 +1,4 @@
-/* 
+/*
  * MSX-AUDIO.h - Driver for the MSX-AUDIO standard.
  *
  * MSX-AUDIO is a standard for MSX featuring a Yamaha Y8950 (OPL1) FM chip and ADPCM sample support.
@@ -31,7 +31,7 @@ void msx_audio_set_timer(const uint16_t deci_hz);
 void msx_audio_stop_timer(void);
 
 uint8_t msx_audio_read_status_register(void);
-void msx_audio_write_fm_register(const uint8_t reg, const uint8_t value);
+void    msx_audio_write_fm_register(const uint8_t reg, const uint8_t value);
 uint8_t msx_audio_read_fm_register(const uint8_t reg);
 
 void msx_audio_write_adpcm(const uint8_t reg, const uint8_t value);

@@ -45,7 +45,7 @@ void makoto_reset(void)
   for (channel = 0; channel < 3; channel++)
   {
     makoto_write_register_internal(MAKOTO_BANK_0, 0x28, channel);
-    makoto_write_register_internal(MAKOTO_BANK_0, 0x28, (uint8_t)(channel + 4));
+    makoto_write_register_internal(MAKOTO_BANK_0, 0x28, (uint8_t) (channel + 4));
   }
 
   /* Silence and disable the three SSG tone/noise generators. */

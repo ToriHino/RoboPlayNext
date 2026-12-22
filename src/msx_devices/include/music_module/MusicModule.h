@@ -1,9 +1,9 @@
 /*
  * MusicModule.h - Driver for the Philips Music Module.
  *
- * The Music Module (NMS1205) is a sound expansion for MSX computers. It provides the MSX-AUDIO standard
- * and an additional MIDI interface to drive MIDI devices. This driver only implements the MIDI interface,
- * as the MSX-AUDIO standard is already implemented in the MSX-AUDIO driver.
+ * The Music Module (NMS1205) is a sound expansion for MSX computers. It provides the MSX-AUDIO
+ * standard and an additional MIDI interface to drive MIDI devices. This driver only implements the
+ * MIDI interface, as the MSX-AUDIO standard is already implemented in the MSX-AUDIO driver.
  */
 
 #ifndef __MUSIC_MODULE_H

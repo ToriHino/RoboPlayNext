@@ -2,7 +2,8 @@
  * SFG-0x.h - Driver for the Yamaha SFG-05 and SFG-01 devices.
  *
  * The Yamaha SFG-05 and SFG-01 are MSX sound expansions featuring a Yamaha YM2151 (OPM) chip.
- * Next to that they also feature a MIDI interface to drive MIDI devices but this is not supported by this driver.
+ * Next to that they also feature a MIDI interface to drive MIDI devices but this is not supported
+ * by this driver.
  */
 
 #ifndef __SFG_0X_H
@@ -27,6 +28,6 @@ void sfg_set_timer(const uint16_t deci_hz);
 void sfg_stop_timer(void);
 
 uint8_t sfg_read_status_register(void);
-void sfg_write_register(const uint8_t reg, const uint8_t value);
+void    sfg_write_register(const uint8_t reg, const uint8_t value);
 
 #endif /* __SFG_0X_H */

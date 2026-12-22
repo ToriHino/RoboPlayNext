@@ -33,14 +33,13 @@
  *   3360 ns  -> 2        23520 ns -> 8
  * Evaluated at compile time for constant arguments. Max 255 ticks.
  */
-#define IO_TICKS_FROM_NS(ns) \
-  ((uint8_t)((((ns) + IO_TICK_NS - 1UL) / IO_TICK_NS) + 1UL))
+#define IO_TICKS_FROM_NS(ns) ((uint8_t) ((((ns) + IO_TICK_NS - 1UL) / IO_TICK_NS) + 1UL))
 
 /* Per-chip delay state (timer mode only). */
 typedef struct
 {
-  uint8_t stamp;  /* timer value right after the last write */
-  uint8_t ticks;  /* ticks that must have passed since 'stamp'; 0 = none pending */
+  uint8_t stamp; /* timer value right after the last write */
+  uint8_t ticks; /* ticks that must have passed since 'stamp'; 0 = none pending */
 } IO_DELAY;
 
 /* Detect the machine type. Safe to call more than once. */

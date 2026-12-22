@@ -1,6 +1,6 @@
- /*
-  * MWM: MoonBlaster Wave player implementation for RoboPlay
-  */
+/*
+ * MWM: MoonBlaster Wave player implementation for RoboPlay
+ */
 
 #include <string.h>
 
@@ -9,8 +9,8 @@
 #include "player_interface.h"
 #include "mwm.h"
 
-#define READ_BUFFER       0xC000
-#define READ_BUFFER_SIZE  0x1000
+#define READ_BUFFER      0xC000
+#define READ_BUFFER_SIZE 0x1000
 
 /* =========================================================
  * RoboPlay player interface
@@ -21,7 +21,7 @@
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-const char* get_player_info(void)
+const char *get_player_info(void)
 {
   return "MoonBlaster Wave player V1.1 by RoboSoft";
 }
@@ -31,7 +31,7 @@ const char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-const char* get_song_title(void)
+const char *get_song_title(void)
 {
   return g_song_name;
 }
@@ -41,7 +41,7 @@ const char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-const char* get_song_author(void)
+const char *get_song_author(void)
 {
   return "-";
 }
@@ -51,7 +51,7 @@ const char* get_song_author(void)
  *
  * Returns the description of the currently loaded song.
  * ========================================================= */
-const char* get_song_description(void)
+const char *get_song_description(void)
 {
   return g_wave_kit_name;
 }
@@ -75,13 +75,13 @@ uint8_t get_subsongs(void)
  * ========================================================= */
 float get_refresh_rate(void)
 {
-  if(g_base_frequency == 0)
-      return 60.0;
-  else if(g_base_frequency == 1)
-      return 50.0;
+  if (g_base_frequency == 0)
+    return 60.0;
+  else if (g_base_frequency == 1)
+    return 50.0;
 
   float s = g_base_frequency * 0.0000808;
-  return 1.0/s + 0.5;
+  return 1.0 / s + 0.5;
 }
 
 /* =========================================================
@@ -94,12 +94,13 @@ bool load(const char *file_name)
 {
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL4_WAVE);
 
-  if(!load_song_data(file_name)) return false;;
-  if(!load_wave_kit(file_name)) return false;
+  if (!load_song_data(file_name)) return false;
+  ;
+  if (!load_wave_kit(file_name)) return false;
 
   g_waves_segment = g_player_interface->memory_allocate_segment();
   g_player_interface->memory_activate_segment(g_waves_segment);
-  g_waves_table = (uint8_t **)SONG_BASE_ADDRESS;
+  g_waves_table = (uint8_t **) SONG_BASE_ADDRESS;
 
   g_player_interface->file_open_from_framework("WAVES.DAT");
   g_player_interface->file_read_to_segment(0, SONG_DATA_SIZE);
@@ -123,19 +124,19 @@ void rewind(int8_t subsong)
 
   for (uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
   {
-    g_status_table[i].last_note = 0;
-    g_status_table[i].frequency_mode = FREQUENCY_MODE_NORMAL;
+    g_status_table[i].last_note        = 0;
+    g_status_table[i].frequency_mode   = FREQUENCY_MODE_NORMAL;
     g_status_table[i].pitch_bend_speed = 0;
     g_status_table[i].modulation_index = 0;
     g_status_table[i].modulation_count = 0;
-    g_status_table[i].detune_value = g_mwm_header->detune[i] << 1;
-    g_status_table[i].next_tone_low = 0;
-    g_status_table[i].next_tone_high = 0;
-    g_status_table[i].next_frequency = 0;
-    g_status_table[i].pseudo_reverb = REVERB_DISABLED;
-    g_status_table[i].frequency_table = 0;
-    g_status_table[i].pitch_frequency = 0;
-    g_status_table[i].header_bytes = 0;
+    g_status_table[i].detune_value     = g_mwm_header->detune[i] << 1;
+    g_status_table[i].next_tone_low    = 0;
+    g_status_table[i].next_tone_high   = 0;
+    g_status_table[i].next_frequency   = 0;
+    g_status_table[i].pseudo_reverb    = REVERB_DISABLED;
+    g_status_table[i].frequency_table  = 0;
+    g_status_table[i].pitch_frequency  = 0;
+    g_status_table[i].header_bytes     = 0;
 
     /* Initial wave number */
     g_status_table[i].current_wave = g_mwm_header->wave_numbers[g_mwm_header->start_waves[i] - 1];
@@ -143,7 +144,7 @@ void rewind(int8_t subsong)
     /* Start volume */
     uint8_t volume = g_mwm_header->wave_volumes[g_mwm_header->start_waves[i] - 1];
 
-    uint8_t level_direct = (volume & 0x01);
+    uint8_t level_direct     = (volume & 0x01);
     g_status_table[i].volume = (4 * volume) | level_direct;
 
     OPL_WAVE_WRITE(0x50 + i, g_status_table[i].volume);
@@ -159,7 +160,7 @@ void rewind(int8_t subsong)
   g_speed_count = g_speed - 3;
 
   g_transpose_value = 0;
-  
+
   g_position = MAX_POSITION;
   g_step     = MAX_STEP;
 }
@@ -168,7 +169,7 @@ void rewind(int8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
 bool update(void)
@@ -176,69 +177,69 @@ bool update(void)
   handle_frequency_mode();
 
   g_speed_count++;
-  if(g_speed_count >= g_speed)
+  if (g_speed_count >= g_speed)
   {
     g_speed_count = 0;
 
     play_waves();
 
     /* Play next step line */
-    for(uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
+    for (uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
     {
-      if(g_step_buffer[i])
+      if (g_step_buffer[i])
       {
-        if(g_step_buffer[i] <= NOTE_ON)
+        if (g_step_buffer[i] <= NOTE_ON)
           note_on_event(i);
-        else if(g_step_buffer[i] == NOTE_OFF)
+        else if (g_step_buffer[i] == NOTE_OFF)
           note_off_event(i);
-        else if(g_step_buffer[i] < VOLUME_CHANGE)
+        else if (g_step_buffer[i] < VOLUME_CHANGE)
           wave_change_event(i);
-        else if(g_step_buffer[i] < STEREO_SET)
+        else if (g_step_buffer[i] < STEREO_SET)
           volume_change_event(i);
-        else if(g_step_buffer[i] < NOTE_LINK)
+        else if (g_step_buffer[i] < NOTE_LINK)
           stereo_change_event(i);
-        else if(g_step_buffer[i] < PITCH_BEND)
+        else if (g_step_buffer[i] < PITCH_BEND)
           note_link_event(i);
-        else if(g_step_buffer[i] < DETUNE)
+        else if (g_step_buffer[i] < DETUNE)
           pitch_bend_event(i);
-        else if(g_step_buffer[i] < MODULATION)
+        else if (g_step_buffer[i] < MODULATION)
           detune_event(i);
-        else if(g_step_buffer[i] < REVERB_ON)
+        else if (g_step_buffer[i] < REVERB_ON)
           modulation_event(i);
-        else if(g_step_buffer[i] == REVERB_ON)
+        else if (g_step_buffer[i] == REVERB_ON)
           reverb_on_event(i);
-        else if(g_step_buffer[i] < LFO)
+        else if (g_step_buffer[i] < LFO)
           damp_event(i);
-        else if(g_step_buffer[i] < REVERB_OFF)
+        else if (g_step_buffer[i] < REVERB_OFF)
           lfo_event(i);
-        else if(g_step_buffer[i] == REVERB_OFF)
+        else if (g_step_buffer[i] == REVERB_OFF)
           reverb_off_event(i);
-        else if(g_step_buffer[i] < NO_EVENT)
+        else if (g_step_buffer[i] < NO_EVENT)
           extra_lfo_event(i);
       }
     }
 
     /* Handle command channel */
-    if(g_step_buffer[COMMAND_CHANNEL])
+    if (g_step_buffer[COMMAND_CHANNEL])
     {
-      if(g_step_buffer[COMMAND_CHANNEL] <= COMMAND_TEMPO)
+      if (g_step_buffer[COMMAND_CHANNEL] <= COMMAND_TEMPO)
         tempo_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] == COMMAND_PATTERN_END)
+      else if (g_step_buffer[COMMAND_CHANNEL] == COMMAND_PATTERN_END)
         pattern_end_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] < COMMAND_TRANSPOSE)
+      else if (g_step_buffer[COMMAND_CHANNEL] < COMMAND_TRANSPOSE)
         status_byte_command();
-      else if(g_step_buffer[COMMAND_CHANNEL] < COMMAND_FREQUENCY)
+      else if (g_step_buffer[COMMAND_CHANNEL] < COMMAND_FREQUENCY)
         transpose_command();
       else
         frequency_command();
-    }       
+    }
   }
   else
   {
-    if(g_speed_count == (g_speed - 1))
+    if (g_speed_count == (g_speed - 1))
     {
       g_step++;
-      if(g_step > MAX_STEP)
+      if (g_step > MAX_STEP)
       {
         g_step = 0;
         next_song_position();
@@ -248,27 +249,27 @@ bool update(void)
 
       uint8_t value = *g_pattern_data;
       g_pattern_data++;
-      if(value == 0xFF)
+      if (value == 0xFF)
       {
         /* Empty line */
-        for(uint8_t n = 0; n < STEP_BUFFER_SIZE; n++)
-            g_step_buffer[n] = 0;
+        for (uint8_t n = 0; n < STEP_BUFFER_SIZE; n++)
+          g_step_buffer[n] = 0;
       }
       else
       {
         /* Decrunch next step line */
-        uint8_t c = 0;
+        uint8_t c          = 0;
         g_step_buffer[c++] = value;
 
         uint8_t data[3];
         data[0] = *g_pattern_data++;
         data[1] = *g_pattern_data++;
         data[2] = *g_pattern_data++;
-        for(uint8_t i = 0; i < 3; i++)
+        for (uint8_t i = 0; i < 3; i++)
         {
-          for(uint8_t j = 0; j < 8; j++)
+          for (uint8_t j = 0; j < 8; j++)
           {
-            if(data[i] & 0x80)
+            if (data[i] & 0x80)
               g_step_buffer[c++] = *g_pattern_data++;
             else
               g_step_buffer[c++] = 0x00;
@@ -278,9 +279,9 @@ bool update(void)
       }
 
       g_player_interface->memory_activate_segment(g_waves_segment);
-      for(uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
+      for (uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
       {
-        if(g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
+        if (g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
         {
           g_status_table[i].frequency_mode = FREQUENCY_MODE_NORMAL;
           calculate_wave(i);
@@ -289,7 +290,7 @@ bool update(void)
 
       g_player_interface->memory_activate_segment(g_song_segments[g_current_song_segment]);
     }
-  }  
+  }
 
   return true;
 }
@@ -298,7 +299,7 @@ bool update(void)
  * Support functions
  * ========================================================= */
 
- bool load_song_data(const char *file_name)
+bool load_song_data(const char *file_name)
 {
   g_player_interface->file_open(file_name);
 
@@ -306,9 +307,9 @@ bool update(void)
   g_player_interface->file_read(&signature, 6);
 
   bool edit_mode = false;
-  if(strncmp(signature, "MBMS\x10\x08", 6))
+  if (strncmp(signature, "MBMS\x10\x08", 6))
   {
-    if(strncmp(signature, "MBMS\x10\x07", 6))
+    if (strncmp(signature, "MBMS\x10\x07", 6))
     {
       g_player_interface->file_close();
       return false;
@@ -318,21 +319,21 @@ bool update(void)
 
   uint8_t *destination = SONG_BASE;
 
-  if(edit_mode)
+  if (edit_mode)
   {
     /* Read position table */
     g_position_table = destination + sizeof(MWM_HEADER);
     g_player_interface->file_read(g_position_table, MAX_POSITION + 1);
 
     /* Read header */
-    g_mwm_header = (MWM_HEADER *)destination;
+    g_mwm_header = (MWM_HEADER *) destination;
     destination += g_player_interface->file_read(g_mwm_header, sizeof(MWM_HEADER));
     destination += g_mwm_header->song_length + 1;
   }
   else
   {
     /* Read header */
-    g_mwm_header = (MWM_HEADER *)destination;
+    g_mwm_header = (MWM_HEADER *) destination;
     destination += g_player_interface->file_read(g_mwm_header, sizeof(MWM_HEADER));
   }
 
@@ -342,7 +343,7 @@ bool update(void)
   strncpy(g_wave_kit_name, g_mwm_header->wave_kit_name, WAVE_KIT_NAME_LENGTH);
   g_wave_kit_name[WAVE_KIT_NAME_LENGTH] = '\0';
 
-  if(!edit_mode)
+  if (!edit_mode)
   {
     /* Read position table */
     g_position_table = destination;
@@ -351,8 +352,8 @@ bool update(void)
 
   /* Read pattern addresses */
   uint8_t max_position = 0;
-  for(uint8_t i =0; i < g_mwm_header->song_length + 1; i++)
-    if(g_position_table[i] > max_position) max_position = g_position_table[i];
+  for (uint8_t i = 0; i < g_mwm_header->song_length + 1; i++)
+    if (g_position_table[i] > max_position) max_position = g_position_table[i];
 
   g_patterns = destination;
   destination += g_player_interface->file_read(g_patterns, sizeof(uint8_t *) * (max_position + 1));
@@ -361,21 +362,21 @@ bool update(void)
   MWM_PATTERN_HEADER pattern_header;
 
   uint8_t  segment_index = 0;
-  uint16_t offset = (uint16_t)(destination - SONG_BASE);  /* first block follows the tables */
+  uint16_t offset = (uint16_t) (destination - SONG_BASE); /* first block follows the tables */
   g_song_segments[segment_index] = g_player_interface->memory_get_initial_segment();
 
   g_player_interface->file_read(&pattern_header, sizeof(MWM_PATTERN_HEADER));
-  while(pattern_header.nr_of_patterns && segment_index < MAX_SONG_SEGMENTS)
+  while (pattern_header.nr_of_patterns && segment_index < MAX_SONG_SEGMENTS)
   {
-    if(segment_index)
+    if (segment_index)
     {
-      offset = 0;
+      offset                         = 0;
       g_song_segments[segment_index] = g_player_interface->memory_allocate_segment();
       g_player_interface->memory_activate_segment(g_song_segments[segment_index]);
     }
 
     /* A short read means a truncated file */
-    if(g_player_interface->file_read_to_segment(offset, pattern_header.size) < pattern_header.size)
+    if (g_player_interface->file_read_to_segment(offset, pattern_header.size) < pattern_header.size)
       break;
 
     g_player_interface->file_read(&pattern_header, sizeof(MWM_PATTERN_HEADER));
@@ -385,38 +386,38 @@ bool update(void)
   /* Read XLFO data */
   g_player_interface->file_read(&signature, 4);
 
-  if(!strncmp(signature, "XLFO", 4))
-      g_player_interface->file_read(g_xlfo, sizeof(g_xlfo));
+  if (!strncmp(signature, "XLFO", 4)) g_player_interface->file_read(g_xlfo, sizeof(g_xlfo));
 
   g_player_interface->file_close();
 
   return true;
 }
 
-bool load_wave_kit(const char* file_name)
+bool load_wave_kit(const char *file_name)
 {
   bool result = false;
 
-  char* wave_kit_name = (char *)READ_BUFFER;
+  char *wave_kit_name = (char *) READ_BUFFER;
 
   strcpy(wave_kit_name, file_name);
   uint8_t found = strlen(wave_kit_name) - 1;
-  while(wave_kit_name[found] != '\\' && wave_kit_name[found] != ':' && found > 0) found--;
-  if(found) 
-      wave_kit_name[found + 1] = '\0';
+  while (wave_kit_name[found] != '\\' && wave_kit_name[found] != ':' && found > 0)
+    found--;
+  if (found)
+    wave_kit_name[found + 1] = '\0';
   else
-      wave_kit_name[found] = '\0';
+    wave_kit_name[found] = '\0';
 
   uint8_t l = strlen(wave_kit_name);
   uint8_t c = 0;
 
-  while(g_mwm_header->wave_kit_name[c] != ' ' && c < 8)
+  while (g_mwm_header->wave_kit_name[c] != ' ' && c < 8)
     wave_kit_name[l + c] = g_mwm_header->wave_kit_name[c++];
   wave_kit_name[l + c] = '\0';
 
   strcat(wave_kit_name, ".MWK");
 
-  if(!g_player_interface->file_exists(wave_kit_name))
+  if (!g_player_interface->file_exists(wave_kit_name))
   {
     /* Try to load the wave kit based on the file name */
     strcpy(wave_kit_name, file_name);
@@ -424,8 +425,8 @@ bool load_wave_kit(const char* file_name)
     strcat(wave_kit_name, ".MWK");
   }
 
-  if(g_player_interface->file_exists(wave_kit_name))
-  {      
+  if (g_player_interface->file_exists(wave_kit_name))
+  {
     result = true;
 
     g_player_interface->file_open(wave_kit_name);
@@ -434,12 +435,12 @@ bool load_wave_kit(const char* file_name)
     g_player_interface->file_read(&signature, 6);
 
     bool edit_mode = false;
-    if(strncmp(signature, "MBMS\x10\x0D", 6))
+    if (strncmp(signature, "MBMS\x10\x0D", 6))
     {
-      if(strncmp(signature, "MBMS\x10\x0C", 6))
+      if (strncmp(signature, "MBMS\x10\x0C", 6))
       {
         g_player_interface->file_close();
-          return false;
+        return false;
       }
       edit_mode = true;
     }
@@ -453,9 +454,9 @@ bool load_wave_kit(const char* file_name)
     g_player_interface->file_read(g_own_patches, nr_of_waves * sizeof(OWN_PATCH));
 
     uint8_t name_buffer[16];
-    if(edit_mode)
+    if (edit_mode)
     {
-      for(uint8_t i = 0; i < nr_of_waves; i++)
+      for (uint8_t i = 0; i < nr_of_waves; i++)
         g_player_interface->file_read(name_buffer, sizeof(name_buffer));
     }
 
@@ -464,13 +465,12 @@ bool load_wave_kit(const char* file_name)
 
     uint16_t header_address = 0;
     uint32_t sample_address = 0x200300;
-    for(uint8_t i = 0; i < MAX_OWN_TONES; i++)
+    for (uint8_t i = 0; i < MAX_OWN_TONES; i++)
     {
       uint8_t sample_header[13];
-      if(g_own_tone_info[i] & 0x01)
+      if (g_own_tone_info[i] & 0x01)
       {
-        if(edit_mode)
-            g_player_interface->file_read(name_buffer, sizeof(name_buffer));           
+        if (edit_mode) g_player_interface->file_read(name_buffer, sizeof(name_buffer));
 
         g_player_interface->file_read(sample_header, 11 + 2);
 
@@ -479,7 +479,7 @@ bool load_wave_kit(const char* file_name)
         OPL_WAVE_WRITE(4, (header_address >> 8) & 0xFF);
         OPL_WAVE_WRITE(5, header_address & 0xFF);
 
-        if(g_own_tone_info[i] & 0x20)
+        if (g_own_tone_info[i] & 0x20)
         {
           /* Start address */
           OPL_WAVE_WRITE(6, sample_header[12] | (g_own_tone_info[i] & 0xC0));
@@ -502,27 +502,26 @@ bool load_wave_kit(const char* file_name)
         OPL_WAVE_WRITE(6, sample_header[4]);
         OPL_WAVE_WRITE(6, sample_header[5]);
 
+        OPL_WAVE_WRITE(6, sample_header[6]);  /* LFO, VIB                */
+        OPL_WAVE_WRITE(6, sample_header[7]);  /* AR, D1R                 */
+        OPL_WAVE_WRITE(6, sample_header[8]);  /* DL, D2R                 */
+        OPL_WAVE_WRITE(6, sample_header[9]);  /* Rate correction , RR    */
+        OPL_WAVE_WRITE(6, sample_header[10]); /* AM                      */
 
-        OPL_WAVE_WRITE(6, sample_header[6]);       /* LFO, VIB                */
-        OPL_WAVE_WRITE(6, sample_header[7]);       /* AR, D1R                 */
-        OPL_WAVE_WRITE(6, sample_header[8]);       /* DL, D2R                 */
-        OPL_WAVE_WRITE(6, sample_header[9]);       /* Rate correction , RR    */
-        OPL_WAVE_WRITE(6, sample_header[10]);      /* AM                      */
-
-        if(!(g_own_tone_info[i] & 0x20))
+        if (!(g_own_tone_info[i] & 0x20))
         {
           /* Set wave memory adress */
           OPL_WAVE_WRITE(3, (sample_address >> 16) & 0x3F);
-          OPL_WAVE_WRITE(4, (sample_address >> 8)  & 0xFF);
+          OPL_WAVE_WRITE(4, (sample_address >> 8) & 0xFF);
           OPL_WAVE_WRITE(5, sample_address & 0xFF);
 
           uint16_t bytes_left = sample_header[11] + 256 * sample_header[12];
-          while(bytes_left)
+          while (bytes_left)
           {
-            uint16_t read_size = (bytes_left > READ_BUFFER_SIZE) ? READ_BUFFER_SIZE : bytes_left;
-            uint16_t bytes_read = g_player_interface->file_read((void*)READ_BUFFER, read_size);
+            uint16_t read_size  = (bytes_left > READ_BUFFER_SIZE) ? READ_BUFFER_SIZE : bytes_left;
+            uint16_t bytes_read = g_player_interface->file_read((void *) READ_BUFFER, read_size);
 
-            g_player_interface->write_opl_wave_data((uint8_t*)READ_BUFFER, bytes_read);
+            g_player_interface->write_opl_wave_data((uint8_t *) READ_BUFFER, bytes_read);
 
             sample_address += bytes_read;
             bytes_left -= bytes_read;
@@ -543,52 +542,53 @@ bool load_wave_kit(const char* file_name)
 
 void next_song_position(void)
 {
-  if(g_position < g_mwm_header->song_length)
+  if (g_position < g_mwm_header->song_length)
   {
     g_position++;
   }
   else
   {
-    if(g_mwm_header->loop_position != MAX_POSITION && g_position != MAX_POSITION)
+    if (g_mwm_header->loop_position != MAX_POSITION && g_position != MAX_POSITION)
       g_position = g_mwm_header->loop_position;
     else
       g_position = 0;
   }
 
-  uint16_t pattern_data = (uint16_t)g_patterns[g_position_table[g_position]];
+  uint16_t pattern_data  = (uint16_t) g_patterns[g_position_table[g_position]];
   g_current_song_segment = pattern_data >> 14;
-  pattern_data = pattern_data & 0x3FFF;
+  pattern_data           = pattern_data & 0x3FFF;
 
-  g_pattern_data = (uint8_t *)(pattern_data + SONG_BASE_ADDRESS);
+  g_pattern_data = (uint8_t *) (pattern_data + SONG_BASE_ADDRESS);
 }
 
 void calculate_wave(const uint8_t channel)
 {
   uint16_t frequency;
-  uint8_t note = g_step_buffer[channel] - 1;
+  uint8_t  note = g_step_buffer[channel] - 1;
 
-  if((g_status_table[channel].current_wave == 175) && (note > 35))
+  if ((g_status_table[channel].current_wave == 175) && (note > 35))
   {
     /* GM Drum patch */
-    if(note > 89) note = 89;
+    if (note > 89) note = 89;
     note -= 36;
 
-    GM_DRUM_PATCH *patch = (GM_DRUM_PATCH *)(g_waves_table[g_status_table[channel].current_wave] + sizeof(PATCH));
+    GM_DRUM_PATCH *patch =
+        (GM_DRUM_PATCH *) (g_waves_table[g_status_table[channel].current_wave] + sizeof(PATCH));
     g_status_table[channel].next_tone_low  = patch[note].tone;
     g_status_table[channel].next_tone_high = 0;
-    g_status_table[channel].header_bytes = patch[note].header_bytes;
-    frequency = patch[note].frequency;
+    g_status_table[channel].header_bytes   = patch[note].header_bytes;
+    frequency                              = patch[note].frequency;
   }
-  else if(g_status_table[channel].current_wave > 175)
+  else if (g_status_table[channel].current_wave > 175)
   {
     /* Own wave */
-    OWN_PATCH      *patch = &g_own_patches[g_status_table[channel].current_wave - 176];
+    OWN_PATCH      *patch      = &g_own_patches[g_status_table[channel].current_wave - 176];
     OWN_PATCH_PART *patch_part = patch->patch_part;
-    if(patch->transpose) note += g_transpose_value;
+    if (patch->transpose) note += g_transpose_value;
     g_status_table[channel].header_bytes = 0;
 
     uint8_t min_note = 0;
-    while(note >= patch_part->next_patch_note)
+    while (note >= patch_part->next_patch_note)
     {
       min_note = patch_part->next_patch_note;
       patch_part++;
@@ -597,14 +597,14 @@ void calculate_wave(const uint8_t channel)
     g_status_table[channel].next_tone_low  = patch_part->tone + 128;
     g_status_table[channel].next_tone_high = 1;
 
-    note = patch_part->tone_note + note - min_note;
+    note                              = patch_part->tone_note + note - min_note;
     g_status_table[channel].last_note = note;
 
     uint8_t type = (g_own_tone_info[patch_part->tone] & 0x06) >> 1;
 
-    if(type == 0x00)
+    if (type == 0x00)
       g_status_table[channel].frequency_table = g_waves_table[FRQ_TAB_AMIGA];
-    else if(type == 0x01)
+    else if (type == 0x01)
       g_status_table[channel].frequency_table = g_waves_table[FRQ_TAB_PC];
     else
       g_status_table[channel].frequency_table = g_waves_table[FRQ_TAB_TURBO];
@@ -614,24 +614,24 @@ void calculate_wave(const uint8_t channel)
   else
   {
     /* Regular wave */
-    PATCH      *patch = (PATCH *)g_waves_table[g_status_table[channel].current_wave];
+    PATCH      *patch      = (PATCH *) g_waves_table[g_status_table[channel].current_wave];
     PATCH_PART *patch_part = &patch->patch_part;
 
-    if(patch->transpose) note += g_transpose_value;
+    if (patch->transpose) note += g_transpose_value;
     g_status_table[channel].header_bytes = patch->header_bytes;
 
-    uint8_t min_note = 0;       
-    while(note >= patch_part->next_patch_note)
+    uint8_t min_note = 0;
+    while (note >= patch_part->next_patch_note)
     {
-        min_note = patch_part->next_patch_note;
-        patch_part++;
+      min_note = patch_part->next_patch_note;
+      patch_part++;
     }
 
     g_status_table[channel].next_tone_low  = patch_part->tone_low;
     g_status_table[channel].next_tone_high = patch_part->tone_high & 0x01;
 
-    note = note + (patch_part->tone_high >> 1) - min_note;
-    g_status_table[channel].last_note = note;
+    note                                    = note + (patch_part->tone_high >> 1) - min_note;
+    g_status_table[channel].last_note       = note;
     g_status_table[channel].frequency_table = patch_part->frequency_table;
 
     uint16_t octave = g_tabdiv12[note][0] << 8;
@@ -642,7 +642,7 @@ void calculate_wave(const uint8_t channel)
   }
 
   int detune_value = g_status_table[channel].detune_value * 2;
-  if(detune_value >= 0) detune_value += 0x0800;
+  if (detune_value >= 0) detune_value += 0x0800;
   frequency += detune_value;
   frequency &= 0xF7FF;
 
@@ -651,17 +651,19 @@ void calculate_wave(const uint8_t channel)
 
 void play_waves(void)
 {
-  for(uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
+  for (uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
   {
-    if(g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
+    if (g_step_buffer[i] && g_step_buffer[i] <= NOTE_ON)
     {
       g_status_table[i].pitch_frequency = g_status_table[i].next_frequency;
 
-      OPL_WAVE_WRITE(0x68 + i, 0x00);   /* Off */
-      OPL_WAVE_WRITE(0x50 + i, 0xFF);   /* Volume to 0 */
+      OPL_WAVE_WRITE(0x68 + i, 0x00); /* Off */
+      OPL_WAVE_WRITE(0x50 + i, 0xFF); /* Volume to 0 */
 
-      OPL_WAVE_WRITE(0x20 + i, (g_status_table[i].next_frequency & 0xFF) | g_status_table[i].next_tone_high);
-      OPL_WAVE_WRITE(0x38 + i, (g_status_table[i].next_frequency >> 8) | g_status_table[i].pseudo_reverb);
+      OPL_WAVE_WRITE(0x20 + i,
+                     (g_status_table[i].next_frequency & 0xFF) | g_status_table[i].next_tone_high);
+      OPL_WAVE_WRITE(0x38 + i,
+                     (g_status_table[i].next_frequency >> 8) | g_status_table[i].pseudo_reverb);
       OPL_WAVE_WRITE(0x08 + i, g_status_table[i].next_tone_low);
       g_player_interface->wait_for_opl_wave_load();
     }
@@ -696,22 +698,23 @@ void frequency_command(void)
 
 void handle_frequency_mode(void)
 {
-  for(uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
-  {      
-    if(g_status_table[i].frequency_mode == FREQUENCY_MODE_PITCH_BEND)
+  for (uint8_t i = 0; i < NR_WAVE_CHANNELS; i++)
+  {
+    if (g_status_table[i].frequency_mode == FREQUENCY_MODE_PITCH_BEND)
       handle_pitch_bend(i);
-    else if(g_status_table[i].frequency_mode >= FREQUENCY_MODE_MODULATION)
+    else if (g_status_table[i].frequency_mode >= FREQUENCY_MODE_MODULATION)
       handle_modulation(i);
   }
 }
 
 void handle_pitch_bend(const uint8_t channel)
 {
-  uint16_t frequency = g_status_table[channel].pitch_frequency + g_status_table[channel].pitch_bend_speed;
+  uint16_t frequency =
+      g_status_table[channel].pitch_frequency + g_status_table[channel].pitch_bend_speed;
 
-  if(frequency & 0x0800)
+  if (frequency & 0x0800)
   {
-    if(g_status_table[channel].pitch_bend_speed < 0)
+    if (g_status_table[channel].pitch_bend_speed < 0)
       frequency = frequency & 0xF7FF;
     else
       frequency += 0x0800;
@@ -729,43 +732,44 @@ void handle_modulation(const uint8_t channel)
 
   uint8_t count = g_status_table[channel].modulation_count;
   int8_t  value = g_mwm_header->modulation[g_status_table[channel].modulation_index][count];
-  frequency = frequency + (4 * value);
+  frequency     = frequency + (4 * value);
 
-  if(frequency & 0x0800)
+  if (frequency & 0x0800)
   {
-    if(value < 0)
+    if (value < 0)
       frequency = frequency & 0xF7FF;
     else
       frequency += 0x0800;
   }
 
   g_status_table[channel].pitch_frequency = frequency;
-  
+
   count = (count + 1) % MODULATION_WAVE_LENGTH;
-  g_status_table[channel].modulation_count = (g_status_table[channel].modulation_count + 1) % MODULATION_WAVE_LENGTH;
-  if(g_mwm_header->modulation[g_status_table[channel].modulation_index][count] == 10) count = 0;
+  g_status_table[channel].modulation_count =
+      (g_status_table[channel].modulation_count + 1) % MODULATION_WAVE_LENGTH;
+  if (g_mwm_header->modulation[g_status_table[channel].modulation_index][count] == 10) count = 0;
   g_status_table[channel].modulation_count = count;
 
   OPL_WAVE_WRITE(0x20 + channel, (frequency & 0xFF) | g_status_table[channel].next_tone_high);
-  OPL_WAVE_WRITE(0x38 + channel, (frequency >> 8) | g_status_table[channel].pseudo_reverb);   
+  OPL_WAVE_WRITE(0x38 + channel, (frequency >> 8) | g_status_table[channel].pseudo_reverb);
 }
 
 void note_on_event(const uint8_t channel)
 {
-  if(g_status_table[channel].header_bytes)
+  if (g_status_table[channel].header_bytes)
   {
     g_player_interface->memory_activate_segment(g_waves_segment);
-    
+
     uint8_t index = 0;
 
-    uint8_t reg = 0x80;
+    uint8_t reg   = 0x80;
     uint8_t value = g_status_table[channel].header_bytes[index++];
     do
     {
-        OPL_WAVE_WRITE(reg + channel, value);
-        reg   = g_status_table[channel].header_bytes[index++];
-        value = g_status_table[channel].header_bytes[index++];
-    } while(reg != 0xFF);
+      OPL_WAVE_WRITE(reg + channel, value);
+      reg   = g_status_table[channel].header_bytes[index++];
+      value = g_status_table[channel].header_bytes[index++];
+    } while (reg != 0xFF);
 
     g_player_interface->memory_activate_segment(g_song_segments[g_current_song_segment]);
   }
@@ -783,23 +787,23 @@ void note_off_event(const uint8_t channel)
 }
 
 void wave_change_event(const uint8_t channel)
-{   
+{
   g_status_table[channel].frequency_mode = FREQUENCY_MODE_NORMAL;
 
-  uint8_t wave = g_step_buffer[channel] - WAVE_CHANGE;
+  uint8_t wave                         = g_step_buffer[channel] - WAVE_CHANGE;
   g_status_table[channel].current_wave = g_mwm_header->wave_numbers[wave];
 
-  uint8_t volume = g_mwm_header->wave_volumes[wave];
-  uint8_t level_direct = (g_status_table[channel].volume & 1);
+  uint8_t volume                 = g_mwm_header->wave_volumes[wave];
+  uint8_t level_direct           = (g_status_table[channel].volume & 1);
   g_status_table[channel].volume = (4 * volume) | level_direct;
 }
 
 void volume_change_event(const uint8_t channel)
 {
   uint8_t volume = g_step_buffer[channel] - VOLUME_CHANGE;
-  volume = (volume ^ 0x1F) << 1;
+  volume         = (volume ^ 0x1F) << 1;
 
-  uint8_t level_direct = (g_status_table[channel].volume & 0x01);
+  uint8_t level_direct           = (g_status_table[channel].volume & 0x01);
   g_status_table[channel].volume = (4 * volume) | level_direct;
 
   OPL_WAVE_WRITE(0x50 + channel, g_status_table[channel].volume);
@@ -822,7 +826,8 @@ void note_link_event(const uint8_t channel)
   g_status_table[channel].last_note = note;
 
   uint16_t frequency;
-  if((g_status_table[channel].next_tone_high == 1) && (g_status_table[channel].next_tone_low >= 128))
+  if ((g_status_table[channel].next_tone_high == 1) &&
+      (g_status_table[channel].next_tone_low >= 128))
   {
     /* Link own wave */
     g_player_interface->memory_activate_segment(g_waves_segment);
@@ -842,7 +847,7 @@ void note_link_event(const uint8_t channel)
   }
 
   int detune_value = g_status_table[channel].detune_value * 2;
-  if(detune_value >= 0) detune_value += 0x0800;
+  if (detune_value >= 0) detune_value += 0x0800;
   frequency += detune_value;
   frequency &= 0xF7FF;
 
@@ -854,22 +859,22 @@ void note_link_event(const uint8_t channel)
 
 void pitch_bend_event(const uint8_t channel)
 {
-  int8_t value = g_step_buffer[channel] - (PITCH_BEND + 9);
-  g_status_table[channel].frequency_mode = FREQUENCY_MODE_PITCH_BEND;
+  int8_t value                             = g_step_buffer[channel] - (PITCH_BEND + 9);
+  g_status_table[channel].frequency_mode   = FREQUENCY_MODE_PITCH_BEND;
   g_status_table[channel].pitch_bend_speed = value * 4;
 }
 
 void detune_event(const uint8_t channel)
 {
-  int value = g_step_buffer[channel] - (DETUNE + 3);
+  int value                            = g_step_buffer[channel] - (DETUNE + 3);
   g_status_table[channel].detune_value = value * 4;
 }
 
 void modulation_event(const uint8_t channel)
 {
-  int8_t value = g_step_buffer[channel] - MODULATION;
+  int8_t value                             = g_step_buffer[channel] - MODULATION;
   g_status_table[channel].pitch_bend_speed = 0;
-  g_status_table[channel].frequency_mode = FREQUENCY_MODE_MODULATION;
+  g_status_table[channel].frequency_mode   = FREQUENCY_MODE_MODULATION;
   g_status_table[channel].modulation_index = value;
   g_status_table[channel].modulation_count = 0;
 }
@@ -887,7 +892,7 @@ void reverb_off_event(const uint8_t channel)
 void damp_event(const uint8_t channel)
 {
   g_status_table[channel].frequency_mode = FREQUENCY_MODE_NORMAL;
-  
+
   uint8_t value = g_player_interface->read_opl_wave_register(0x68 + channel);
   OPL_WAVE_WRITE(0x68 + channel, value | 0x40);
 }
@@ -895,7 +900,7 @@ void damp_event(const uint8_t channel)
 void lfo_event(const uint8_t channel)
 {
   g_status_table[channel].frequency_mode = FREQUENCY_MODE_NORMAL;
-  
+
   uint8_t value = g_player_interface->read_opl_wave_register(0x68 + channel);
   OPL_WAVE_WRITE(0x68 + channel, value ^ 0x20);
 }

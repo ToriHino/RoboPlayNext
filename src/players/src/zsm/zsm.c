@@ -9,7 +9,7 @@
 
 static uint32_t u24(const uint8_t *p)
 {
-  return ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0];
+  return ((uint32_t) p[2] << 16) | ((uint32_t) p[1] << 8) | p[0];
 }
 
 /* =========================================================
@@ -21,7 +21,7 @@ static uint32_t u24(const uint8_t *p)
  *
  * Return a short string identifying this player implementation.
  * ========================================================= */
-const char* get_player_info(void)
+const char *get_player_info(void)
 {
   return "Commander X16 zsound player V1.2 by RoboSoft";
 }
@@ -31,7 +31,7 @@ const char* get_player_info(void)
  *
  * Return the title of the currently loaded song.
  * ========================================================= */
-const char* get_song_title(void)
+const char *get_song_title(void)
 {
   return "-";
 }
@@ -41,7 +41,7 @@ const char* get_song_title(void)
  *
  * Return the author of the currently loaded song.
  * ========================================================= */
-const char* get_song_author(void)
+const char *get_song_author(void)
 {
   return "-";
 }
@@ -51,7 +51,7 @@ const char* get_song_author(void)
  *
  * Return the description of the currently loaded song.
  * ========================================================= */
-const char* get_song_description(void)
+const char *get_song_description(void)
 {
   return "-";
 }
@@ -60,7 +60,7 @@ const char* get_song_description(void)
  * Player interface: get_subsongs
  *
  * Returns the number of subsongs in the currently loaded file.
- * Note: This format does not support subsongs, so this function 
+ * Note: This format does not support subsongs, so this function
  * returns a fixed value of 0.
  * ========================================================= */
 uint8_t get_subsongs(void)
@@ -90,8 +90,8 @@ bool load(char *const file_name)
 
   g_player_interface->file_open(file_name);
 
-  if(g_player_interface->file_read(&g_header, sizeof(ZSM_HEADER)) != sizeof(ZSM_HEADER) ||
-     g_header.magic_header[0] != 'z' || g_header.magic_header[1] != 'm')
+  if (g_player_interface->file_read(&g_header, sizeof(ZSM_HEADER)) != sizeof(ZSM_HEADER) ||
+      g_header.magic_header[0] != 'z' || g_header.magic_header[1] != 'm')
   {
     g_player_interface->file_close();
     return false;
@@ -100,13 +100,13 @@ bool load(char *const file_name)
   g_player_interface->use_audio_type(AUDIO_TYPE_OPM);
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
 
-  g_refresh = g_header.tick_rate ? (float)g_header.tick_rate : 60.0f;
+  g_refresh = g_header.tick_rate ? (float) g_header.tick_rate : 60.0f;
 
   // The music stream ends where the PCM block starts (or at the end of the file)
   uint32_t data_size = u24(g_header.pcm_offset);
-  if(data_size == 0)
+  if (data_size == 0)
     data_size = 0x400000UL;
-  else if(data_size > sizeof(ZSM_HEADER))
+  else if (data_size > sizeof(ZSM_HEADER))
     data_size -= sizeof(ZSM_HEADER);
   else
   {
@@ -118,22 +118,21 @@ bool load(char *const file_name)
   // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
   // Segment 0 starts with room for the header, so a file offset maps directly
   // onto (offset / SONG_DATA_SIZE, offset % SONG_DATA_SIZE).
-  g_segment_index = 0;
+  g_segment_index   = 0;
   g_segment_list[0] = g_player_interface->memory_get_initial_segment();
   g_player_interface->memory_activate_segment(g_segment_list[0]);
 
   uint16_t offset = sizeof(ZSM_HEADER);
 
-  while(data_size > 0)
+  while (data_size > 0)
   {
-    if(offset == SONG_DATA_SIZE)
+    if (offset == SONG_DATA_SIZE)
     {
       // Out of list space: keep what we have, the stream just ends early
-      if(g_segment_index == ZSM_MAX_SEGMENTS - 1)
-        break;
+      if (g_segment_index == ZSM_MAX_SEGMENTS - 1) break;
 
       uint8_t segment = g_player_interface->memory_allocate_segment();
-      if(segment == 0)
+      if (segment == 0)
       {
         g_player_interface->file_close();
         return false;
@@ -147,41 +146,39 @@ bool load(char *const file_name)
 
     /* Request the rest of the segment, but never more than the stream holds */
     uint16_t request = SONG_DATA_SIZE - offset;
-    if(data_size < request)
-      request = (uint16_t)data_size;
+    if (data_size < request) request = (uint16_t) data_size;
 
     uint16_t bytes_read = g_player_interface->file_read_to_segment(offset, request);
 
     data_size -= bytes_read;
-    offset    += bytes_read;
+    offset += bytes_read;
 
     /* Short read: end of file (the 0x400000 "until EOF" size) or a truncated file */
-    if(bytes_read < request)
-      break;
+    if (bytes_read < request) break;
   }
 
   g_player_interface->file_close();
 
   g_last_segment = g_segment_index;
-  g_data_end = (uint8_t *)(SONG_BASE_ADDRESS + offset);
+  g_data_end     = (uint8_t *) (SONG_BASE_ADDRESS + offset);
 
   // Nothing but the header: no stream to play
-  if(g_last_segment == 0 && offset == sizeof(ZSM_HEADER))
-    return false;
+  if (g_last_segment == 0 && offset == sizeof(ZSM_HEADER)) return false;
 
   // Loop point: file offset of the stream position to continue from at the end
   uint32_t loop_offset = u24(g_header.loop_point);
-  if(ZSM_LOOP_COUNT > 0 && loop_offset >= sizeof(ZSM_HEADER))
+  if (ZSM_LOOP_COUNT > 0 && loop_offset >= sizeof(ZSM_HEADER))
   {
     uint32_t loop_segment = loop_offset / SONG_DATA_SIZE;
-    uint16_t loop_in_seg  = (uint16_t)(loop_offset % SONG_DATA_SIZE);
+    uint16_t loop_in_seg  = (uint16_t) (loop_offset % SONG_DATA_SIZE);
 
-    if(loop_segment < g_last_segment ||
-       (loop_segment == g_last_segment && (uint8_t *)(SONG_BASE_ADDRESS + loop_in_seg) < g_data_end))
+    if (loop_segment < g_last_segment ||
+        (loop_segment == g_last_segment &&
+         (uint8_t *) (SONG_BASE_ADDRESS + loop_in_seg) < g_data_end))
     {
-      g_has_loop = true;
-      g_loop_segment = (uint8_t)loop_segment;
-      g_loop_offset = loop_in_seg;
+      g_has_loop     = true;
+      g_loop_segment = (uint8_t) loop_segment;
+      g_loop_offset  = loop_in_seg;
     }
   }
 
@@ -198,41 +195,41 @@ void rewind(int8_t subsong)
   uint8_t i;
 
   /* No subsongs in this format */
-  (void)subsong;
+  (void) subsong;
 
   seek_to(0, sizeof(ZSM_HEADER));
 
   g_delay_counter = 0;
-  g_loops_done = 0;
-  g_freq_dirty = 0;
-  g_key_dirty = 0;
+  g_loops_done    = 0;
+  g_freq_dirty    = 0;
+  g_key_dirty     = 0;
 
   // Silence both chips: a song that ended (or was restarted) mid-note must not hang
-  for(i = 0; i < NR_OF_PSG_CHANNELS; i++)
+  for (i = 0; i < NR_OF_PSG_CHANNELS; i++)
   {
-    g_psg_channels[i].freq_low = 0;
-    g_psg_channels[i].freq_high = 0;
-    g_psg_channels[i].pan_volume = 0;
+    g_psg_channels[i].freq_low         = 0;
+    g_psg_channels[i].freq_high        = 0;
+    g_psg_channels[i].pan_volume       = 0;
     g_psg_channels[i].wave_pulse_width = 0;
 
-    g_opl_channels[i].wave = WAVEFORM_NONE;
+    g_opl_channels[i].wave        = WAVEFORM_NONE;
     g_opl_channels[i].pulse_width = 0;
-    g_opl_channels[i].volume = 0;
-    g_opl_channels[i].pan = 0;
-    g_opl_channels[i].fb_conn = 0;
-    g_opl_channels[i].fnum_low = 0;
-    g_opl_channels[i].blk_hi = 0;
-    g_opl_channels[i].reg_a0 = 0;
-    g_opl_channels[i].reg_b0 = 0;
-    g_opl_channels[i].mod_tl = 0xFF;
-    g_opl_channels[i].car_tl = 0xFF;
+    g_opl_channels[i].volume      = 0;
+    g_opl_channels[i].pan         = 0;
+    g_opl_channels[i].fb_conn     = 0;
+    g_opl_channels[i].fnum_low    = 0;
+    g_opl_channels[i].blk_hi      = 0;
+    g_opl_channels[i].reg_a0      = 0;
+    g_opl_channels[i].reg_b0      = 0;
+    g_opl_channels[i].mod_tl      = 0xFF;
+    g_opl_channels[i].car_tl      = 0xFF;
 
     opl_out(i, 0xA0 + g_chan_index[i], 0x00);
     opl_out(i, 0xB0 + g_chan_index[i], 0x00);
   }
 
   // OPM key-on register: slot mask 0 = all slots off
-  for(i = 0; i < 8; i++)
+  for (i = 0; i < 8; i++)
     OPM_WRITE(0x08, i);
 }
 
@@ -240,29 +237,28 @@ void rewind(int8_t subsong)
  * Player interface: update
  *
  * Advances song playback by one tick.
- * Returns true while the song is still playing, false when 
+ * Returns true while the song is still playing, false when
  * playback has ended.
  * ========================================================= */
 bool update(void)
 {
   uint8_t data;
 
-  if(g_delay_counter)
-    g_delay_counter--;
+  if (g_delay_counter) g_delay_counter--;
 
-  while(!g_delay_counter)
+  while (!g_delay_counter)
   {
     data = get_next_data_byte();
 
-    if(data < 0x40)
+    if (data < 0x40)
       psg_write(data);
-    else if(data == 0x40)
+    else if (data == 0x40)
       ext_cmd();
-    else if(data < ZSM_END_OF_DATA)
+    else if (data < ZSM_END_OF_DATA)
       fm_write(data);
-    else if(data == ZSM_END_OF_DATA)
+    else if (data == ZSM_END_OF_DATA)
     {
-      if(g_has_loop && g_loops_done < ZSM_LOOP_COUNT)
+      if (g_has_loop && g_loops_done < ZSM_LOOP_COUNT)
       {
         g_loops_done++;
         seek_to(g_loop_segment, g_loop_offset);
@@ -289,19 +285,18 @@ void seek_to(uint8_t segment_index, uint16_t offset)
   g_segment_index = segment_index;
   g_player_interface->memory_activate_segment(g_segment_list[segment_index]);
 
-  g_song_data = (uint8_t *)(SONG_BASE_ADDRESS + offset);
+  g_song_data  = (uint8_t *) (SONG_BASE_ADDRESS + offset);
   g_song_limit = (segment_index == g_last_segment)
-    ? g_data_end
-    : (uint8_t *)(SONG_BASE_ADDRESS + SONG_DATA_SIZE);
+                     ? g_data_end
+                     : (uint8_t *) (SONG_BASE_ADDRESS + SONG_DATA_SIZE);
 }
 
 uint8_t get_next_data_byte(void)
 {
-  if(g_song_data == g_song_limit)
+  if (g_song_data == g_song_limit)
   {
     /* Ran out of data without an end marker (truncated file): act as if it was there */
-    if(g_segment_index >= g_last_segment)
-      return ZSM_END_OF_DATA;
+    if (g_segment_index >= g_last_segment) return ZSM_END_OF_DATA;
 
     seek_to(g_segment_index + 1, 0);
   }
@@ -314,7 +309,7 @@ void ext_cmd(void)
   /* Extension data (PCM / expansion chips) is skipped */
   uint8_t count = get_next_data_byte() & 0x3f;
 
-  while(count--)
+  while (count--)
     get_next_data_byte();
 }
 
@@ -324,7 +319,7 @@ void fm_write(uint8_t data)
   uint8_t reg;
   uint8_t val;
 
-  while(count--)
+  while (count--)
   {
     reg = get_next_data_byte();
     val = get_next_data_byte();
@@ -337,7 +332,7 @@ void fm_write(uint8_t data)
 
 void opl_out(uint8_t channel, uint8_t reg, uint8_t value)
 {
-  if(channel < 9)
+  if (channel < 9)
     OPL_1_WRITE(reg, value);
   else
     OPL_2_WRITE(reg, value);
@@ -352,80 +347,80 @@ void write_c0(uint8_t channel)
 
 void psg_write(uint8_t data)
 {
-  uint8_t channel = data >> 2;
-  uint8_t value = get_next_data_byte();
-  uint16_t bit = (uint16_t)(1u << channel);
+  uint8_t  channel = data >> 2;
+  uint8_t  value   = get_next_data_byte();
+  uint16_t bit     = (uint16_t) (1u << channel);
 
   ZSM_PSG_REGISTERS *p = &g_psg_channels[channel];
-  OPL_REGISTERS *o = &g_opl_channels[channel];
+  OPL_REGISTERS     *o = &g_opl_channels[channel];
 
-  switch(data & 0x03)
+  switch (data & 0x03)
   {
-    case FREQUENCY_LOW:
-      p->freq_low = value;
-      g_freq_dirty |= bit;
-      break;
+  case FREQUENCY_LOW:
+    p->freq_low = value;
+    g_freq_dirty |= bit;
+    break;
 
-    case FREQUENCY_HIGH:
-      p->freq_high = value;
-      g_freq_dirty |= bit;
-      break;
+  case FREQUENCY_HIGH:
+    p->freq_high = value;
+    g_freq_dirty |= bit;
+    break;
 
-    case PAN_VOLUME:
+  case PAN_VOLUME:
+  {
+    /* VERA: bit 7 = right, bit 6 = left. OPL4 0xC0: bit 5 = CHB (right), bit 4 = CHA (left) */
+    uint8_t pan = (value & 0xC0) >> 2;
+
+    p->pan_volume = value;
+    o->volume     = value & 0x3F;
+    g_key_dirty |= bit;
+
+    if (o->wave != WAVEFORM_NONE)
     {
-      /* VERA: bit 7 = right, bit 6 = left. OPL4 0xC0: bit 5 = CHB (right), bit 4 = CHA (left) */
-      uint8_t pan = (value & 0xC0) >> 2;
-
-      p->pan_volume = value;
-      o->volume = value & 0x3F;
-      g_key_dirty |= bit;
-
-      if(o->wave != WAVEFORM_NONE)
+      if (pan != o->pan)
       {
-        if(pan != o->pan)
-        {
-          o->pan = pan;
-          write_c0(channel);
-        }
-        update_level(channel);
-      }
-      else
         o->pan = pan;
-
-      break;
-    }
-
-    case WAVE_PULSE_WIDTH:
-    {
-      uint8_t wave = value & 0xC0;
-
-      p->wave_pulse_width = value;
-      o->pulse_width = value & 0x3F;
-
-      if(wave != o->wave)
-      {
-        /* Key off while the operators are reprogrammed; update_frequency() keys on again */
-        o->reg_b0 &= 0x1F;
-        opl_out(channel, 0xB0 + g_chan_index[channel], o->reg_b0);
-
-        select_wave(channel, wave);
-        g_freq_dirty |= bit;
+        write_c0(channel);
       }
-      else if(wave == WAVEFORM_PULSE)
-        update_level(channel);
-
-      break;
+      update_level(channel);
     }
+    else
+      o->pan = pan;
+
+    break;
+  }
+
+  case WAVE_PULSE_WIDTH:
+  {
+    uint8_t wave = value & 0xC0;
+
+    p->wave_pulse_width = value;
+    o->pulse_width      = value & 0x3F;
+
+    if (wave != o->wave)
+    {
+      /* Key off while the operators are reprogrammed; update_frequency() keys on again */
+      o->reg_b0 &= 0x1F;
+      opl_out(channel, 0xB0 + g_chan_index[channel], o->reg_b0);
+
+      select_wave(channel, wave);
+      g_freq_dirty |= bit;
+    }
+    else if (wave == WAVEFORM_PULSE)
+      update_level(channel);
+
+    break;
+  }
   }
 }
 
 void select_wave(uint8_t channel, uint8_t waveform)
 {
-  const WAVE_PATCH *p = &g_patch[waveform >> 6];
-  OPL_REGISTERS *o = &g_opl_channels[channel];
-  uint8_t op = g_op_offset[channel];
+  const WAVE_PATCH *p  = &g_patch[waveform >> 6];
+  OPL_REGISTERS    *o  = &g_opl_channels[channel];
+  uint8_t           op = g_op_offset[channel];
 
-  o->wave = waveform;
+  o->wave    = waveform;
   o->fb_conn = p->fb_conn;
 
   opl_out(channel, op + 0x20, p->mod_20);
@@ -453,38 +448,36 @@ void select_wave(uint8_t channel, uint8_t waveform)
                     only follows the level at a quarter of the steps, as before */
 void update_level(uint8_t channel)
 {
-  OPL_REGISTERS *o = &g_opl_channels[channel];
-  uint8_t op = g_op_offset[channel];
-  uint8_t tl;
-  uint8_t mod_tl;
+  OPL_REGISTERS *o  = &g_opl_channels[channel];
+  uint8_t        op = g_op_offset[channel];
+  uint8_t        tl;
+  uint8_t        mod_tl;
 
-  if(o->wave == WAVEFORM_NONE)
-    return;
+  if (o->wave == WAVEFORM_NONE) return;
 
   tl = g_vol_to_tl[o->volume] + g_wave_bias[o->wave >> 6];
-  if(tl > 63)
-    tl = 63;
+  if (tl > 63) tl = 63;
 
-  switch(o->wave)
+  switch (o->wave)
   {
-    case WAVEFORM_PULSE:
-      mod_tl = g_pulse_width_tl[o->pulse_width];
-      break;
-    case WAVEFORM_NOISE:
-      mod_tl = tl >> 2;
-      break;
-    default:
-      mod_tl = tl;
-      break;
+  case WAVEFORM_PULSE:
+    mod_tl = g_pulse_width_tl[o->pulse_width];
+    break;
+  case WAVEFORM_NOISE:
+    mod_tl = tl >> 2;
+    break;
+  default:
+    mod_tl = tl;
+    break;
   }
 
-  if(mod_tl != o->mod_tl)
+  if (mod_tl != o->mod_tl)
   {
     o->mod_tl = mod_tl;
     opl_out(channel, op + 0x40, mod_tl);
   }
 
-  if(tl != o->car_tl)
+  if (tl != o->car_tl)
   {
     o->car_tl = tl;
     opl_out(channel, op + 0x43, tl);
@@ -499,56 +492,53 @@ uint16_t vera_to_opl_freq(uint16_t fv)
   uint8_t  block = 0;
   uint8_t  shift;
 
-  while(block < 7 && fv > g_block_limit[block])
+  while (block < 7 && fv > g_block_limit[block])
     block++;
 
   /* fnum = fv * FNUM_BASE / 2^(12 + block), rounded. The first 8 bits of the
      shift are a constant shift, which is cheap on a Z80. */
-  product = ((uint32_t)fv * (uint32_t)FNUM_BASE) >> 8;
-  shift = 4 + block;
-  fnum = (uint16_t)((product + (1UL << (shift - 1))) >> shift);
+  product = ((uint32_t) fv * (uint32_t) FNUM_BASE) >> 8;
+  shift   = 4 + block;
+  fnum    = (uint16_t) ((product + (1UL << (shift - 1))) >> shift);
 
-  if(fnum > 1023)
-    fnum = 1023;
+  if (fnum > 1023) fnum = 1023;
 
-  return ((uint16_t)((block << 2) | (fnum >> 8)) << 8) | (fnum & 0xFF);
+  return ((uint16_t) ((block << 2) | (fnum >> 8)) << 8) | (fnum & 0xFF);
 }
 
 /* Brings OPL registers 0xA0 / 0xB0 of one channel in line with the VERA state.
    'recompute' is false when only volume or pan changed (no pitch conversion). */
 void update_frequency(uint8_t channel, bool recompute)
 {
-  OPL_REGISTERS *o = &g_opl_channels[channel];
+  OPL_REGISTERS     *o = &g_opl_channels[channel];
   ZSM_PSG_REGISTERS *p = &g_psg_channels[channel];
-  uint16_t fv;
-  uint16_t a0b0;
-  uint8_t  b0;
+  uint16_t           fv;
+  uint16_t           a0b0;
+  uint8_t            b0;
 
   /* Not set up yet: select_wave() will mark the channel dirty again */
-  if(o->wave == WAVEFORM_NONE)
-    return;
+  if (o->wave == WAVEFORM_NONE) return;
 
-  fv = ((uint16_t)p->freq_high << 8) | p->freq_low;
+  fv = ((uint16_t) p->freq_high << 8) | p->freq_low;
 
-  if(recompute)
+  if (recompute)
   {
-    a0b0 = vera_to_opl_freq((o->wave == WAVEFORM_NOISE) ? NOISE_FV_DEFAULT : fv);
-    o->fnum_low = (uint8_t)a0b0;
-    o->blk_hi = (uint8_t)(a0b0 >> 8);
+    a0b0        = vera_to_opl_freq((o->wave == WAVEFORM_NOISE) ? NOISE_FV_DEFAULT : fv);
+    o->fnum_low = (uint8_t) a0b0;
+    o->blk_hi   = (uint8_t) (a0b0 >> 8);
   }
 
   /* VERA is silent without volume, without pan (no output) and without frequency */
   b0 = o->blk_hi;
-  if(o->volume && o->pan && fv)
-    b0 |= 0x20;
+  if (o->volume && o->pan && fv) b0 |= 0x20;
 
-  if(o->fnum_low != o->reg_a0)
+  if (o->fnum_low != o->reg_a0)
   {
     o->reg_a0 = o->fnum_low;
     opl_out(channel, 0xA0 + g_chan_index[channel], o->reg_a0);
   }
 
-  if(b0 != o->reg_b0)
+  if (b0 != o->reg_b0)
   {
     o->reg_b0 = b0;
     opl_out(channel, 0xB0 + g_chan_index[channel], b0);
@@ -560,16 +550,15 @@ void update_frequency(uint8_t channel, bool recompute)
 void flush_channels(void)
 {
   uint16_t freq_mask = g_freq_dirty;
-  uint16_t any = freq_mask | g_key_dirty;
-  uint8_t channel = 0;
+  uint16_t any       = freq_mask | g_key_dirty;
+  uint8_t  channel   = 0;
 
   g_freq_dirty = 0;
-  g_key_dirty = 0;
+  g_key_dirty  = 0;
 
-  while(any)
+  while (any)
   {
-    if(any & 1)
-      update_frequency(channel, (freq_mask & 1) != 0);
+    if (any & 1) update_frequency(channel, (freq_mask & 1) != 0);
 
     any >>= 1;
     freq_mask >>= 1;

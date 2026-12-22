@@ -2,7 +2,7 @@
  * vdp_text80.h  —  MSX SCREEN 0 / WIDTH 80 (TEXT2) fast text routines
  *
  * By RoboSoft (c) 2026.  Released under the MIT License.
- * 
+ *
  * Target  : MSX2 or better  (V9938 / V9958 VDP required for TEXT2)
  * Compiler: SDCC 4.2+  with default __sdcccall(1) calling convention
  *           (first introduced in SDCC 4.1.12)
@@ -115,7 +115,7 @@ void vdp_locate(uint8_t col, uint8_t row) __sdcccall(1);
  *   ch : character to write (0 – 255)
  *
  * Writes a single character to VRAM at the current location
- * 
+ *
  * Register assignment (__sdcccall(1), single uint8_t):
  *   ch → A
  *--------------------------------------------------------------------------*/
@@ -129,7 +129,7 @@ void vdp_putch(uint8_t ch) __sdcccall(1);
  *
  * Writes a single byte to the specified VRAM address (it does not use or
  * change the cursor set by vdp_locate).
- * 
+ *
  * Register assignment (__sdcccall(1), uint8_t then uint16_t):
  *   ch → A, vram_addr → DE
  *--------------------------------------------------------------------------*/
@@ -222,11 +222,12 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
  * Example:
  *   VDP_PRINT_AT(2, 10, 13, "Hello, MSX!");
  *--------------------------------------------------------------------------*/
-#define VDP_PRINT_AT(col, row, len, str)  \
-    do {                                  \
-        vdp_locate((col), (row));         \
-        vdp_print((len), (str));          \
-    } while (0)
+#define VDP_PRINT_AT(col, row, len, str)                                                           \
+  do                                                                                               \
+  {                                                                                                \
+    vdp_locate((col), (row));                                                                      \
+    vdp_print((len), (str));                                                                       \
+  } while (0)
 
 /*----------------------------------------------------------------------------
  * VDP_HLINE_AT — convenience macro: locate then draw a horizontal line
@@ -234,11 +235,12 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
  * Example:
  *   VDP_HLINE_AT(2, 10, 13, '\x17');
  *--------------------------------------------------------------------------*/
-#define VDP_HLINE_AT(col, row, len, ch)   \
-    do {                                  \
-        vdp_locate((col), (row));         \
-        vdp_hline((len), (ch));           \
-    } while (0)
+#define VDP_HLINE_AT(col, row, len, ch)                                                            \
+  do                                                                                               \
+  {                                                                                                \
+    vdp_locate((col), (row));                                                                      \
+    vdp_hline((len), (ch));                                                                        \
+  } while (0)
 
 /*----------------------------------------------------------------------------
  * VDP_VLINE_AT — convenience macro: locate then draw a vertical line
@@ -246,11 +248,12 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
  * Example:
  *   VDP_VLINE_AT(2, 10, 13, '\x16');
  *--------------------------------------------------------------------------*/
-#define VDP_VLINE_AT(col, row, len, ch)   \
-    do {                                  \
-        vdp_locate((col), (row));         \
-        vdp_vline((len), (ch));           \
-    } while (0)
+#define VDP_VLINE_AT(col, row, len, ch)                                                            \
+  do                                                                                               \
+  {                                                                                                \
+    vdp_locate((col), (row));                                                                      \
+    vdp_vline((len), (ch));                                                                        \
+  } while (0)
 
 /*----------------------------------------------------------------------------
  * VDP_FILL_ATTR_BLINK — convenience macro: fill attributes with blink enabled
@@ -258,10 +261,11 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
  * Example:
  *   VDP_FILL_ATTR_BLINK(4, 1*80+3);
  *--------------------------------------------------------------------------*/
-#define VDP_FILL_ATTR_BLINK(len, pos)                           \
-    do {                                                        \
-        vdp_fill_attribute((len), ((uint16_t)(pos) | 0x8000));  \
-    } while (0)
+#define VDP_FILL_ATTR_BLINK(len, pos)                                                              \
+  do                                                                                               \
+  {                                                                                                \
+    vdp_fill_attribute((len), ((uint16_t) (pos) | 0x8000));                                        \
+  } while (0)
 
 /*----------------------------------------------------------------------------
  * VDP_FILL_ATTR_NORMAL — convenience macro: fill attributes with blink disabled
@@ -269,9 +273,10 @@ void vdp_print_uint(uint16_t value) __sdcccall(1);
  * Example:
  *   VDP_FILL_ATTR_NORMAL(4, 1*80+3);
  *--------------------------------------------------------------------------*/
-#define VDP_FILL_ATTR_NORMAL(len, pos)                          \
-    do {                                                        \
-        vdp_fill_attribute((len), ((uint16_t)(pos) & 0x7FFF));  \
-    } while (0)
+#define VDP_FILL_ATTR_NORMAL(len, pos)                                                             \
+  do                                                                                               \
+  {                                                                                                \
+    vdp_fill_attribute((len), ((uint16_t) (pos) & 0x7FFF));                                        \
+  } while (0)
 
 #endif /* __VDP_TEXT80_H */

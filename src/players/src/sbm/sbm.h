@@ -20,9 +20,9 @@
 #define SBM_NR_OF_SCC_CHANNELS 5
 #define SBM_NR_OF_PSG_CHANNELS 3
 
-#define SBM_MAX_VOLUME     15
-#define SBM_MAX_TEMPO      26
-#define SBM_MAX_TRANSPOSE  40
+#define SBM_MAX_VOLUME    15
+#define SBM_MAX_TEMPO     26
+#define SBM_MAX_TRANSPOSE 40
 
 #define SBM_END_OF_PATTERN 26
 
@@ -30,8 +30,8 @@
 #define SBM_PSG_MAX_TEMPO  15
 #define SBM_PSG_LAST_ROW   16
 
-#define SBM_PSG            10
-#define SBM_COMMAND        11
+#define SBM_PSG     10
+#define SBM_COMMAND 11
 
 #define SBK_SCC_INSTRUMENT_DATA_SIZE 32
 #define SBK_PSG_INSTRUMENT_DATA_SIZE 176
@@ -43,11 +43,11 @@
 
 #define SBM_WAVEFORM_SIZE 32
 
-#define SBM_COMMAND_CHANGE_VOLUME       0
-#define SBM_COMMAND_CHANGE_FREQUENCY   97
-#define SBM_COMMAND_NOTE_OFF           97
-#define SBM_COMMAND_CHANGE_INSTRUMENT  98
-#define SBM_COMMAND_PITCH_1_UP         99
+#define SBM_COMMAND_CHANGE_VOLUME     0
+#define SBM_COMMAND_CHANGE_FREQUENCY  97
+#define SBM_COMMAND_NOTE_OFF          97
+#define SBM_COMMAND_CHANGE_INSTRUMENT 98
+#define SBM_COMMAND_PITCH_1_UP        99
 #define SBM_COMMAND_PITCH_1_DOWN      100
 #define SBM_COMMAND_PITCH_2_UP        101
 #define SBM_COMMAND_PITCH_2_DOWN      102
@@ -68,7 +68,7 @@
 #define PSG_END_PATTERN 28
 #define PSG_NEW_TEMPO   45
 
-#define PSG_NO_REPEAT   255    
+#define PSG_NO_REPEAT 255
 
 #define PSG_FREQUENCY_OFF  0x1000
 #define PSG_FREQUENCY_DOWN 0x2000
@@ -88,16 +88,15 @@ typedef enum
 } SBM_DIRECTION;
 
 // Frequencies used for notes
-static const uint16_t g_frequency_table[] =
-{
-  3421, 3228, 3047, 2876, 2715, 2562, 2419, 2283, 2155, 2034, 1920, 1812,      /* C1 - B1 */
-  1711, 1614, 1524, 1438, 1358, 1281, 1210, 1142, 1078, 1017,  960,  906,      /* C2 - B2 */
-   855,  807,  762,  719,  679,  641,  605,  569,  539,  509,  480,  453,      /* C3 - B3 */
-   428,  404,  381,  360,  339,  320,  302,  285,  269,  254,  240,  227,      /* C4 - B4 */
-   214,  202,  190,  180,  170,  160,  151,  143,  135,  127,  120,  113,      /* C5 - B5 */
-   107,  101,   95,   90,   85,   80,   76,   71,   67,   64,   60,   57,      /* C6 - B6 */
-    53,   50,   48,   45,   42,   40,   38,   36,   34,   32,   30,   28,      /* C7 - B7 */
-    27,   25,   24,   22,   21,   20,   19,   18,   17,   16,   15,   14       /* C8 - B8 */
+static const uint16_t g_frequency_table[] = {
+    3421, 3228, 3047, 2876, 2715, 2562, 2419, 2283, 2155, 2034, 1920, 1812, /* C1 - B1 */
+    1711, 1614, 1524, 1438, 1358, 1281, 1210, 1142, 1078, 1017, 960,  906,  /* C2 - B2 */
+    855,  807,  762,  719,  679,  641,  605,  569,  539,  509,  480,  453,  /* C3 - B3 */
+    428,  404,  381,  360,  339,  320,  302,  285,  269,  254,  240,  227,  /* C4 - B4 */
+    214,  202,  190,  180,  170,  160,  151,  143,  135,  127,  120,  113,  /* C5 - B5 */
+    107,  101,  95,   90,   85,   80,   76,   71,   67,   64,   60,   57,   /* C6 - B6 */
+    53,   50,   48,   45,   42,   40,   38,   36,   34,   32,   30,   28,   /* C7 - B7 */
+    27,   25,   24,   22,   21,   20,   19,   18,   17,   16,   15,   14    /* C8 - B8 */
 };
 
 /* =========================================================
@@ -105,7 +104,7 @@ static const uint16_t g_frequency_table[] =
  * ========================================================= */
 
 // Structure representing the SBM header
-typedef struct 
+typedef struct
 {
   char song_name[SBM_SONG_NAME_LENGTH];
   char instrument_kit_name[8];
@@ -170,27 +169,27 @@ typedef struct
 // Structure representing pitch slide data in an SBM song
 typedef struct
 {
-    uint8_t       type;
-    bool          active;
-    SBM_DIRECTION direction;
-    uint8_t       value;
+  uint8_t       type;
+  bool          active;
+  SBM_DIRECTION direction;
+  uint8_t       value;
 } SBM_PITCH_DATA;
 
 // Structure representing modulation data in an SBM song
-typedef struct 
+typedef struct
 {
-    bool          active;   
-    SBM_DIRECTION direction; 
-    uint8_t       value;
+  bool          active;
+  SBM_DIRECTION direction;
+  uint8_t       value;
 } SBM_MODULATE_DATA;
 
 // Structure representing volume slide data in an SBM song
 typedef struct
 {
-    bool          active;   
-    SBM_DIRECTION direction; 
-    uint8_t       value;
-    uint8_t       counter;
+  bool          active;
+  SBM_DIRECTION direction;
+  uint8_t       value;
+  uint8_t       counter;
 } SBM_VOLUME_SLIDE_DATA;
 
 // Structure representing the data block used during playback of an SBM song
@@ -205,7 +204,7 @@ typedef struct
   SBM_PITCH_DATA    pitch[SBM_NR_OF_SCC_CHANNELS];
   SBM_MODULATE_DATA modulate[SBM_NR_OF_SCC_CHANNELS];
 
-  uint8_t  modulate_counter;
+  uint8_t modulate_counter;
 
   SBM_VOLUME_SLIDE_DATA volume_slide[SBM_NR_OF_SCC_CHANNELS];
 
@@ -217,7 +216,7 @@ typedef struct
  * ========================================================= */
 
 static SBM_HEADER *g_sbm_header;
-static char g_song_name[SBM_SONG_NAME_LENGTH + 1];
+static char        g_song_name[SBM_SONG_NAME_LENGTH + 1];
 
 static char g_instrument_kit_name[256];
 
@@ -232,10 +231,10 @@ static SBM_DATABLOCK g_data_block;
 
 static bool g_last_position_done;
 
-static uint8_t  g_song_tempo;
-static uint8_t  g_tempo_counter;
+static uint8_t g_song_tempo;
+static uint8_t g_tempo_counter;
 
-static uint8_t  g_detune[SBM_NR_OF_SCC_CHANNELS];
+static uint8_t g_detune[SBM_NR_OF_SCC_CHANNELS];
 
 static uint8_t  g_song_position;
 static uint8_t  g_song_row;
@@ -244,21 +243,21 @@ static SBM_ROW *g_row_data;
 static uint16_t g_song_frequencies[SBM_NR_OF_SCC_CHANNELS];
 static uint8_t  g_song_volumes[SBM_NR_OF_SCC_CHANNELS];
 
-static bool     g_psg_active;
-static uint8_t  g_psg_instrument;
-static uint8_t  g_psg_row;
+static bool    g_psg_active;
+static uint8_t g_psg_instrument;
+static uint8_t g_psg_row;
 
-static uint8_t  g_psg_tempo;
-static uint8_t  g_psg_tempo_count;
-static uint8_t  g_psg_wait;
+static uint8_t g_psg_tempo;
+static uint8_t g_psg_tempo_count;
+static uint8_t g_psg_wait;
 
-static uint8_t  g_psg_number_of_repeats;
-static uint8_t  g_psg_repeat_row;
+static uint8_t g_psg_number_of_repeats;
+static uint8_t g_psg_repeat_row;
 
-static uint8_t  g_psg_point;
+static uint8_t g_psg_point;
 
-static uint8_t  g_psg_max_volume;
-static uint8_t  g_psg_volume[SBM_NR_OF_PSG_CHANNELS];
+static uint8_t g_psg_max_volume;
+static uint8_t g_psg_volume[SBM_NR_OF_PSG_CHANNELS];
 
 /* =========================================================
  * Function declarations
