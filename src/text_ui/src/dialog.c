@@ -397,11 +397,20 @@ static void dialog_path_append(char *dst, uint8_t dst_size, uint8_t *pos, const 
 static void dialog_set_selected_path(void)
 {
   const char *name = entry_list_get_selected_name();
-  uint8_t     pos  = 3;
 
-  strncpy(dialog_tmp_selected_name, name, sizeof(dialog_tmp_selected_name) - 1);
+  uint8_t n = 0;
+  while (*name && n < sizeof(dialog_tmp_selected_name) - 1)
+  {
+    if (*name != ' ') dialog_tmp_selected_name[n++] = *name;
+    name++;
+  }
+
+  dialog_tmp_selected_name[n] = '\0';
+
   dialog_tmp_selected_name[sizeof(dialog_tmp_selected_name) - 1] = '\0';
   dos2_get_current_directory(0, dialog_tmp_current_dir);
+
+  uint8_t pos = 3;
 
   dialog_tmp_tmp[0] = (char) (dos2_get_current_drive() + 'A');
   dialog_tmp_tmp[1] = ':';

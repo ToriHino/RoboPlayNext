@@ -56,7 +56,7 @@ void player_host_file_open(const char *const file_name)
   dialog_start_loading_status("Loading: ", g_loading_filename);
   page_mapping_activate_player_pages();
 
-  if (dos2_open(O_RDONLY, file_name) == _OK)
+  if (dos2_open(O_RDONLY, g_loading_filename) == _OK)
   {
     g_file_open     = true;
     g_file_position = 0;
@@ -64,7 +64,9 @@ void player_host_file_open(const char *const file_name)
   }
   else
   {
+    page_mapping_restore_application_pages();
     dialog_finish_loading_status(false);
+    page_mapping_activate_player_pages();
   }
 }
 

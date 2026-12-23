@@ -561,17 +561,11 @@ void do_psg(void)
     }
     else if (command == PSG_DO_REPEAT)
     {
-      if (g_psg_number_of_repeats != PSG_NO_REPEAT)
-      {
-        g_psg_number_of_repeats--;
-        if (g_psg_number_of_repeats != PSG_NO_REPEAT)
-        {
-          g_psg_row = g_psg_repeat_row;
-          command   = g_psg_instruments[g_psg_instrument].data[g_psg_row].command;
-        }
-        else
-          break;
-      }
+      if (g_psg_number_of_repeats == PSG_NO_REPEAT) break;
+      if (--g_psg_number_of_repeats == PSG_NO_REPEAT) break;
+
+      g_psg_row = g_psg_repeat_row;
+      command   = g_psg_instruments[g_psg_instrument].data[g_psg_row].command;
     }
     else if (command < PSG_WAIT)
     {
