@@ -25,10 +25,10 @@
 #define ROW_LENGTH      18
 #define ROW_TEXT_LENGTH 18
 
-#define MAX_DRIVES 8
-#define MAX_DIRS   99
-#define MAX_FILES  148
-#define MAX_ROWS   18 /* rows 1..18 on screen */
+#define MAX_DRIVES    8
+#define WINDOW_SIZE   700 /* dirs + files held in memory at once */
+#define WINDOW_MARGIN 100 /* entries kept around the screen after a reload */
+#define MAX_ROWS      18  /* rows 1..18 on screen */
 
 /* ------------------------------------------------------------------ */
 /* ENTRY structure                                                    */
@@ -42,35 +42,30 @@ typedef struct
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-/* The entry arrays live in the entry-list segment, which is mapped on
- * page 2 (0x8000-0xBFFF) while the dialog works. Everything the
- * application keeps in its OWN page-2 memory (BSS that overflows past
- * 0x8000) is hidden behind this segment while it is mapped, and anything
- * the DOS calls write there lands in the segment instead. The base is the
- * original 0x8000; if the map file shows application data in that range,
- * move it up (the compile-time check below keeps the arrays inside page 2).
- *
- * The positions are derived from sizeof(ENTRY), so they stay correct
- * whatever size the compiler gives the enum member. */
+/* Directories and files form one list, sorted by type and then by name,
+ * which can be longer than what fits in memory. Only a window of it is
+ * loaded. g_order holds the store slots of the window in sorted order, so
+ * sorting moves 2 bytes per entry instead of a whole ENTRY. */
 #define ENTRY_ARRAYS_BASE 0x8000u
 
-static ENTRY *const g_drives = (ENTRY *) (ENTRY_ARRAYS_BASE);
-static ENTRY *const g_dirs   = (ENTRY *) (ENTRY_ARRAYS_BASE + (MAX_DRIVES) * sizeof(ENTRY));
-static ENTRY *const g_files =
-    (ENTRY *) (ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS) * sizeof(ENTRY));
+static ENTRY *const    g_drives = (ENTRY *) (ENTRY_ARRAYS_BASE);
+static ENTRY *const    g_store  = (ENTRY *) (ENTRY_ARRAYS_BASE + MAX_DRIVES * sizeof(ENTRY));
+static uint16_t *const g_order =
+    (uint16_t *) (ENTRY_ARRAYS_BASE + (MAX_DRIVES + WINDOW_SIZE) * sizeof(ENTRY));
 
 /* Fails to compile (negative array size) if the arrays do not fit in page 2 */
 typedef char entry_arrays_fit_check
-    [(ENTRY_ARRAYS_BASE + (MAX_DRIVES + MAX_DIRS + MAX_FILES) * sizeof(ENTRY) <= 0xC000u) ? 1 : -1];
-typedef char entry_count_fits_check[(MAX_DRIVES + MAX_DIRS + MAX_FILES <= 255) ? 1 : -1];
+    [((MAX_DRIVES + WINDOW_SIZE) * sizeof(ENTRY) + WINDOW_SIZE * sizeof(uint16_t) <= 0x4000u) ? 1
+                                                                                              : -1];
 
-static uint8_t g_drive_count;
-static uint8_t g_dir_count;
-static uint8_t g_file_count;
+static uint8_t  g_drive_count;
+static uint16_t g_item_count;   /* all dirs + files in the directory */
+static uint16_t g_window_start; /* list position of the first loaded item */
+static uint16_t g_window_count;
 
-static ENTRY  *g_visible_entries[MAX_ROWS];
-static uint8_t g_visible_count;
-static uint8_t g_first_visible_index;
+static ENTRY   *g_visible_entries[MAX_ROWS];
+static uint8_t  g_visible_count;
+static uint16_t g_first_visible_index;
 
 static const char g_empty_row[ROW_TEXT_LENGTH + 1] = "          ";
 
@@ -137,27 +132,59 @@ static void format_name(char *name, FOLDER_ENTRY_TYPE type)
 }
 
 /* ------------------------------------------------------------------ */
-/* insert_sorted_array                                                */
+/* compare_entries                                                    */
 /*                                                                    */
-/* The new entry is already written at arr[*count] by the caller .    */
-/* Shift entries up until the correct sorted position is found,       */
-/* then place the new entry there and increment the count.            */
+/* Sort order: directories before files, then by name.                */
 /* ------------------------------------------------------------------ */
-static void insert_sorted_array(ENTRY *arr, uint8_t *count, const ENTRY *new_entry)
+static int compare_entries(const ENTRY *a, const ENTRY *b)
 {
-  /* Copy new entry locally so shifting cannot overwrite it */
-  ENTRY tmp = *new_entry;
+  if (a->type != b->type) return a->type == FOLDER_ENTRY_TYPE_DIRECTORY ? -1 : 1;
+  return strncmp(a->row_text, b->row_text, NAME_LENGTH - 1);
+}
 
-  uint8_t i = *count;
+/* ------------------------------------------------------------------ */
+/* window_insert                                                      */
+/*                                                                    */
+/* Inserts an entry in the sorted window. When the window is full,    */
+/* the last entry is dropped, or the first one with keep_last.        */
+/* ------------------------------------------------------------------ */
+static void window_insert(const ENTRY *e, bool keep_last)
+{
+  uint16_t low  = 0;
+  uint16_t high = g_window_count;
+  uint16_t slot;
 
-  while (i > 0 && strncmp(arr[i - 1].row_text, tmp.row_text, NAME_LENGTH - 1) > 0)
+  while (low < high)
   {
-    arr[i] = arr[i - 1];
-    i--;
+    uint16_t mid = (low + high) / 2;
+    if (compare_entries(&g_store[g_order[mid]], e) < 0)
+      low = mid + 1;
+    else
+      high = mid;
   }
 
-  arr[i] = tmp;
-  (*count)++;
+  if (g_window_count < WINDOW_SIZE)
+  {
+    slot = g_window_count;
+    memmove(&g_order[low + 1], &g_order[low], (g_window_count - low) * sizeof(uint16_t));
+    g_window_count++;
+  }
+  else if (!keep_last)
+  {
+    if (low == WINDOW_SIZE) return;
+    slot = g_order[WINDOW_SIZE - 1];
+    memmove(&g_order[low + 1], &g_order[low], (WINDOW_SIZE - 1 - low) * sizeof(uint16_t));
+  }
+  else
+  {
+    if (low == 0) return;
+    slot = g_order[0];
+    low--;
+    memmove(&g_order[0], &g_order[1], low * sizeof(uint16_t));
+  }
+
+  g_store[slot] = *e;
+  g_order[low]  = slot;
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,16 +263,177 @@ static void format_file_size(char *buf, uint32_t size)
 }
 
 /* ------------------------------------------------------------------ */
+/* load_window                                                        */
+/*                                                                    */
+/* Scans the current directory and loads one window of it:            */
+/*   LOAD_FIRST  : the first entries of the list                      */
+/*   LOAD_FROM   : the first entries starting at bound                */
+/*   LOAD_AFTER  : the first entries after bound                      */
+/*   LOAD_BEFORE : the last entries before bound                      */
+/* Returns the number of dirs and files in the whole directory.       */
+/* ------------------------------------------------------------------ */
+typedef enum
+{
+  LOAD_FIRST,
+  LOAD_FROM,
+  LOAD_AFTER,
+  LOAD_BEFORE
+} LOAD_MODE;
+
+static uint16_t load_window(LOAD_MODE mode, const ENTRY *bound)
+{
+  uint16_t total = 0;
+  ENTRY    limit;
+  ENTRY    e;
+
+  /* Copy the bound, its store slot gets reused while loading */
+  if (mode != LOAD_FIRST) limit = *bound;
+
+  g_window_count = 0;
+
+  uint8_t errb = dos2_find_first(ATTR_DIRECTORY, "*.*");
+  for (; !errb; errb = dos2_find_next())
+  {
+    bool        is_dir = (g_file_info_block.attribs & ATTR_DIRECTORY) != 0;
+    const char *name   = g_file_info_block.filename;
+
+    /* Skip . (self) but keep .. (parent) */
+    if (is_dir && name[0] == '.' && name[1] == '\0') continue;
+
+    if (!is_dir && g_config.hide_known_extension)
+    {
+      const char *extension = strrchr(name, '.');
+      if (extension && config_is_known_extension(extension + 1)) continue;
+    }
+
+    total++;
+
+    char name_buf[NAME_LENGTH];
+    strncpy(name_buf, name, NAME_LENGTH - 1);
+    name_buf[NAME_LENGTH - 1] = '\0';
+    e.type                    = is_dir ? FOLDER_ENTRY_TYPE_DIRECTORY : FOLDER_ENTRY_TYPE_FILE;
+    format_name(name_buf, e.type);
+    memcpy(e.row_text, name_buf, NAME_LENGTH - 1);
+    e.row_text[NAME_LENGTH - 1] = ' ';
+    if (is_dir)
+    {
+      memcpy(&e.row_text[NAME_LENGTH], "<DIR>", 5);
+    }
+    else
+    {
+      char size_text[6];
+      format_file_size(size_text, g_file_info_block.filesize);
+      memcpy(&e.row_text[NAME_LENGTH], size_text, 5);
+    }
+    e.row_text[ROW_TEXT_LENGTH] = '\0';
+
+    if (mode != LOAD_FIRST)
+    {
+      int order = compare_entries(&e, &limit);
+      if (mode == LOAD_FROM && order < 0) continue;
+      if (mode == LOAD_AFTER && order <= 0) continue;
+      if (mode == LOAD_BEFORE && order >= 0) continue;
+    }
+
+    window_insert(&e, mode == LOAD_BEFORE);
+  }
+
+  return total;
+}
+
+/* ------------------------------------------------------------------ */
+/* window_show                                                        */
+/*                                                                    */
+/* Makes sure the items [low, high) are loaded.                       */
+/* ------------------------------------------------------------------ */
+static void window_show(uint16_t low, uint16_t high)
+{
+  while (low < g_window_start || high > g_window_start + g_window_count)
+  {
+    uint16_t end = g_window_start + g_window_count;
+
+    if (g_window_count == 0 || (low < g_window_start && high <= WINDOW_SIZE - WINDOW_MARGIN))
+    {
+      load_window(LOAD_FIRST, NULL);
+      g_window_start = 0;
+    }
+    else if (low < g_window_start)
+    {
+      /* Backwards: end the new window just past the requested items */
+      uint16_t bound = high + WINDOW_MARGIN;
+      if (bound >= end || bound < g_window_start) bound = g_window_start;
+      load_window(LOAD_BEFORE, &g_store[g_order[bound - g_window_start]]);
+      g_window_start = bound - g_window_count;
+    }
+    else
+    {
+      /* Forwards: start the new window just before the requested items */
+      uint16_t from = low > WINDOW_MARGIN ? low - WINDOW_MARGIN : 0;
+      if (from > g_window_start && from < end)
+      {
+        load_window(LOAD_FROM, &g_store[g_order[from - g_window_start]]);
+        g_window_start = from;
+      }
+      else
+      {
+        load_window(LOAD_AFTER, &g_store[g_order[g_window_count - 1]]);
+        g_window_start = end;
+      }
+    }
+
+    if (g_window_count == 0) break; /* directory changed or unreadable */
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* load_visible_entries                                               */
+/*                                                                    */
+/* Fills g_visible_entries, starting at g_first_visible_index.        */
+/* ------------------------------------------------------------------ */
+static void load_visible_entries(void)
+{
+  uint16_t total = g_drive_count + g_item_count;
+
+  if (total == 0)
+    g_first_visible_index = 0;
+  else if (g_first_visible_index >= total)
+    g_first_visible_index = total - 1;
+
+  uint16_t last = g_first_visible_index + MAX_ROWS;
+  if (last > total) last = total;
+
+  if (last > g_drive_count)
+  {
+    uint16_t low =
+        g_first_visible_index > g_drive_count ? g_first_visible_index - g_drive_count : 0;
+    window_show(low, last - g_drive_count);
+  }
+
+  g_visible_count = 0;
+  for (uint16_t index = g_first_visible_index; index < last; index++)
+  {
+    if (index < g_drive_count)
+    {
+      g_visible_entries[g_visible_count++] = &g_drives[index];
+    }
+    else
+    {
+      uint16_t position = index - g_drive_count - g_window_start;
+      if (position >= g_window_count) break;
+      g_visible_entries[g_visible_count++] = &g_store[g_order[position]];
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* entry_list_build                                                   */
 /*                                                                    */
-/* Builds sorted drive, directory, and file entry tables from the     */
-/* current DOS directory listing.                                     */
+/* Builds the drive table and loads the list for the current DOS      */
+/* directory, keeping the scroll position.                            */
 /* ------------------------------------------------------------------ */
 void entry_list_build(void)
 {
   g_drive_count = 0;
-  g_dir_count   = 0;
-  g_file_count  = 0;
 
   /* ------------------------------------------------------------------
    * 1. Drives — naturally A→H order, no sort needed
@@ -273,81 +461,12 @@ void entry_list_build(void)
   }
 
   /* ------------------------------------------------------------------
-   * 2. Scan directory — insert dirs and files sorted
+   * 2. Count the dirs and files and load the visible part
    * ------------------------------------------------------------------ */
 
-  uint8_t errb  = dos2_find_first(ATTR_DIRECTORY, "*.*");
-  uint8_t count = 0;
-  while (!errb)
-  {
-    uint8_t     attr   = g_file_info_block.attribs;
-    bool        is_dir = (attr & ATTR_DIRECTORY) != 0;
-    const char *name   = g_file_info_block.filename;
-
-    /* Skip . (self) but keep .. (parent) */
-    if (is_dir && name[0] == '.' && name[1] == '\0')
-    {
-      errb = dos2_find_next();
-      continue;
-    }
-
-    if (!is_dir && g_config.hide_known_extension)
-    {
-      const char *extension = strrchr(name, '.');
-      if (extension && config_is_known_extension(extension + 1))
-      {
-        errb = dos2_find_next();
-        continue;
-      }
-    }
-
-    if (is_dir)
-    {
-      if (g_dir_count >= MAX_DIRS)
-      {
-        errb = dos2_find_next();
-        continue;
-      }
-
-      /* Write candidate into the next free slot, then sort it in */
-      ENTRY *e = &g_dirs[g_dir_count];
-      char   name_buf[NAME_LENGTH];
-      strncpy(name_buf, name, NAME_LENGTH - 1);
-      name_buf[NAME_LENGTH - 1] = '\0';
-      e->type                   = FOLDER_ENTRY_TYPE_DIRECTORY;
-      format_name(name_buf, e->type);
-      memcpy(e->row_text, name_buf, NAME_LENGTH - 1);
-      e->row_text[NAME_LENGTH - 1] = ' ';
-      memcpy(&e->row_text[NAME_LENGTH], "<DIR>", 5);
-      e->row_text[ROW_TEXT_LENGTH] = '\0';
-      insert_sorted_array(g_dirs, &g_dir_count, e);
-    }
-    else
-    {
-      if (g_file_count >= MAX_FILES)
-      {
-        errb = dos2_find_next();
-        continue;
-      }
-
-      ENTRY   *e        = &g_files[g_file_count];
-      uint32_t filesize = g_file_info_block.filesize;
-      char     size_text[6];
-      char     name_buf[NAME_LENGTH];
-      strncpy(name_buf, name, NAME_LENGTH - 1);
-      name_buf[NAME_LENGTH - 1] = '\0';
-      e->type                   = FOLDER_ENTRY_TYPE_FILE;
-      format_name(name_buf, e->type);
-      format_file_size(size_text, filesize);
-      memcpy(e->row_text, name_buf, NAME_LENGTH - 1);
-      e->row_text[NAME_LENGTH - 1] = ' ';
-      memcpy(&e->row_text[NAME_LENGTH], size_text, 5);
-      e->row_text[ROW_TEXT_LENGTH] = '\0';
-      insert_sorted_array(g_files, &g_file_count, e);
-    }
-
-    errb = dos2_find_next();
-  }
+  g_item_count   = load_window(LOAD_FIRST, NULL);
+  g_window_start = 0;
+  load_visible_entries();
 }
 
 /* ------------------------------------------------------------------ */
@@ -363,63 +482,13 @@ void entry_list_build(void)
 /* ------------------------------------------------------------------ */
 void entry_list_draw(void)
 {
-  uint8_t row         = 1;
-  uint8_t total_count = g_drive_count + g_dir_count + g_file_count;
+  uint8_t row = 1;
 
-  if (total_count == 0)
+  load_visible_entries();
+
+  for (uint8_t i = 0; i < g_visible_count; i++, row++)
   {
-    g_visible_count       = 0;
-    g_first_visible_index = 0;
-  }
-  else if (g_first_visible_index >= total_count)
-  {
-    g_first_visible_index = total_count - 1;
-  }
-
-  g_visible_count = 0;
-
-  uint8_t drive_start = 0;
-  uint8_t dir_start   = 0;
-  uint8_t file_start  = 0;
-  uint8_t index       = g_first_visible_index;
-
-  if (index < g_drive_count)
-  {
-    drive_start = index;
-  }
-  else
-  {
-    index -= g_drive_count;
-    drive_start = g_drive_count;
-
-    if (index < g_dir_count)
-    {
-      dir_start = index;
-    }
-    else
-    {
-      index -= g_dir_count;
-      dir_start  = g_dir_count;
-      file_start = index;
-    }
-  }
-
-  for (uint8_t i = drive_start; i < g_drive_count && row <= MAX_ROWS; i++, row++)
-  {
-    draw_entry_row(&g_drives[i], row);
-    g_visible_entries[g_visible_count++] = &g_drives[i];
-  }
-
-  for (uint8_t i = dir_start; i < g_dir_count && row <= MAX_ROWS; i++, row++)
-  {
-    draw_entry_row(&g_dirs[i], row);
-    g_visible_entries[g_visible_count++] = &g_dirs[i];
-  }
-
-  for (uint8_t i = file_start; i < g_file_count && row <= MAX_ROWS; i++, row++)
-  {
-    draw_entry_row(&g_files[i], row);
-    g_visible_entries[g_visible_count++] = &g_files[i];
+    draw_entry_row(g_visible_entries[i], row);
   }
 
   /* Clear remaining rows */
@@ -437,9 +506,9 @@ void entry_list_draw(void)
 /* maximum rows that can be displayed. If the provided index is out   */
 /* of bounds,it is adjusted to fit within the valid range.            */
 /* ------------------------------------------------------------------ */
-void entry_list_set_first_visible_index(uint8_t index)
+void entry_list_set_first_visible_index(uint16_t index)
 {
-  uint8_t total_count = g_drive_count + g_dir_count + g_file_count;
+  uint16_t total_count = g_drive_count + g_item_count;
 
   if (total_count == 0)
   {
@@ -460,10 +529,10 @@ void entry_list_set_first_visible_index(uint8_t index)
 /* ------------------------------------------------------------------ */
 void entry_list_scroll_page_down(void)
 {
-  uint8_t total_count = g_drive_count + g_dir_count + g_file_count;
+  uint16_t total_count = g_drive_count + g_item_count;
   if (total_count <= MAX_ROWS) return;
 
-  uint8_t next_index = g_first_visible_index + MAX_ROWS;
+  uint16_t next_index = g_first_visible_index + MAX_ROWS;
   if (next_index + MAX_ROWS > total_count)
   {
     next_index = total_count - MAX_ROWS;
@@ -534,7 +603,7 @@ void entry_list_highlight_next(void)
   else
   {
     /* If not yet at the bottom, move one row down. */
-    if (g_first_visible_index + g_visible_count < g_drive_count + g_dir_count + g_file_count)
+    if (g_first_visible_index + g_visible_count < g_drive_count + g_item_count)
     {
       g_first_visible_index++;
       entry_list_set_first_visible_index(g_first_visible_index);
@@ -576,36 +645,25 @@ void entry_list_highlight_previous(void)
 /* ------------------------------------------------------------------ */
 bool entry_list_select_next_file(void)
 {
-  ENTRY  *selected;
-  uint8_t file_index;
-
   if (g_visible_count == 0 || g_selected_row == 0 || g_selected_row > g_visible_count) return false;
 
-  selected = g_visible_entries[g_selected_row - 1];
-  if (selected->type != FOLDER_ENTRY_TYPE_FILE) return false;
+  if (g_visible_entries[g_selected_row - 1]->type != FOLDER_ENTRY_TYPE_FILE) return false;
 
-  for (file_index = 0; file_index < g_file_count; file_index++)
+  /* Files are at the end of the list, so the next item is the next file */
+  uint16_t next_index = g_first_visible_index + g_selected_row;
+  if (next_index >= g_drive_count + g_item_count) return false;
+
+  if (next_index < g_first_visible_index + g_visible_count)
   {
-    if (&g_files[file_index] == selected) break;
+    VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
+    g_selected_row++;
+    VDP_FILL_ATTR_BLINK(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
   }
-
-  if (file_index + 1 >= g_file_count) return false;
-
+  else
   {
-    uint8_t next_index = g_drive_count + g_dir_count + file_index + 1;
-
-    if (next_index >= g_first_visible_index && next_index < g_first_visible_index + g_visible_count)
-    {
-      VDP_FILL_ATTR_NORMAL(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
-      g_selected_row = next_index - g_first_visible_index + 1;
-      VDP_FILL_ATTR_BLINK(ROW_TEXT_LENGTH, LIST_X_POSITION + 80 * g_selected_row);
-    }
-    else
-    {
-      entry_list_set_first_visible_index(next_index);
-      entry_list_draw();
-      entry_list_highlight_first();
-    }
+    entry_list_set_first_visible_index(next_index);
+    entry_list_draw();
+    entry_list_highlight_first();
   }
 
   return true;

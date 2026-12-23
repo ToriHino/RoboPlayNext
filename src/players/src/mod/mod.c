@@ -8,6 +8,9 @@
 #define READ_BUFFER      0xC000
 #define READ_BUFFER_SIZE 0x1000
 
+#pragma save
+#pragma disable_warning 110
+
 /* =========================================================
  * RoboPlay player interface
  * ========================================================= */
@@ -115,7 +118,7 @@ bool load(const char *file_name)
   /* Discover all (sample, offset) pairs used by effect 9xx before
    * writing wave headers, so extra headers can be allocated. */
   g_nr_offset_headers = 0;
-  scan_offset_effects(max_pattern + 1);
+  scan_offset_effects();
 
   read_samples();
   create_offset_headers();
@@ -155,6 +158,7 @@ void rewind(int8_t subsong)
     g_channel_info[channel].wave_control           = 0;
     g_channel_info[channel].pattern_loop_start     = 0;
     g_channel_info[channel].pattern_loop_count     = 0;
+    g_channel_info[channel].sample_offset          = 0;
   }
 
   g_bpm        = 125;
@@ -199,7 +203,7 @@ bool update(void)
       handle_command(channel);
 
       if (!((g_step_data[channel].effect_command == 0x0E) &&
-            (g_step_data[channel].extended_command == 0x0D)))
+            (g_step_data[channel].extended_command == 0x0D) && g_step_data[channel].effect_data))
       {
         new_note(channel);
 
@@ -207,6 +211,12 @@ bool update(void)
         {
           switch (g_step_data[channel].extended_command)
           {
+          case 0x09:
+            /* Key on follows below, which restarts the sample */
+            if (g_step_data[channel].effect_data && !g_step_data[channel].period &&
+                g_channel_info[channel].wave_number)
+              set_key_on(channel, false);
+            break;
           case 0x01:
             g_channel_info[channel].period -= g_step_data[channel].effect_data;
             if (g_channel_info[channel].period < 108) g_channel_info[channel].period = 108;
@@ -353,19 +363,25 @@ void read_samples(void)
   }
 }
 
-/* Walk all patterns and collect unique (sample, 9xx) pairs.
- * Tracks the last sample number per channel so that a lone 9xx
- * (sample field = 0) still resolves to the correct instrument. */
-void scan_offset_effects(uint8_t nr_of_patterns)
+/* Walk the song in playing order and collect unique (sample, offset) pairs.
+ * Tracks the last sample number and last 9xx value per channel, so that
+ * a note without instrument and a 900 resolve the same way as in playback. */
+void scan_offset_effects(void)
 {
   uint8_t last_sample[MAX_NR_OF_CHANNELS];
+  uint8_t last_offset[MAX_NR_OF_CHANNELS];
   uint8_t nr_channels = g_file_formats[g_module_type].nr_of_channels;
 
   for (uint8_t ch = 0; ch < MAX_NR_OF_CHANNELS; ch++)
-    last_sample[ch] = 0;
-
-  for (uint8_t p = 0; p < nr_of_patterns; p++)
   {
+    last_sample[ch] = 0;
+    last_offset[ch] = 0;
+  }
+
+  for (uint8_t position = 0; position < g_mod_header.song_length; position++)
+  {
+    uint8_t p = g_mod_header.pattern_table[position];
+
     g_player_interface->memory_activate_segment(g_pattern_info[p].segment);
 
     for (uint8_t step = 0; step <= MAX_PATTERN_STEP; step++)
@@ -377,10 +393,13 @@ void scan_offset_effects(uint8_t nr_of_patterns)
         uint8_t sample_number  = (current_step[0] & 0xF0) + ((current_step[2] >> 4) & 0x0F);
         uint8_t effect_command = current_step[2] & 0x0F;
         uint8_t effect_data    = current_step[3];
+        bool    has_note       = (current_step[0] & 0x0F) || current_step[1];
 
         if (sample_number) last_sample[channel] = sample_number;
 
-        if (effect_command == 0x09 && effect_data != 0)
+        if (effect_command == 0x09 && effect_data) last_offset[channel] = effect_data;
+
+        if (effect_command == 0x09 && has_note && last_offset[channel])
         {
           uint8_t smp = last_sample[channel];
           if (smp)
@@ -390,7 +409,7 @@ void scan_offset_effects(uint8_t nr_of_patterns)
             for (uint8_t i = 0; i < g_nr_offset_headers; i++)
             {
               if (g_offset_headers[i].sample_number == smp &&
-                  g_offset_headers[i].offset == effect_data)
+                  g_offset_headers[i].offset == last_offset[channel])
               {
                 found = true;
                 break;
@@ -399,7 +418,7 @@ void scan_offset_effects(uint8_t nr_of_patterns)
             if (!found && g_nr_offset_headers < MAX_OFFSET_HEADERS)
             {
               g_offset_headers[g_nr_offset_headers].sample_number = smp;
-              g_offset_headers[g_nr_offset_headers].offset        = effect_data;
+              g_offset_headers[g_nr_offset_headers].offset        = last_offset[channel];
               g_offset_headers[g_nr_offset_headers].wave_number =
                   FIRST_OFFSET_WAVE + g_nr_offset_headers;
               g_nr_offset_headers++;
@@ -414,8 +433,8 @@ void scan_offset_effects(uint8_t nr_of_patterns)
 }
 
 /* Create additional OPL wave headers that start at sample_start + offset*256.
- * Loop/end are adjusted so playback still respects the original loop region
- * when the offset falls inside it. */
+ * An offset at or past the end behaves like ProTracker: a looped sample
+ * goes straight to its loop, a one-shot sample stays silent. */
 void create_offset_headers(void)
 {
   for (uint8_t i = 0; i < g_nr_offset_headers; i++)
@@ -426,54 +445,51 @@ void create_offset_headers(void)
     uint16_t rep_point   = g_mod_header.sample_info[smp_idx].sample_repeat_point;
     uint16_t rep_len     = g_mod_header.sample_info[smp_idx].sample_repeat_length;
     bool     has_loop    = (rep_point > 0 || rep_len > 4);
+    uint16_t loop_end    = rep_point + rep_len; /* first byte after loop region */
 
-    /* Offset past end of sample: keep table entry but point at the
-     * base sample wave so playback still works (starts at 0). */
-    if (byte_offset >= sample_len || sample_len == 0)
+    uint32_t start = g_sample_start[smp_idx];
+    uint16_t loop, length;
+
+    /* Empty sample: nothing to offset into */
+    if (sample_len == 0)
     {
       g_offset_headers[i].wave_number = g_offset_headers[i].sample_number;
       continue;
     }
 
-    uint32_t start     = g_sample_start[smp_idx] + byte_offset;
-    uint16_t remaining = sample_len - byte_offset;
-    uint16_t loop, end;
-
-    if (has_loop)
+    if (has_loop && byte_offset < loop_end && byte_offset < sample_len)
     {
-      uint16_t loop_end = rep_point + rep_len; /* first byte after loop region */
-
-      if (byte_offset < loop_end)
-      {
-        /* Offset is before or inside the original loop region.
-         * Relative positions are measured from the new start.
-         * last_sample_rel = (loop_end - 1) - byte_offset */
-        if (rep_point > byte_offset)
-          loop = rep_point - byte_offset;
-        else
-          loop = 0; /* offset already inside the loop – loop from start */
-
-        /* End must be (loop_end - byte_offset - 1) ^ 0xFFFF
-         * (NOT loop + (loop_end - byte_offset) - 1, which double-subtracts). */
-        end = (loop_end - byte_offset - 1) ^ 0xFFFF;
-      }
-      else
-      {
-        /* Offset is past the loop – play remaining data once */
-        loop = remaining - 1;
-        end  = (remaining - 1) ^ 0xFFFF;
-      }
+      /* Before or inside the loop */
+      start += byte_offset;
+      loop   = (rep_point > byte_offset) ? rep_point - byte_offset : 0;
+      length = loop_end - byte_offset;
+    }
+    else if (has_loop && (rep_point > 0 || byte_offset >= sample_len))
+    {
+      /* Past the loop: play the loop itself */
+      start += rep_point;
+      loop   = 0;
+      length = rep_len;
+    }
+    else if (byte_offset < sample_len)
+    {
+      /* Play the remaining data once */
+      start += byte_offset;
+      length = sample_len - byte_offset;
+      loop   = length - 1;
     }
     else
     {
-      loop = remaining - 1;
-      end  = (remaining - 1) ^ 0xFFFF;
+      /* One-shot sample, offset past the end: loop the first word,
+       * which is silence in a normal MOD sample */
+      loop   = 0;
+      length = 2;
     }
 
     /* Header index for wave number N is (N-1)*12.
      * Base samples occupy 0..30; offset waves start at FIRST_OFFSET_WAVE. */
     uint16_t header_address = (g_offset_headers[i].wave_number - 1) * 12;
-    write_opl_wave_header(header_address, start, loop, end);
+    write_opl_wave_header(header_address, start, loop, (length - 1) ^ 0xFFFF);
   }
 }
 
@@ -533,6 +549,50 @@ void update_step_data(void)
   }
 }
 
+static void handle_extended_command(uint8_t channel)
+{
+  switch (g_step_data[channel].extended_command)
+  {
+  case 0x04:
+    g_channel_info[channel].wave_control &= 0xFC;
+    g_channel_info[channel].wave_control |= g_step_data[channel].effect_data;
+    g_channel_info[channel].vibrato_table_position = 0;
+    break;
+  case 0x05:
+    g_command_E5 = g_step_data[channel].effect_data;
+    break;
+  case 0x07:
+    g_channel_info[channel].wave_control &= 0xF3;
+    g_channel_info[channel].wave_control |= (g_step_data[channel].effect_data << 2);
+    g_channel_info[channel].tremolo_table_position = 0;
+    break;
+  case 0x0A:
+    g_channel_info[channel].volume += g_step_data[channel].effect_data;
+    if (g_channel_info[channel].volume > MAX_VOLUME) g_channel_info[channel].volume = MAX_VOLUME;
+    set_total_level(channel, g_channel_info[channel].volume);
+    break;
+  case 0x0B:
+    if (g_channel_info[channel].volume >= g_step_data[channel].effect_data)
+      g_channel_info[channel].volume -= g_step_data[channel].effect_data;
+    else
+      g_channel_info[channel].volume = 0;
+    set_total_level(channel, g_channel_info[channel].volume);
+    break;
+  case 0x0C:
+    if (!g_step_data[channel].effect_data)
+    {
+      g_channel_info[channel].volume = 0;
+      set_total_level(channel, g_channel_info[channel].volume);
+    }
+    break;
+  case 0x0E:
+    g_command_EE = g_step_data[channel].effect_data;
+    break;
+  case 0x0F:
+    break;
+  }
+}
+
 void handle_command(uint8_t channel)
 {
   switch (g_step_data[channel].effect_command)
@@ -578,55 +638,7 @@ void handle_command(uint8_t channel)
     set_total_level(channel, g_channel_info[channel].volume);
     break;
   case 0x0E:
-    switch (g_step_data[channel].extended_command)
-    {
-    case 0x04:
-      g_channel_info[channel].wave_control &= 0xFC;
-      g_channel_info[channel].wave_control |= g_step_data[channel].effect_data;
-      g_channel_info[channel].vibrato_table_position = 0;
-      break;
-    case 0x05:
-      g_command_E5 = g_step_data[channel].effect_data;
-      break;
-    case 0x07:
-      g_channel_info[channel].wave_control &= 0xF3;
-      g_channel_info[channel].wave_control |= (g_step_data[channel].effect_data << 2);
-      g_channel_info[channel].tremolo_table_position = 0;
-      break;
-    case 0x09:
-      g_channel_info[channel].temp_command = g_step_data[channel].effect_data;
-      break;
-    case 0x0A:
-      g_channel_info[channel].volume += g_step_data[channel].effect_data;
-      if (g_channel_info[channel].volume > MAX_VOLUME) g_channel_info[channel].volume = MAX_VOLUME;
-      set_total_level(channel, g_channel_info[channel].volume);
-      break;
-    case 0x0B:
-      if (g_channel_info[channel].volume >= g_step_data[channel].effect_data)
-        g_channel_info[channel].volume -= g_step_data[channel].effect_data;
-      else
-        g_channel_info[channel].volume = 0;
-      set_total_level(channel, g_channel_info[channel].volume);
-      break;
-    case 0x0C:
-      if (g_step_data[channel].effect_data)
-        g_channel_info[channel].temp_command = g_step_data[channel].effect_data;
-      else
-      {
-        g_channel_info[channel].volume = 0;
-        set_total_level(channel, g_channel_info[channel].volume);
-      }
-      break;
-    case 0x0D:
-      if (g_step_data[channel].effect_data)
-        g_channel_info[channel].temp_command = g_step_data[channel].effect_data;
-      break;
-    case 0x0E:
-      g_command_EE = g_step_data[channel].effect_data;
-      break;
-    case 0x0F:
-      break;
-    }
+    handle_extended_command(channel);
     break;
   case 0x0F:
     if (g_step_data[channel].effect_data < 32)
@@ -638,6 +650,61 @@ void handle_command(uint8_t channel)
     {
       g_bpm = g_step_data[channel].effect_data;
       g_player_interface->update_refresh_rate();
+    }
+    break;
+  }
+}
+
+void handle_extended_off_note_command(uint8_t channel)
+{
+  switch (g_step_data[channel].extended_command)
+  {
+  case 0x06:
+    if (g_speed_step == 1)
+    {
+      if (!g_step_data[channel].effect_data)
+      {
+        g_channel_info[channel].pattern_loop_start = g_pattern_step - 1;
+      }
+      else
+      {
+        if (g_channel_info[channel].pattern_loop_count < g_step_data[channel].effect_data)
+        {
+          g_channel_info[channel].pattern_loop_count++;
+          g_pattern_step = g_channel_info[channel].pattern_loop_start;
+        }
+        else
+          g_channel_info[channel].pattern_loop_count = 0;
+      }
+    }
+    break;
+  case 0x09:
+    /* Retrigger every x ticks */
+    if (g_step_data[channel].effect_data && g_channel_info[channel].wave_number &&
+        !((uint8_t) (g_speed - g_speed_step) % g_step_data[channel].effect_data))
+    {
+      set_key_on(channel, false);
+      set_total_level(channel, g_channel_info[channel].volume);
+      set_key_on(channel, true);
+    }
+    break;
+  case 0x0C:
+    /* Note cut on tick x */
+    if ((uint8_t) (g_speed - g_speed_step) == g_step_data[channel].effect_data)
+    {
+      g_channel_info[channel].volume = 0;
+      set_total_level(channel, g_channel_info[channel].volume);
+    }
+    break;
+  case 0x0D:
+    /* Note delay: start the note on tick x */
+    if ((uint8_t) (g_speed - g_speed_step) == g_step_data[channel].effect_data &&
+        g_step_data[channel].period && g_channel_info[channel].sample_number)
+    {
+      g_command_E5 = 0;
+      new_note(channel); /* keys off and selects the wave */
+      set_total_level(channel, g_channel_info[channel].volume);
+      set_key_on(channel, true);
     }
     break;
   }
@@ -710,55 +777,18 @@ void handle_off_note_command(uint8_t channel)
   case 0x0D:
     if (g_speed_step == 1)
     {
-      g_song_position++;
-      g_pattern_step = g_step_data[channel].effect_data - 1;
+      /* The parameter is written in decimal digits: D10 is row 10 */
+      uint8_t row =
+          (g_step_data[channel].effect_data >> 4) * 10 + (g_step_data[channel].effect_data & 0x0F);
+      if (row > MAX_PATTERN_STEP) row = 0;
+
+      if (++g_song_position >= g_mod_header.song_length) g_song_position = 0;
+      g_pattern_step = row - 1; /* row 0 wraps to 255, next step makes it 0 */
       set_pattern_segment();
     }
     break;
   case 0x0E:
-    switch (g_step_data[channel].extended_command)
-    {
-    case 0x06:
-      if (g_speed_step == 1)
-      {
-        if (!g_step_data[channel].effect_data)
-        {
-          g_channel_info[channel].pattern_loop_start = g_pattern_step - 1;
-        }
-        else
-        {
-          if (g_channel_info[channel].pattern_loop_count < g_step_data[channel].effect_data)
-          {
-            g_channel_info[channel].pattern_loop_count++;
-            g_pattern_step = g_channel_info[channel].pattern_loop_start;
-          }
-          else
-            g_channel_info[channel].pattern_loop_count = 0;
-        }
-      }
-      break;
-    case 0x09:
-      new_note(channel);
-      break;
-    case 0x0C:
-      if (g_channel_info[channel].temp_command)
-      {
-        g_channel_info[channel].temp_command--;
-        if (!g_channel_info[channel].temp_command)
-        {
-          g_channel_info[channel].volume = 0;
-          set_total_level(channel, g_channel_info[channel].volume);
-        }
-      }
-      break;
-    case 0x0D:
-      if (g_channel_info[channel].temp_command)
-      {
-        g_channel_info[channel].temp_command--;
-        if (!g_channel_info[channel].temp_command) new_note(channel);
-      }
-      break;
-    }
+    handle_extended_off_note_command(channel);
     break;
   }
 }
@@ -776,6 +806,10 @@ void set_sample(uint8_t channel)
 
 void new_note(uint8_t channel)
 {
+  /* Remember the offset even when this row does not start a note */
+  if (g_step_data[channel].effect_command == 0x09 && g_step_data[channel].effect_data)
+    g_channel_info[channel].sample_offset = g_step_data[channel].effect_data;
+
   if (g_channel_info[channel].sample_number)
   {
     if (g_step_data[channel].effect_command == 0x03 || g_step_data[channel].effect_command == 0x05)
@@ -794,9 +828,9 @@ void new_note(uint8_t channel)
       g_channel_info[channel].period = tune_period(channel, g_step_data[channel].period);
       set_frequency(channel, g_channel_info[channel].period);
 
-      /* Resolve sample offset (effect 9xx). offset=0 means start of sample. */
+      /* Resolve sample offset (effect 9xx). 900 reuses the previous value. */
       uint8_t offset =
-          (g_step_data[channel].effect_command == 0x09) ? g_step_data[channel].effect_data : 0;
+          (g_step_data[channel].effect_command == 0x09) ? g_channel_info[channel].sample_offset : 0;
       uint8_t wave = find_offset_wave(g_channel_info[channel].sample_number, offset);
 
       /* Always (re)select the wave when the note starts so that an
@@ -908,7 +942,7 @@ void volume_slide(uint8_t channel)
 {
   if (g_step_data[channel].effect_data < 0x10)
   {
-    if (g_channel_info[channel].volume >= g_step_data[channel].effect_data & 0x0F)
+    if (g_channel_info[channel].volume >= (g_step_data[channel].effect_data & 0x0F))
       g_channel_info[channel].volume -= g_step_data[channel].effect_data & 0x0F;
     else
       g_channel_info[channel].volume = 0;
@@ -947,3 +981,5 @@ void set_key_on(uint8_t channel, bool key_on)
   else
     OPL_WAVE_WRITE(0x68 + channel, 0x80 | g_pan_setting[channel]);
 }
+
+#pragma restore

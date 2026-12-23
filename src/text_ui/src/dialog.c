@@ -22,7 +22,7 @@
 #include "entry_list.h"
 #include "dialog.h"
 
-#define PROGRAM_VERSION "3.0 RC3"
+#define PROGRAM_VERSION "3.0"
 #define YEAR            "2026"
 
 #define PUTPNT 0xf3f8 // (WORD) Address in the keyboard buffer where a character will be written
@@ -296,7 +296,7 @@ void dialog_draw_main(void)
                DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
   /* Author of RoboPlay */
-  VDP_PRINT_AT(37, 23, sizeof(authorStr) - 1, authorStr); // TODO
+  VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr); // TODO
 
   /* Labels for player info panel */
   VDP_PRINT_AT(2, 20, 7, "Player:");
@@ -513,6 +513,16 @@ static bool dialog_handle_entry_list_key(int key)
     entry_list_draw();
     entry_list_highlight_first();
   }
+  else if (key == DIALOG_KEY_BACKSPACE)
+  {
+    /* Same as selecting "..", ignored in the root directory */
+    dos2_get_current_directory(0, dialog_tmp_current_dir);
+    if (dialog_tmp_current_dir[0] != '\0')
+    {
+      change_to_selected_dir("..");
+      dialog_draw_file_list_on_entry_list_page();
+    }
+  }
   else if (key == DIALOG_KEY_ENTER)
   {
     if (entry_list_get_selected_type() == FOLDER_ENTRY_TYPE_DRIVE)
@@ -558,8 +568,12 @@ DIALOG_RESULT dialog_process_key(int key)
     return DIALOG_RESULT_QUIT;
   }
 
+  /* Space selects, just like return */
+  if (key == ' ') key = DIALOG_KEY_ENTER;
+
   if (key != DIALOG_KEY_UP && key != DIALOG_KEY_DOWN && key != DIALOG_KEY_LEFT &&
-      key != DIALOG_KEY_RIGHT && key != DIALOG_KEY_HOME && key != DIALOG_KEY_ENTER)
+      key != DIALOG_KEY_RIGHT && key != DIALOG_KEY_HOME && key != DIALOG_KEY_ENTER &&
+      key != DIALOG_KEY_BACKSPACE)
   {
     return DIALOG_RESULT_NONE;
   }

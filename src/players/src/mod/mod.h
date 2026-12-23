@@ -265,6 +265,7 @@ typedef struct
   uint8_t  wave_control;
   uint8_t  pattern_loop_start;
   uint8_t  pattern_loop_count;
+  uint8_t  sample_offset; /* Last non-zero 9xx value, used by 900 */
 } MOD_CHANNEL_INFO;
 
 /* Maps a (sample, 9xx offset) pair to an extra OPL wave header */
@@ -321,7 +322,7 @@ static uint8_t           g_nr_offset_headers;
 
 void    read_patterns(uint8_t nrofPatterns);
 void    read_samples(void);
-void    scan_offset_effects(uint8_t nr_of_patterns);
+void    scan_offset_effects(void);
 void    create_offset_headers(void);
 uint8_t find_offset_wave(uint8_t sample_number, uint8_t offset);
 

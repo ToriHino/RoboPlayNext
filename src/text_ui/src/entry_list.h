@@ -29,7 +29,7 @@ typedef enum
 /* ------------------------------------------------------------------ */
 void entry_list_build(void);
 void entry_list_draw(void);
-void entry_list_set_first_visible_index(uint8_t index);
+void entry_list_set_first_visible_index(uint16_t index);
 void entry_list_scroll_page_down(void);
 void entry_list_scroll_page_up(void);
 

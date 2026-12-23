@@ -19,12 +19,13 @@
 /* Key codes understood by dialog_process_key(). These are the BIOS/DOS
  * character codes, so the keys can come from the BIOS keyboard buffer
  * (idle) or be synthesized from the keyboard matrix (while playing). */
-#define DIALOG_KEY_UP    30
-#define DIALOG_KEY_DOWN  31
-#define DIALOG_KEY_RIGHT 28
-#define DIALOG_KEY_LEFT  29
-#define DIALOG_KEY_ENTER 13
-#define DIALOG_KEY_HOME  11
+#define DIALOG_KEY_UP        30
+#define DIALOG_KEY_DOWN      31
+#define DIALOG_KEY_RIGHT     28
+#define DIALOG_KEY_LEFT      29
+#define DIALOG_KEY_ENTER     13
+#define DIALOG_KEY_HOME      11
+#define DIALOG_KEY_BACKSPACE 8
 
 /* Result of a single, non-blocking dialog step */
 typedef enum

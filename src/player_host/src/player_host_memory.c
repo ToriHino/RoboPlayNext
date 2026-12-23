@@ -6,7 +6,7 @@
 
 static uint16_t             g_total_segments          = 0;
 static uint8_t              g_player_memory_active    = 0;
-static uint8_t              g_next_segment_index      = 1;
+static uint16_t             g_next_segment_index      = 1;
 static uint8_t              g_allocated_segment_count = 0;
 static uint8_t              g_active_segment          = 0;
 static dos2_mapper_handle_t g_segments[MAPPER_MAX_SEGMENTS];
@@ -30,8 +30,20 @@ uint8_t player_host_memory_get_initial_segment(void)
 
 uint8_t player_host_memory_allocate_segment(void)
 {
-  uint8_t index     = g_next_segment_index++;
-  g_segments[index] = dos2_mapper_alloc();
+  // Returns 0 on failure: index 0 is the initial segment, never a new one
+  if (g_next_segment_index >= MAPPER_MAX_SEGMENTS)
+  {
+    return 0;
+  }
+
+  const dos2_mapper_handle_t handle = dos2_mapper_alloc();
+  if (handle == 0xFFFF)
+  {
+    return 0;
+  }
+
+  const uint8_t index = (uint8_t) g_next_segment_index++;
+  g_segments[index]   = handle;
   g_allocated_segment_count++;
   return index;
 }
@@ -49,7 +61,7 @@ bool player_host_memory_is_primary_segment_active(void)
 
 void player_host_memory_free_segments(void)
 {
-  for (uint8_t i = 1; i < g_next_segment_index; i++)
+  for (uint16_t i = 1; i < g_next_segment_index; i++)
   {
     dos2_mapper_free(g_segments[i]);
   }

@@ -434,36 +434,58 @@ _dos2_mapper_get_free_segments::
 
 .sum_field:
         ld     de, #0
-
         ld     hl, (_mapper_vartab)
         ld     a, h
         or     l
-        jr     z, .sum_field_end
+        ret    z
 
-        ld     b, #0
+        ld     b, #16           ; hard upper limit
 .loop:
-        ; Slot address 0 marks the end of the mapper table.
+        ld     a, (hl)          ; +0 slot ID, 0 = end
+        or     a
+        ret    z
+
+        ; The zero terminator is not always present, so also stop at
+        ; the first entry where total != free + system + user
+        push   hl
+        inc    hl               ; +1 total
         ld     a, (hl)
         or     a
-        jr     z, .sum_field_end
-
-        push   hl
-        ld     b, #0
-        add    hl, bc                   ; HL -> field (C = offset)
+        jr     z, .bad
+        inc    hl               ; +2 free
         ld     a, (hl)
+        inc    hl               ; +3 system
+        add    a, (hl)
+        jr     c, .bad
+        inc    hl               ; +4 user
+        add    a, (hl)
+        jr     c, .bad
         pop    hl
+        push   hl
+        inc    hl               ; +1 total
+        cp     (hl)
+        jr     nz, .bad
+
+        bit    1, c             ; C = 2 means "free"
+        jr     z, .do_add
+        inc    hl
+.do_add:
+        ld     a, (hl)
         add    a, e
         ld     e, a
-        jr     nc, .no_carry
+        jr     nc, .next
         inc    d
-.no_carry:
+.next:
+        pop    hl
         push   bc
         ld     bc, #8
-        add    hl, bc                   ; next 8-byte entry
+        add    hl, bc
         pop    bc
-        jr     .loop
+        djnz   .loop
+        ret
 
-.sum_field_end:
+.bad:
+        pop    hl
         ret
 
 ;==============================================================================
@@ -567,7 +589,6 @@ _mapper_get_slot_h:
         or     c                        ; merge with F and PP
         ret
 
-        .area  _DATA
 
 ;==============================================================================
 ; _mapper_call_hl — indirect-call helper
@@ -595,7 +616,7 @@ _mapper_call_hl::
 _mapper_jump:
         .dw     0
 
-_mapper_vartab:
+_mapper_vartab::
         .dw     0
 
 _mapper_total:
