@@ -18,6 +18,9 @@
 #define SONG_DATA_SIZE    0x4000
 #define SONG_BASE         ((uint8_t *) SONG_BASE_ADDRESS)
 
+#define WORKING_BUFFER      0xC000
+#define WORKING_BUFFER_SIZE 0x1000
+
 // ASCII signature at offset 0 of every RoboPlay player binary
 #define PLAYER_SIGNATURE "ROBOPLAYER"
 

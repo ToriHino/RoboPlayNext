@@ -10,8 +10,8 @@
 #include "page_mapping.h"
 #include "dialog.h"
 
-#define READ_BUFFER      ((uint8_t *) 0xC000)
-#define READ_BUFFER_SIZE 0x1000
+#define READ_BUFFER      ((uint8_t *) WORKING_BUFFER)
+#define READ_BUFFER_SIZE WORKING_BUFFER_SIZE
 
 static bool     g_file_open     = false;
 static uint32_t g_file_position = 0;

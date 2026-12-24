@@ -80,8 +80,8 @@
 #define MAX_COLLECTED_INSTRS (ROL_MAX_VOICES * ROL_MAX_INSTR_EVENTS)
 
 /* g_bnk_names and g_collected_instrs are NOT in static BSS.
- * They use READ_BUFFER (0xC000) as load-time scratch. */
-#define INSTR_SCRATCH ((CollectedInstr *) 0xC000)
+ * They use WORKING_BUFFER as load-time scratch. */
+#define INSTR_SCRATCH ((CollectedInstr *) WORKING_BUFFER)
 
 /* op_table[9]: melodic voice -> OPL modulator register offset */
 static const uint8_t g_op_table[9] = {0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12};

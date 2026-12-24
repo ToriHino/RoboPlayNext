@@ -10,7 +10,6 @@
 
 #include "player_interface.h"
 
-#include "msx_devices.h"
 #include "timers.h"
 #include "visualizer.h"
 
@@ -23,16 +22,14 @@
 #include "page_mapping.h"
 #include "dialog.h"
 
-#define g_player_name ((char *) 0xC000)
+#define g_player_name ((char *) WORKING_BUFFER)
 
 const char *g_extension;
 
-MSX_DEVICES_AVAILABILITY g_msx_devices_availability = {0};
-
 #define PLAYER_HOST_INFO_SIZE 128
 
-/* Fixed buffers in the free 0xC000-0xCFFF area (always visible in page 3) */
-#define PLAYER_HOST_BUF_BASE 0xC000
+/* Fixed buffers in the free working buffer area (always visible in page 3) */
+#define PLAYER_HOST_BUF_BASE WORKING_BUFFER
 
 #define PLAYER_HOST_INFO_ADDR        (PLAYER_HOST_BUF_BASE)
 #define PLAYER_HOST_TITLE_ADDR       (PLAYER_HOST_INFO_ADDR + PLAYER_HOST_INFO_SIZE)
@@ -44,27 +41,6 @@ static __at(PLAYER_HOST_INFO_ADDR) char g_player_info[PLAYER_HOST_INFO_SIZE];
 static __at(PLAYER_HOST_TITLE_ADDR) char g_song_title[PLAYER_HOST_INFO_SIZE];
 static __at(PLAYER_HOST_AUTHOR_ADDR) char g_song_author[PLAYER_HOST_INFO_SIZE];
 static __at(PLAYER_HOST_DESCRIPTION_ADDR) char g_song_description[PLAYER_HOST_INFO_SIZE];
-
-void player_host_init(void)
-{
-  // Detect MSX devices present
-  msx_devices_probe(&g_msx_devices_availability);
-
-  // Reset all detected devices
-  msx_devices_reset(&g_msx_devices_availability);
-
-  // Initialize the host audio part
-  player_host_audio_init();
-}
-
-void player_host_reset(void)
-{
-  msx_devices_reset(&g_msx_devices_availability);
-
-  page_mapping_reset_player_data_page();
-  player_host_memory_free_segments();
-  player_host_audio_reset();
-}
 
 static const char *song_extension(const char *song_name)
 {

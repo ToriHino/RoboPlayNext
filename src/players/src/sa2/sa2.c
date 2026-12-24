@@ -7,7 +7,7 @@
 #include "player_interface.h"
 #include "sa2.h"
 
-#define READ_BUFFER 0xC000
+#define READ_BUFFER WORKING_BUFFER
 
 /* =========================================================
  * RoboPlay player interface

@@ -2,9 +2,6 @@
  * MUS: FAC SoundTracker player implementation for RoboPlay
  */
 
-#define READ_BUFFER      0xC000
-#define READ_BUFFER_SIZE 0x1000
-
 #include <string.h>
 
 #include "player_interface.h"
@@ -13,6 +10,9 @@
 #include "opll.h"
 
 #include "mus_fac.h"
+
+#define READ_BUFFER      WORKING_BUFFER
+#define READ_BUFFER_SIZE WORKING_BUFFER_SIZE
 
 /* =========================================================
  * RoboPlay player interface

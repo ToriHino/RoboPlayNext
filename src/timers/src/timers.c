@@ -10,6 +10,8 @@
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
 
+static __sfr __at 0x99 vdp_status_register;
+
 /* Select the appropriate timer backend based on available MSX devices. */
 TIMER_BACKEND timers_select_backend(void)
 {
@@ -21,7 +23,7 @@ TIMER_BACKEND timers_select_backend(void)
 
   if (g_msx_devices_availability.sfg_available) return TIMER_BACKEND_SFG;
 
-  return TIMER_BACKEND_NONE;
+  return TIMER_BACKEND_VDP; // final fallback (always present)
 }
 
 /* Configure timer to fire at the given refresh rate in Hz. */
@@ -42,6 +44,9 @@ void timers_set_refresh(uint16_t deci_hz)
     break;
   case TIMER_BACKEND_SFG:
     sfg_set_timer(deci_hz);
+    break;
+  case TIMER_BACKEND_VDP:
+    // nothing to program; rate is fixed by the VDP
     break;
   default:
     break;
@@ -68,6 +73,9 @@ bool timers_next_tick_occurred(void)
     return (makoto_read_status_register_0() & (MAKOTO_STATUS_TIMER_A | MAKOTO_STATUS_TIMER_B)) != 0;
   case TIMER_BACKEND_SFG:
     return (sfg_read_status_register() & OPM_STATUS_MASK) != 0;
+  case TIMER_BACKEND_VDP:
+    // bit 7 of the status register is the frame-interrupt flag
+    return (vdp_status_register & 0x80) != 0;
   default:
     return false;
   }
@@ -89,6 +97,10 @@ void timers_reset(void)
     break;
   case TIMER_BACKEND_SFG:
     sfg_reset_timer_flag();
+    break;
+  case TIMER_BACKEND_VDP:
+    // reading the status register clears the flag
+    vdp_status_register;
     break;
   default:
     break;

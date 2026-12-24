@@ -9,7 +9,7 @@
 
 #include "mdx.h"
 
-#define READ_BUFFER 0xC000
+#define READ_BUFFER WORKING_BUFFER
 
 /* =========================================================
  * RoboPlay player interface
