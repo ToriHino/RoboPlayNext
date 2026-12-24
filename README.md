@@ -32,7 +32,7 @@ separately; they are data used by a music player, not standalone songs.
 
 ## Supported music formats by audio chip
 
-### OPL4 — MoonSound
+### Moonsound - OPL1 (YM3526) / OPL2 (YM3812) / OPL3 (YMF262) / OPL4 (YMF278B)
 
 | Extension | Format |
 | --- | --- |
@@ -57,14 +57,14 @@ separately; they are data used by a music player, not standalone songs.
 | `.VGM` | Video Game Music register logs. |
 | `.ZSM` | Commander X16 ZSM music; its VERA PSG part is rendered through OPL4. |
 
-### MSX-AUDIO — Y8950 / OPL1
+### MSX-AUDIO — OPL1 + ADPCM (Y8950)
 
 | Extension | Format |
 | --- | --- |
 | `.MBM` | MoonBlaster 1.4 songs using the original MSX-AUDIO ans MSX-MUSIC hardware. |
 | `.MUS` | FAC SoundTracker 1.0, 2.0 and PRO songs using the original MSX-AUDIO hardware. |
 
-### MSX-MUSIC — YM2413 / OPLL
+### MSX-MUSIC — OPLL (YM2413)
 
 | Extension | Format |
 | --- | --- |
@@ -73,7 +73,7 @@ separately; they are data used by a music player, not standalone songs.
 | `.PRO` | Tyfoon Pro-Tracker songs using the original MSX-MUSIC hardware. |
 | `.SOK` | SokSoft Koustracker songs using the original MSX-MUSIC hardware. |
 
-### OPN — YM2203 (Makoto)
+### Makoto - OPN (YM2203)
 
 | Extension | Format |
 | --- | --- |
@@ -81,7 +81,7 @@ separately; they are data used by a music player, not standalone songs.
 | `.OPI` | FMP music data for OPN/YM2203. |
 | `.OZI` | FMP music data configured for PPZ/PPZ8 PCM playback; used with OPN as well as OPNA setups. |
 
-### OPNA — YM2608 (Makoto)
+### Makoto - OPNA (YM2608)
 
 | Extension | Format |
 | --- | --- |
@@ -113,7 +113,7 @@ type listed here.
 configurations and can also supply PCM samples to PPZ8. Do not infer the
 playback engine from the extension alone.
 
-### OPM — YM2151 (SFG-01 / SFG-05)
+### SFG-01 / SFG-05 / SFG-05 mk II - OPM (YM2151) / OPP (YM2164)
 
 | Extension | Format |
 | --- | --- |
@@ -145,7 +145,7 @@ output path.
 | `.SBM` | SCC Blaffer NT songs, including PSG drums. |
 | `.SNG` | SCC Musixx songs. |
 
-### SAA1099 (SoundStar)
+### SoundStar - SAA1099
 
 | Extension | Format |
 | --- | --- |
