@@ -6,6 +6,8 @@
 /* ------------------------------------------------------------------ */
 void player_host_file_bind_player_interface(void);
 
+bool player_host_file_exists(const char *const file_name);
+
 bool     player_host_file_is_open(void);
 uint32_t player_host_file_get_size(void);
 uint32_t player_host_file_get_position(void);

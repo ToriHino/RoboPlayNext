@@ -238,30 +238,35 @@ bool player_host_update(void)
 
 bool player_host_load_player(const char *const song_name)
 {
-  bool        result           = true;
   const char *mapped_extension = config_find_extension_player(song_extension(song_name));
 
+  /* First choice: the player matching the song's own extension */
   find_player_name(song_name, 0);
+
+  if (mapped_extension && !player_host_file_exists(g_player_name))
+  {
+    /* Second choice: the extension override */
+    find_player_name(song_name, mapped_extension);
+
+    /* Neither exists: go back to the original, so that name is reported */
+    if (!player_host_file_exists(g_player_name)) find_player_name(song_name, 0);
+  }
+
   dialog_start_loading_status("Loading player: ", g_player_name);
 
   // Map player pages while loading and configuring the player
   page_mapping_activate_player_pages();
 
-  // Load the player binary into memory
-  uint16_t bytes_read;
-  uint8_t  open_result = dos2_open(0, g_player_name);
-  if (open_result != _OK && mapped_extension)
-  {
-    page_mapping_restore_application_pages();
-    find_player_name(song_name, mapped_extension);
-    dialog_start_loading_status("Loading player: ", g_player_name);
-    page_mapping_activate_player_pages();
-    open_result = dos2_open(0, g_player_name);
-  }
+  bool result = false;
 
-  if (open_result != _OK || dos2_read(PLAYER_BASE, MAX_PLAYER_SIZE, &bytes_read) || dos2_close())
+  if (dos2_open(O_RDONLY, g_player_name) == _OK)
   {
-    result = false;
+    uint16_t bytes_read = 0;
+
+    result = dos2_read(PLAYER_BASE, MAX_PLAYER_SIZE, &bytes_read) == _OK;
+
+    // Always close, also when the read failed
+    if (dos2_close() != _OK) result = false;
   }
 
   // Check the signature of the loaded player binary
