@@ -17,6 +17,7 @@
 #include "msx_devices_availability.h"
 #include "player_host_audio_types.h"
 #include "page_mapping.h"
+#include "timers.h"
 
 #include "patterns.h"
 #include "entry_list.h"
@@ -87,6 +88,9 @@ typedef struct
 #define DIALOG_DEVICE_MARK_OFFSET 2
 #define DIALOG_DEVICE_MARK        "\x97"
 #define DIALOG_DEVICE_UNKNOWN     "?"
+
+/* Stopwatch glyph: must be the last pattern in charPatterns */
+#define DIALOG_TIMER_CHAR ((char) (FIRST_CUSTOM_CHAR + sizeof(charPatterns) / 8 - 1))
 
 /* The length is derived from the string literal, so it cannot get out of sync */
 #define DIALOG_DEVICE_ENTRY_INIT(row, column, text, member)                                        \
@@ -627,6 +631,38 @@ bool dialog_device_is_available(const MSX_DEVICES_AVAILABILITY *const availabili
 }
 
 /* ------------------------------------------------------------------ */
+/* dialog_draw_timer_mark                                             */
+/*                                                                    */
+/* Draws a stopwatch behind the device that provides the timer.       */
+/* ------------------------------------------------------------------ */
+static void dialog_draw_timer_mark(void)
+{
+  const DIALOG_DEVICE_ENTRY *entry;
+  uint8_t                    id;
+
+  switch (timers_select_backend())
+  {
+  case TIMER_BACKEND_MOONSOUND:
+    id = DIALOG_DEVICE_MOONSOUND;
+    break;
+  case TIMER_BACKEND_MSX_AUDIO:
+    id = DIALOG_DEVICE_MSX_AUDIO;
+    break;
+  case TIMER_BACKEND_SFG:
+    id = DIALOG_DEVICE_SFG;
+    break;
+  case TIMER_BACKEND_MAKOTO:
+    id = DIALOG_DEVICE_MAKOTO;
+    break;
+  default:
+    return;
+  }
+
+  entry = &dialog_device_table[id];
+  vdp_write_byte(DIALOG_TIMER_CHAR, entry->row * 80 + entry->column + entry->length + 1);
+}
+
+/* ------------------------------------------------------------------ */
 /* dialog_draw_device_status                                          */
 /*                                                                    */
 /* Draws the list of MSX devices and whether each one is detected.    */
@@ -655,6 +691,8 @@ void dialog_draw_device_status(const MSX_DEVICES_AVAILABILITY *const availabilit
       vdp_print(1, DIALOG_DEVICE_UNKNOWN);
     }
   }
+
+  dialog_draw_timer_mark();
 }
 
 /* ------------------------------------------------------------------ */

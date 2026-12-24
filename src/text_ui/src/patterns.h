@@ -16,8 +16,11 @@
 #define FIRST_CUSTOM_CHAR 0x80
 #define LAST_CUSTOM_CHAR  0xB0 /* 0x80-0x98 dialog, 0x99-0xB0 activity bars (vis.c) */
 
+// clang-format off
+
 /* Custom character patterns for the dialog UI. Each character is 8 bytes (8x8 pixels). */
-const uint8_t charPatterns[] = {
+const uint8_t charPatterns[] =
+{
     0b00000000, // 0x80
     0b00000000,
     0b11111100,
@@ -461,6 +464,17 @@ const uint8_t charPatterns[] = {
     0b10000100,
     0b10000100,
     0b10000100,
+   
+    0b01110000, // 0xB1: stopwatch
+    0b00100000,
+    0b01110000,
+    0b10101000,
+    0b10111000,
+    0b10001000,
+    0b01110000,
+    0b00000000 
 };
+
+// clang-format on
 
 #endif /* __PATTERNS_H */

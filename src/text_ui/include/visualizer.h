@@ -15,7 +15,7 @@
 
 #define VIS_TICK_HZ 60 /* how often vis_tick() is called (30 if you call it every 2nd frame) */
 
-#define VIS_BUFFER 0xBA00
+#define VIS_BUFFER 0xBE00
 
 /* Fixed slot ranges in vis_level[]; hooks write here, layouts select from here */
 enum

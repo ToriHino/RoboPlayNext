@@ -15,9 +15,12 @@ typedef enum
   TIMER_BACKEND_NONE,
   TIMER_BACKEND_MOONSOUND,
   TIMER_BACKEND_MSX_AUDIO,
+  TIMER_BACKEND_MAKOTO,
   TIMER_BACKEND_SFG,
-  //  TIMER_BACKEND_MAKOTO,
 } TIMER_BACKEND;
+
+/* Select the appropriate timer backend based on available MSX devices. */
+TIMER_BACKEND timers_select_backend(void);
 
 /* Configure timer to fire at the given refresh rate in Hz. */
 void timers_set_refresh(uint16_t deci_hz);

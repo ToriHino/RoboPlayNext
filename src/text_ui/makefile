@@ -10,6 +10,7 @@ EXTRA_CFLAGS += -I ../msx_devices/include
 EXTRA_CFLAGS += -I ../player_host/include
 EXTRA_CFLAGS += -I ../players/include
 EXTRA_CFLAGS += -I ../text_ui/include
+EXTRA_CFLAGS += -I ../timers/include
 
 include ../../config.env
 

@@ -43,6 +43,14 @@ endif
 
 DISKFILE := $(DISK)/$(TARGET).COM
 
+# Modules used while the entry list is mapped in page 2, so they must end up
+# below 0x8000. Objects are linked before library members, so take these out
+# of the libraries and link them explicitly.
+PINNED_DIR := $(OUTPUT)/pinned
+PINNED_UI := $(PINNED_DIR)/dialog.rel $(PINNED_DIR)/entry_list.rel
+PINNED_VDP := $(PINNED_DIR)/vdp_text80.z80.rel
+PINNED_OBJS := $(PINNED_UI) $(PINNED_VDP)
+
 .PHONY: all clean
 
 # Default build
@@ -58,7 +66,7 @@ endif
 $(COM): $(IHX)
 	$(HEX2BIN) -e COM $<
 
-$(IHX): $(OBJS_Z80) $(OBJS_C) $(LIBS)
+$(IHX): $(OBJS_Z80) $(OBJS_C) $(PINNED_OBJS) $(LIBS)
 	@mkdir -p $(dir $@)
 
 	$(CC) \
@@ -70,7 +78,16 @@ $(IHX): $(OBJS_Z80) $(OBJS_C) $(LIBS)
 		-Wl-b_CODE_PAGE_1=0x4000 \
 		$(OBJS_C) \
 		$(OBJS_Z80) \
+		$(PINNED_OBJS) \
 		-o $@
+
+# Extract the pinned objects from their libraries
+$(PINNED_UI): ../../build/text_ui/text_ui.lib
+$(PINNED_VDP): ../../build/platform/platform.lib
+
+$(PINNED_OBJS):
+	@mkdir -p $(PINNED_DIR)
+	cd $(PINNED_DIR) && $(AR) x $(abspath $<) $(notdir $@)
 
 # Compile C
 $(OUTPUT)/%.rel: %.c
