@@ -193,6 +193,58 @@ These are hardware backends, not guarantees that every module uses every
 listed audio type. Some types require specific hardware; when none is
 available, the host binds safe no-op callbacks and reports the missing device.
 
+## Timing
+
+RoboPlay drives player updates with a hardware timer that generates refresh
+ticks at the rate requested by the active player module
+(`get_refresh_rate()` / `update_refresh_rate()`). The host selects a single
+timer backend at startup and uses it for the whole session.
+
+### Timer backend selection order
+
+The host probes the following devices in priority order and uses the first one
+that is present:
+
+| Priority | Backend | Hardware | Notes |
+| --- | --- | --- | --- |
+| 1 | MoonSound | OPL4 (YMF278B) | Uses the two OPL timers. Preferred when a MoonSound is installed. |
+| 2 | MSX-AUDIO | Y8950 | Uses the two OPL-compatible timers on the MSX-AUDIO chip. |
+| 3 | Makoto | YM2203 / YM2608 | Uses the timer flags on the OPN/OPNA. |
+| 4 | SFG | YM2151 (OPM) | Uses the OPM status timer flags on an SFG-01/05. |
+| 5 | VDP | TMS9918 / V9938 / V9958 | Final fallback. Polls the frame-interrupt flag (bit 7 of VDP status register 0). Always available on every MSX. |
+
+If none of the sound-chip timers is present the VDP is used automatically.
+
+The device that is currently providing the timer is shown in the main dialog
+with a stopwatch icon after its name.
+
+### Behaviour of each backend
+
+- **Sound-chip timers (MoonSound, MSX-AUDIO, Makoto, SFG)**  
+  These can be programmed to the exact refresh rate (in tenths of a hertz)
+  requested by the player. The host writes the timer registers once, then
+  polls the corresponding status-flag bits. Interrupts remain disabled for
+  the whole playback loop so that timing is purely polled.
+
+- **VDP (last resort)**  
+  The VDP produces one interrupt flag per video frame (approximately 50 Hz on
+  PAL machines, 60 Hz on NTSC). The rate is fixed by the video standard and
+  cannot be reprogrammed. When the VDP backend is active the host simply
+  polls status register 0; a read of the register also clears the flag, which
+  serves as the timer-reset operation.  
+  Players that request a refresh rate that is not a simple multiple or
+  divisor of the frame rate will still run, but the effective tick rate is
+  quantised to the nearest whole number of frames.
+
+### Player responsibilities
+
+A player module must return a sensible value from `get_refresh_rate()` (and
+call `update_refresh_rate()` if the rate changes later). The host converts
+that value to the units expected by the selected timer backend and programs
+the hardware accordingly. When the VDP is the active backend the player
+should ideally request a rate that matches the machine’s frame rate for the
+most accurate timing.
+
 ## Configuration
 
 `ROBOPLAY.INI` is read from the same directory as `ROBOPLAY.COM`. If the file
