@@ -26,13 +26,15 @@
 #define OPM_REG_TIMER 0x14
 
 /* Timer masks */
-#define OPM_LOAD_A      0x01
-#define OPM_LOAD_B      0x02
-#define OPM_IRQEN_A     0x04
-#define OPM_IRQEN_B     0x08
-#define OPM_RESET_A     0x10
-#define OPM_RESET_B     0x20
-#define OPM_STATUS_MASK 0x03 /* timer A | timer B flags */
+#define OPM_LOAD_A         0x01
+#define OPM_LOAD_B         0x02
+#define OPM_IRQEN_A        0x04
+#define OPM_IRQEN_B        0x08
+#define OPM_RESET_A        0x10
+#define OPM_RESET_B        0x20
+#define OPM_STATUS_MASK    0x03 /* timer A | timer B flags */
+#define OPM_STATUS_TIMER_A 0x01
+#define OPM_STATUS_TIMER_B 0x02
 
 /* Channel registers; add the channel number. */
 #define OPM_REG_FEEDBACK_CONNECTION 0x20

@@ -3,7 +3,8 @@
 
 #include <stdint.h>
 
-extern uint8_t g_sfg_slot;
+extern uint8_t    g_sfg_slot;
+extern sfg_chip_t g_sfg_chip;
 
 void sfg_write_register_internal(uint8_t reg, uint8_t value);
 

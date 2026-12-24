@@ -20,7 +20,8 @@
 /* ------------------------------------------------------------------ */
 /* Global state                                                       */
 /* ------------------------------------------------------------------ */
-uint8_t g_sfg_slot;
+uint8_t    g_sfg_slot;
+sfg_chip_t g_sfg_chip;
 
 static uint8_t g_sfg_register;
 static uint8_t g_sfg_value;
@@ -84,11 +85,6 @@ static uint8_t sfg_read_status_register_slot(void) __naked
 
 uint8_t sfg_read_status_register(void)
 {
-  if (!g_msx_devices_availability.sfg_available)
-  {
-    return 0;
-  }
-
   return sfg_read_status_register_slot();
 }
 
@@ -130,7 +126,8 @@ void sfg_set_timer(const uint16_t deci_hz)
   }
   else /* below that: timer B */
   {
-    count = (uint16_t) ((34956UL + (deci_hz >> 1)) / deci_hz); /* fM / (1024 * Hz) */
+    uint16_t divider = (g_sfg_chip == SFG_CHIP_OPP) ? 17478UL : 34956UL;
+    count            = (uint16_t) ((divider + (deci_hz >> 1)) / deci_hz); /* fM / (1024 * Hz) */
     if (count > 256) count = 256;
     sfg_write_register_internal(OPM_REG_CLKB, (uint8_t) (256 - count));
     g_sfg_timer_run = OPM_LOAD_B | OPM_IRQEN_B;

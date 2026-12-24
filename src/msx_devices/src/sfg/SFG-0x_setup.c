@@ -12,6 +12,8 @@
 
 #define OPM_ID_ADDRESS 0x0080
 
+#define SFG_TIMER_PROBE_TIMEOUT 0xFFFF
+
 static const char g_sfg_id[] = "MCHFM0";
 
 static uint8_t g_sfg_call_result;
@@ -58,7 +60,15 @@ static bool test_slot(uint8_t slot)
 
 bool sfg_present(void)
 {
-  return find_device_in_slots(test_slot);
+  bool present = find_device_in_slots(test_slot);
+
+  // Detect the used chip type (OPM vs OPP)
+  if (present)
+  {
+    g_sfg_chip = sfg_detect_chip();
+  }
+
+  return present;
 }
 
 void sfg_reset(void)
@@ -95,4 +105,73 @@ void sfg_reset(void)
     sfg_write_register_internal(OPM_REG_DETUNE2_DECAY2_RATE + slot, 0x00);
     sfg_write_register_internal(OPM_REG_DECAY1_LEVEL_RELEASE_RATE + slot, 0x00);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Detect the FM chip installed in the SFG-0x device.                 */
+/*                                                                    */
+/* Timer A provides a reference for determining the Timer B divider. */
+/* OPM Timer B overflows before Timer A, whereas OPP Timer B          */
+/* overflows after Timer A.                                           */
+/* ------------------------------------------------------------------ */
+sfg_chip_t sfg_detect_chip(void)
+{
+  uint16_t   timeout;
+  uint8_t    status;
+  sfg_chip_t chip = SFG_CHIP_UNKNOWN;
+
+  /*
+   * Stop both timers and clear their overflow flags.
+   */
+  sfg_write_register_internal(OPM_REG_TIMER, OPM_RESET_A | OPM_RESET_B);
+
+  /*
+   * Timer A:
+   * Counter = 0x100
+   * Period  = (1024 - 256) * 64
+   *         = 49152 master clocks.
+   */
+  sfg_write_register_internal(OPM_REG_CLKA1, 0x40);
+  sfg_write_register_internal(OPM_REG_CLKA2, 0x00);
+
+  /*
+   * Timer B:
+   * Counter = 0xE0
+   *
+   * OPM period = 32 * 1024 = 32768 clocks.
+   * OPP period = 32 * 2048 = 65536 clocks.
+   */
+  sfg_write_register_internal(OPM_REG_CLKB, 0xE0);
+
+  /*
+   * Start both timers simultaneously.
+   * Interrupt generation is not enabled.
+   */
+  sfg_write_register_internal(OPM_REG_TIMER, OPM_LOAD_A | OPM_LOAD_B | OPM_RESET_A | OPM_RESET_B |
+                                                 OPM_IRQEN_A | OPM_IRQEN_B);
+
+  /*
+   * Wait for Timer A overflow.
+   */
+  timeout = SFG_TIMER_PROBE_TIMEOUT;
+
+  while (timeout != 0)
+  {
+    status = sfg_read_status_register();
+
+    if (status & OPM_STATUS_TIMER_A)
+    {
+      chip = (status & OPM_STATUS_TIMER_B) ? SFG_CHIP_OPM : SFG_CHIP_OPP;
+      break;
+    }
+
+    timeout--;
+  }
+
+  /*
+   * Stop both timers and clear their overflow flags.
+   */
+  sfg_write_register_internal(OPM_REG_TIMER, OPM_RESET_A | OPM_RESET_B);
+
+  return chip;
 }
