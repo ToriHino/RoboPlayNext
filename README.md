@@ -210,8 +210,10 @@ that is present:
 | 1 | MoonSound | OPL4 (YMF278B) | Uses the two OPL timers. Preferred when a MoonSound is installed. |
 | 2 | MSX-AUDIO | Y8950 | Uses the two OPL-compatible timers on the MSX-AUDIO chip. |
 | 3 | Makoto | YM2203 / YM2608 | Uses the timer flags on the OPN/OPNA. |
-| 4 | SFG | YM2151 (OPM) | Uses the OPM status timer flags on an SFG-01/05. |
+| 4 | SFG | YM2151 (OPM) or YM2164 (OPP) | Uses the OPM (SFG-01/05) or OPP (SFG-05 mark II) status timer flags. |
 | 5 | VDP | TMS9918 / V9938 / V9958 | Final fallback. Polls the frame-interrupt flag (bit 7 of VDP status register 0). Always available on every MSX. |
+
+OPM and OPP have different behavior for Timer B, so detection of chip type is used here.
 
 If none of the sound-chip timers is present the VDP is used automatically.
 
