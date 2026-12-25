@@ -181,7 +181,7 @@ used devices in the UI.
 | Dual OPL2 / OPL3 | MoonSound | Requires MoonSound in OPL3 mode. |
 | OPL4 FM / OPL4 Wave | MoonSound | Uses the MoonSound FM or Wave section. |
 | OPLL | MSX-MUSIC | Uses the detected MSX-MUSIC OPLL. `PreferExternalOPLL` changes which slot locations are searched first. |
-| OPM | SFG-01/05 | Uses the OPM chip on an SFG device. |
+| OPM / OPP | SFG-01/05 | Uses the OPM or OPP chip on an SFG device. |
 | ADPCM | MSX-AUDIO; MoonSound fallback | Prefers MSX-AUDIO, then uses MoonSound if available. |
 | OPN / OPNA | Makoto | Uses the Makoto sound card. |
 | MIDI | MSX-MIDI, MIDI-PAC, Music Module | Uses the first available backend in that order. `ExternalMIDI` selects the separate external-MIDI player for Standard MIDI files. |
