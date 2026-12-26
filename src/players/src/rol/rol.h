@@ -58,15 +58,14 @@
 #define OPL2_BLOCK_SHIFT     2
 
 /* Synth constants */
-#define ROL_VERSION_MAJOR  0
-#define ROL_VERSION_MINOR  4
-#define ROL_SILENCE_NOTE   (-12)
-#define ROL_MID_PITCH      0x2000u
-#define ROL_MAX_VOLUME     0x7F
-#define ROL_MAX_TICK_BEAT  60
-#define ROL_CARRIER_OFFSET 3
-#define ROL_NR_STEP_PITCH  25
-#define ROL_MAX_NOTES      96
+#define ROL_VERSION_MAJOR 0
+#define ROL_VERSION_MINOR 4
+#define ROL_SILENCE_NOTE  (-12)
+#define ROL_MID_PITCH     0x2000u
+#define ROL_MAX_VOLUME    0x7F
+#define ROL_MAX_TICK_BEAT 60
+#define ROL_NR_STEP_PITCH 25
+#define ROL_MAX_NOTES     96
 
 /* Rhythm-mode channel constants */
 #define ROL_BASS_DRUM_CH    6

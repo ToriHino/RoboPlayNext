@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+#include "opl.h"
+
 #include "player_interface.h"
 #include "rol.h"
 
@@ -511,11 +513,11 @@ static void send_operator(uint8_t voice, const ROL_Instrument *ins)
 
     g_voices[voice].ksltl_cache = ins->car.ksltl;
 
-    OPL_1_WRITE(OPL2_AMMULTI + op + ROL_CARRIER_OFFSET, ins->car.ammulti);
-    OPL_1_WRITE(OPL2_KSLTL + op + ROL_CARRIER_OFFSET, get_ksltl(voice));
-    OPL_1_WRITE(OPL2_ARDR + op + ROL_CARRIER_OFFSET, ins->car.ardr);
-    OPL_1_WRITE(OPL2_SLRR + op + ROL_CARRIER_OFFSET, ins->car.slrr);
-    OPL_1_WRITE(OPL2_WAVEFORM + op + ROL_CARRIER_OFFSET, ins->car.waveform);
+    OPL_1_WRITE(OPL2_AMMULTI + op + OPL_CARRIER_OFFSET, ins->car.ammulti);
+    OPL_1_WRITE(OPL2_KSLTL + op + OPL_CARRIER_OFFSET, get_ksltl(voice));
+    OPL_1_WRITE(OPL2_ARDR + op + OPL_CARRIER_OFFSET, ins->car.ardr);
+    OPL_1_WRITE(OPL2_SLRR + op + OPL_CARRIER_OFFSET, ins->car.slrr);
+    OPL_1_WRITE(OPL2_WAVEFORM + op + OPL_CARRIER_OFFSET, ins->car.waveform);
   }
   else
   {
@@ -638,7 +640,7 @@ static void set_volume(uint8_t voice, uint8_t volume)
   if (voice >= ROL_MELODIC_VOICES && !g_rhythm_mode) return;
   g_voices[voice].volume_cache = volume;
   if (voice < ROL_SNARE_CH || !g_rhythm_mode)
-    op = g_op_table[voice] + ROL_CARRIER_OFFSET;
+    op = g_op_table[voice] + OPL_CARRIER_OFFSET;
   else
     op = g_drum_op_table[voice - ROL_SNARE_CH];
   OPL_1_WRITE(OPL2_KSLTL + op, get_ksltl(voice));

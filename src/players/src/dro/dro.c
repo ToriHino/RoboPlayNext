@@ -52,13 +52,13 @@ const char *get_song_description(void)
   {
     switch (g_dro1_header.hardware_type)
     {
-    case CHIP_TYPE_OPL2:
+    case DRO1_HARDWARE_TYPE_OPL2:
       return "DRO 0.1 format (OPL2 register dumps)";
       break;
-    case CHIP_TYPE_OPL3:
+    case DRO1_HARDWARE_TYPE_OPL3:
       return "DRO 0.1 format (OPL3 register dumps)";
       break;
-    case CHIP_TYPE_DUAL_OPL2:
+    case DRO1_HARDWARE_TYPE_DUAL_OPL2:
       return "DRO 0.1 format (dual OPL2 register dumps)";
       break;
     default:
@@ -69,13 +69,13 @@ const char *get_song_description(void)
   {
     switch (g_dro2_header.hardware_type)
     {
-    case CHIP_TYPE_OPL2:
+    case DRO2_HARDWARE_TYPE_OPL2:
       return "DRO 2.0 format (OPL2 register dumps)";
       break;
-    case CHIP_TYPE_OPL3:
+    case DRO2_HARDWARE_TYPE_OPL3:
       return "DRO 2.0 format (OPL3 register dumps)";
       break;
-    case CHIP_TYPE_DUAL_OPL2:
+    case DRO2_HARDWARE_TYPE_DUAL_OPL2:
       return "DRO 2.0 format (dual OPL2 register dumps)";
       break;
     default:
@@ -167,13 +167,13 @@ bool load(const char *const file_name)
     // Indicate which audio types are used
     switch (g_dro1_header.hardware_type)
     {
-    case CHIP_TYPE_OPL2:
+    case DRO1_HARDWARE_TYPE_OPL2:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
       break;
-    case CHIP_TYPE_OPL3:
+    case DRO1_HARDWARE_TYPE_OPL3:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
       break;
-    case CHIP_TYPE_DUAL_OPL2:
+    case DRO1_HARDWARE_TYPE_DUAL_OPL2:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL);
       break;
     }
@@ -188,13 +188,13 @@ bool load(const char *const file_name)
     // Indicate which audio types are used
     switch (g_dro2_header.hardware_type)
     {
-    case CHIP_TYPE_OPL2:
+    case DRO2_HARDWARE_TYPE_OPL2:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
       break;
-    case CHIP_TYPE_OPL3:
+    case DRO2_HARDWARE_TYPE_OPL3:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL3);
       break;
-    case CHIP_TYPE_DUAL_OPL2:
+    case DRO2_HARDWARE_TYPE_DUAL_OPL2:
       g_player_interface->use_audio_type(AUDIO_TYPE_OPL2_DUAL);
       break;
     }

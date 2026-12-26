@@ -670,11 +670,11 @@ static void send_operator(uint8_t ch, const IMS_Instrument *ins)
 
     g_channels[ch].ksltl_cache = ins->car.ksltl;
 
-    OPL_1_WRITE(OPL_REG_AM_VIB + op + IMS_CARRIER_OFFSET, ins->car.ammulti);
-    OPL_1_WRITE(OPL_REG_KSL_LEVEL + op + IMS_CARRIER_OFFSET, get_ksltl(ch));
-    OPL_1_WRITE(OPL_REG_ATTACK_DECAY + op + IMS_CARRIER_OFFSET, ins->car.ardr);
-    OPL_1_WRITE(OPL_REG_SUSTAIN_RELEASE + op + IMS_CARRIER_OFFSET, ins->car.slrr);
-    OPL_1_WRITE(OPL_REG_WAVE_SELECT + op + IMS_CARRIER_OFFSET, ins->car.waveform);
+    OPL_1_WRITE(OPL_REG_AM_VIB + op + OPL_CARRIER_OFFSET, ins->car.ammulti);
+    OPL_1_WRITE(OPL_REG_KSL_LEVEL + op + OPL_CARRIER_OFFSET, get_ksltl(ch));
+    OPL_1_WRITE(OPL_REG_ATTACK_DECAY + op + OPL_CARRIER_OFFSET, ins->car.ardr);
+    OPL_1_WRITE(OPL_REG_SUSTAIN_RELEASE + op + OPL_CARRIER_OFFSET, ins->car.slrr);
+    OPL_1_WRITE(OPL_REG_WAVE_SELECT + op + OPL_CARRIER_OFFSET, ins->car.waveform);
   }
   else
   {
@@ -770,7 +770,7 @@ static void set_volume(uint8_t ch, uint8_t volume)
   if (ch >= 9 && !g_rhythm_mode) return;
   g_channels[ch].volume = volume;
   if (ch < IMS_SNARE_CH || !g_rhythm_mode)
-    op = g_op_table[ch] + IMS_CARRIER_OFFSET;
+    op = g_op_table[ch] + OPL_CARRIER_OFFSET;
   else
     op = g_drum_op_table[ch - IMS_SNARE_CH];
   OPL_1_WRITE(OPL_REG_KSL_LEVEL + op, get_ksltl(ch));

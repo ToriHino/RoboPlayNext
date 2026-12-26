@@ -8,8 +8,16 @@
 #include <stdint.h>
 
 /* =========================================================
- * Data structures
+ * Constants
  * ========================================================= */
+
+#define DRO1_HARDWARE_TYPE_OPL2      0
+#define DRO1_HARDWARE_TYPE_OPL3      1
+#define DRO1_HARDWARE_TYPE_DUAL_OPL2 2
+
+#define DRO2_HARDWARE_TYPE_OPL2      0
+#define DRO2_HARDWARE_TYPE_DUAL_OPL2 1
+#define DRO2_HARDWARE_TYPE_OPL3      2
 
 // Supported DRO file types
 typedef enum
@@ -18,13 +26,9 @@ typedef enum
   DRO_TYPE_2_0
 } DRO_TYPE;
 
-// Supported chip types
-typedef enum
-{
-  CHIP_TYPE_OPL2,
-  CHIP_TYPE_OPL3,
-  CHIP_TYPE_DUAL_OPL2,
-} CHIP_TYPE;
+/* =========================================================
+ * Data structures
+ * ========================================================= */
 
 // Structure representing the generic part of the header of a .dro file
 typedef struct

@@ -65,6 +65,8 @@
 #define OPL_CYMBAL_ON         0x02
 #define OPL_HIHAT_ON          0x01
 
+#define OPL_CARRIER_OFFSET 0x03
+
 /* ------------------------------------------------------------------ */
 /* Offsets to the register banks for operators. To get the register   */
 /* number just add the operator offset to the bank offset             */

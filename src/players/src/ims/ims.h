@@ -44,11 +44,10 @@
 #define MIDI_TEMPO_CTRL    0x00
 
 /* Synth constants */
-#define IMS_SILENCE_NOTE   (-12)
-#define IMS_MID_PITCH      0x2000u
-#define IMS_MAX_VOLUME     0x7F
-#define IMS_CARRIER_OFFSET 3
-#define IMS_MAX_NOTES      96
+#define IMS_SILENCE_NOTE (-12)
+#define IMS_MID_PITCH    0x2000u
+#define IMS_MAX_VOLUME   0x7F
+#define IMS_MAX_NOTES    96
 
 /* Rhythm constants */
 #define IMS_BASS_DRUM_CH    6

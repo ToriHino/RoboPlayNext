@@ -36,6 +36,7 @@ separately; they are data used by a music player, not standalone songs.
 
 | Extension | Format |
 | --- | --- |
+| `.AGD` | HERAD Music System for Adlib Gold modules. |
 | `.AMD` | AMUSiC Adlib Tracker modules. |
 | `.D00` | EdLib packed AdLib modules. |
 | `.DRO` | DOSBox Raw OPL register logs (versions 0.1 and 2.0). |
@@ -52,6 +53,7 @@ separately; they are data used by a music player, not standalone songs.
 | `.RAW` | Rdos AdLib Capture register data. |
 | `.ROL` | AdLib Visual Composer songs. |
 | `.SA2` | Surprise! Adlib Tracker v2 modules (supported file versions 8 and 9). |
+| `.SDB` | HERAD Music System for Adlib modules (also packed as `.SQX` of `.HSQ` ). |
 | `.SOP` | Note OPL3 Music Sequencer songs. |
 | `.SSY` | Petscii Robots AdLib music (commonly distributed as `.ADL`). |
 | `.VGM` | Video Game Music register logs. |
