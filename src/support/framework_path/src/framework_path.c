@@ -1,3 +1,5 @@
+#pragma codeseg CODE_PAGE_1
+
 #include <string.h>
 
 #include "dos2_functions.h"

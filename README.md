@@ -1,34 +1,32 @@
-# RoboPlay V3
+# RoboPlay version 3 for MSX
 
-RoboPlay is a modular music player for MSX-DOS2. It plays music and
-register-log formats through the sound hardware available in an MSX system,
-with a text-mode file browser, device status, and an optional channel
-visualizer.
+RoboPlay is a modular music player for MSX-DOS2. It plays music and register-log formats through the sound hardware available in an MSX system, with a text-mode file browser, device status, and an optional channel visualizer. The application is started through `ROBOPLAY.COM` and contains its own file browser. It needs no further command line options, settings can be modified through an .ini file, see the configuration chapter further below.
 
-The application and its format players are separate: RoboPlay loads a small
-`.PLY` player module for each file type. Modules use a common interface, while
-the host selects the available hardware backends and provides file, memory,
-timing, and audio callbacks.
+The application and its format players are separate: RoboPlay loads a small `.PLY` player module for each file type. Modules use a common interface, while the host selects the available hardware backends and provides file, memory, timing, and audio callbacks.
 
-## Build and run
+## Keyboard controls
 
-The build uses SDCC and the Z80 assembler configured in [`config.env`](config.env).
-Set `SDCC_LOCATION` there to the directory containing `sdcc`, `sdasz80`, and
-`sdar`, then run:
+### File browser
 
-```sh
-make
-```
+| Key | Action |
+| --- | --- |
+| `Up` / `Down` | Move the selection up or down one entry. |
+| `Left` / `Right` | Scroll one page up or down (highlights the first or last visible entry). |
+| `Home` | Jump to the top of the list. |
+| `Enter` / `Space` | Open the selected drive or directory, or start playing the selected file. |
+| `Backspace` | Go to the parent directory (`..`); ignored in the root directory. |
+| `Q` | Quit RoboPlay back to MSX-DOS2. |
 
-The build places `ROBOPLAY.COM` under `msx/` and player modules under
-`msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI).
-Next to that, also additional data files are placed under `msx/DATA/`
-Copy all contents of the `msx` folder to an MSX-DOS2 system and run `ROBOPLAY`.
+### During playback
 
-The supported music formats are grouped below by their primary playback
-hardware. Some formats can also be played through another device by conversion
-or by selecting an original-hardware player. Companion sample files are listed
-separately; they are data used by a music player, not standalone songs.
+| Key | Action |
+| --- | --- |
+| `Space` | Advance to the next song in the list. |
+| `.` | Switch to the next subsong (when supported by the current song). |
+| `,` | Switch to the previous subsong (when supported by the current song). |
+| `Esc` | Stop playback and return to the file browser. |
+
+Songs loop automatically until you press `Space` or `Esc`.
 
 ## Supported music formats by audio chip
 
@@ -92,17 +90,11 @@ separately; they are data used by a music player, not standalone songs.
 | `.OVI` | FMP music data for OPNA/YM2608, using its ADPCM capability. |
 | `.OZI` | FMP music data configured for PPZ/PPZ8 PCM playback on an OPNA setup. |
 
-PMD has other related variants, including `.MZ` (PMDPPZ) and `.M86`
-(PMD86/86-PCM). These are part of the wider PMD format family but are not
-listed as separate RoboPlay player modules in the current module list above.
+PMD has other related variants, including `.MZ` (PMDPPZ) and `.M86` (PMD86/86-PCM). These are part of the wider PMD format family but are not listed as separate RoboPlay player modules in the current module list above.
 
 #### OPN/OPNA companion sample files
 
-These extensions identify sample banks referenced by some PMD/FMP songs. They
-are not music files and are not selected as player modules on their own. This
-is a reference to the wider PMD/FMP file ecosystem; the current RoboPlay player
-list does not by itself guarantee that every player variant loads every sample
-type listed here.
+These extensions identify sample banks referenced by some PMD/FMP songs. They are not music files and are not selected as player modules on their own. This is a reference to the wider PMD/FMP file ecosystem; the current RoboPlay player list does not by itself guarantee that every player variant loads every sample type listed here.
 
 | Extension | Sample data | Typical use |
 | --- | --- | --- |
@@ -112,9 +104,7 @@ type listed here.
 | `.PPS` | SSGPCM sample data. | PPSDRV/PDR playback through SSG channels; separate from OPNA ADPCM-B. |
 | `.P86` | 8-bit PCM sample data for the PC-9801-86 PCM system. | PMD86/P86DRV; requires the corresponding 86-board playback environment. |
 
-`.PVI` is context-dependent: it is associated with OPNA ADPCM in some
-configurations and can also supply PCM samples to PPZ8. Do not infer the
-playback engine from the extension alone.
+`.PVI` is context-dependent: it is associated with OPNA ADPCM in some configurations and can also supply PCM samples to PPZ8. Do not infer the playback engine from the extension alone.
 
 ### SFG-01 / SFG-05 / SFG-05 mk II - OPM (YM2151) / OPP (YM2164)
 
@@ -135,9 +125,7 @@ playback engine from the extension alone.
 
 ### Darky — dual AY-8930 ePSG
 
-`.PT3` is also supported with six-channel playback distributed across the
-left, middle and right stereo positions. Darky can replace the regular PSG
-output path.
+`.PT3` is also supported with six-channel playback distributed across the left, middle and right stereo positions. Darky can replace the regular PSG output path.
 
 ### SCC — Konami K051649
 
@@ -158,7 +146,7 @@ output path.
 
 | Extension | Format |
 | --- | --- |
-| `.MUS` | COMPUTE!'s Enhanced Sidplayer, including sing along song text support. Dual-SID supported when using MoonSound. | 
+| `.MUS` | COMPUTE!'s Enhanced Sidplayer, including sing along song text support. Dual-SID supported when using MoonSound. |
 
 ### External MIDI
 
@@ -166,15 +154,11 @@ output path.
 | --- | --- |
 | `.MID` | Standard MIDI File sent to external MIDI hardware when `ExternalMIDI=1` selects `MID_EXT.PLY`. |
 
-`.MUS` is content-detected and dispatched to the FAC or SID player as
-appropriate. The `.M3U` extension is used for playlists, not as a music
-format/player module.
+`.MUS` is content-detected and dispatched to the FAC or SID player as appropriate. The `.M3U` extension is used for playlists, not as a music format/player module.
 
 ## Audio chips and MSX hardware
 
-Players declare logical audio types; the host maps each type to detected MSX
-hardware. The application probes hardware at startup and shows available and
-used devices in the UI.
+Players declare logical audio types; the host maps each type to detected MSX hardware. The application probes hardware at startup and shows available and used devices in the UI.
 
 | Player audio type | MSX device/backend | Mapping and notes |
 | --- | --- | --- |
@@ -192,21 +176,15 @@ used devices in the UI.
 | SCC | Konami SCC | Uses the detected SCC device. |
 | SID / dual SID | PlaySoniq; MoonSound fallback | Prefers PlaySoniq. If unavailable, MoonSound provides SID emulation on its OPL4 FM section. |
 
-These are hardware backends, not guarantees that every module uses every
-listed audio type. Some types require specific hardware; when none is
-available, the host binds safe no-op callbacks and reports the missing device.
+These are hardware backends, not guarantees that every module uses every listed audio type. Some types require specific hardware; when none is available, the host binds safe no-op callbacks and reports the missing device.
 
 ## Timing
 
-RoboPlay drives player updates with a hardware timer that generates refresh
-ticks at the rate requested by the active player module
-(`get_refresh_rate()` / `update_refresh_rate()`). The host selects a single
-timer backend at startup and uses it for the whole session.
+RoboPlay drives player updates with a hardware timer that generates refresh ticks at the rate requested by the active player module (`get_refresh_rate()` / `update_refresh_rate()`). The host selects a single timer backend at startup and uses it for the whole session.
 
 ### Timer backend selection order
 
-The host probes the following devices in priority order and uses the first one
-that is present:
+The host probes the following devices in priority order and uses the first one that is present:
 
 | Priority | Backend | Hardware | Notes |
 | --- | --- | --- | --- |
@@ -220,46 +198,24 @@ OPM and OPP have different behavior for Timer B, so detection of chip type is us
 
 If none of the sound-chip timers is present the VDP is used automatically.
 
-The device that is currently providing the timer is shown in the main dialog
-with a stopwatch icon after its name.
+The device that is currently providing the timer is shown in the main dialog with a stopwatch icon after its name.
 
 ### Behaviour of each backend
 
-- **Sound-chip timers (MoonSound, MSX-AUDIO, Makoto, SFG)**  
-  These can be programmed to the exact refresh rate (in tenths of a hertz)
-  requested by the player. The host writes the timer registers once, then
-  polls the corresponding status-flag bits. Interrupts remain disabled for
-  the whole playback loop so that timing is purely polled.
+* **Sound-chip timers (MoonSound, MSX-AUDIO, Makoto, SFG)**\
+  These can be programmed to the exact refresh rate (in tenths of a hertz) requested by the player. The host writes the timer registers once, then polls the corresponding status-flag bits. Interrupts remain disabled for the whole playback loop so that timing is purely polled.
 
-- **VDP (last resort)**  
-  The VDP produces one interrupt flag per video frame (approximately 50 Hz on
-  PAL machines, 60 Hz on NTSC). The rate is fixed by the video standard and
-  cannot be reprogrammed. When the VDP backend is active the host simply
-  polls status register 0; a read of the register also clears the flag, which
-  serves as the timer-reset operation.  
-  Players that request a refresh rate that is not a simple multiple or
-  divisor of the frame rate will still run, but the effective tick rate is
-  quantised to the nearest whole number of frames.
-
-### Player responsibilities
-
-A player module must return a sensible value from `get_refresh_rate()` (and
-call `update_refresh_rate()` if the rate changes later). The host converts
-that value to the units expected by the selected timer backend and programs
-the hardware accordingly. When the VDP is the active backend the player
-should ideally request a rate that matches the machine’s frame rate for the
-most accurate timing.
+* **VDP (last resort)**\
+  The VDP produces one interrupt flag per video frame (approximately 50 Hz on PAL machines, 60 Hz on NTSC). The rate is fixed by the video standard and cannot be reprogrammed. When the VDP backend is active the host simply polls status register 0; a read of the register also clears the flag, which serves as the timer-reset operation.\
+  Players that request a refresh rate that is not a simple multiple or divisor of the frame rate will still run, but the effective tick rate is quantised to the nearest whole number of frames.
 
 ## Configuration
 
-`ROBOPLAY.INI` is read from the same directory as `ROBOPLAY.COM`. If the file
-is missing or unreadable, built-in defaults are used. Names are
-case-insensitive; lines beginning with `;` or `#` are comments.
+`ROBOPLAY.INI` is read from the same directory as `ROBOPLAY.COM`. If the file is missing or unreadable, built-in defaults are used. Names are case-insensitive; lines beginning with `;` or `#` are comments.
 
 ### `[General]`
 
-All settings below are optional. Boolean values accept `1`/`0`, `true`/`false`,
-`yes`/`no`, and `on`/`off`.
+All settings below are optional. Boolean values accept `1`/`0`, `true`/`false`, `yes`/`no`, and `on`/`off`.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -275,24 +231,27 @@ All settings below are optional. Boolean values accept `1`/`0`, `true`/`false`,
 
 ### `[ExtensionMappings]`
 
-Each `EXT=PLAYER` entry maps a file extension to a player extension, with a
-maximum of 16 mappings. The native player is tried first; the mapping is used
-if its player module is not found. For example, `WLF=IMF` tries `WLF.PLY` and
-then falls back to `IMF.PLY`.
+Each `EXT=PLAYER` entry maps a file extension to a player extension, with a maximum of 16 mappings. The native player is tried first; the mapping is used if its player module is not found. For example, `WLF=IMF` tries `WLF.PLY` and then falls back to `IMF.PLY`.
 
 ### `[KnownExtensions]`
 
-List non-playable companion-file extensions as keys, for example
-`MBK=1`. The value is ignored. Up to 16 extensions can be listed; they are
-hidden only when `HideKnownExtension=1`.
+List non-playable companion-file extensions as keys, for example `MBK=1`. The value is ignored. Up to 16 extensions can be listed; they are hidden only when `HideKnownExtension=1`.
+
+## Build and run
+
+The build uses SDCC and the Z80 assembler configured in [`config.env`](config.env). Set `SDCC_LOCATION` there to the directory containing `sdcc`, `sdasz80`, and `sdar`, then run:
+
+```sh
+make
+```
+
+The build places `ROBOPLAY.COM` under `msx/` and player modules under `msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI). Next to that, also additional data files are placed under `msx/DATA/` Copy all contents of the `msx` folder to an MSX-DOS2 system and run `ROBOPLAY`.
+
+The supported music formats are grouped below by their primary playback hardware. Some formats can also be played through another device by conversion or by selecting an original-hardware player. Companion sample files are listed separately; they are data used by a music player, not standalone songs.
 
 ## Creating a player module
 
-Player modules are built from `src/players/src/<name>/` and installed as
-`PLAYERS/<NAME>.PLY`. The shared ABI and audio convenience macros are in
-[`player_interface.h`](src/players/include/player_interface.h); the common
-binary header and entry table are provided by
-[`player_base.z80`](src/players/include/player_base.z80).
+Player modules are built from `src/players/src/<name>/` and installed as `PLAYERS/<NAME>.PLY`. The shared ABI and audio convenience macros are in [`player_interface.h`](src/players/include/player_interface.h); the common binary header and entry table are provided by [`player_base.z80`](src/players/include/player_base.z80).
 
 Implement the player entry points declared in `PLAYER_INTERFACE`:
 
@@ -308,26 +267,17 @@ void rewind(uint8_t subsong);
 bool update(void);
 ```
 
-The host calls `load()` first, then reads metadata and builds the visualizer
-layout, then calls `rewind()` before playback. `update()` advances one tick and
-returns whether playback continues. Return a valid refresh rate from
-`get_refresh_rate()` and call `update_refresh_rate()` if it changes during
-playback.
+The host calls `load()` first, then reads metadata and builds the visualizer layout, then calls `rewind()` before playback. `update()` advances one tick and returns whether playback continues. Return a valid refresh rate from `get_refresh_rate()` and call `update_refresh_rate()` if it changes during playback.
 
-In `load()`, declare every audio type the module will use by calling
-`use_audio_type()`. Do this before returning success: the host selects and
-binds hardware during loading, and the visualizer layout is based on those
-declarations. Use the interface's file callbacks rather than direct DOS I/O.
-Open, read, seek, and close files through the interface; close an opened file
-when finished. Use `file_read_to_segment()` for loading data directly into
-the active song segment. The interface also supplies register-write and
-audio callbacks for supported types, with read/status callbacks where
-applicable, plus optional message display through `set_message()`.
+In `load()`, declare every audio type the module will use by calling `use_audio_type()`. Do this before returning success: the host selects and binds hardware during loading, and the visualizer layout is based on those declarations. Use the interface's file callbacks rather than direct DOS I/O. Open, read, seek, and close files through the interface; close an opened file when finished. Use `file_read_to_segment()` for loading data directly into the active song segment. The interface also supplies register-write and audio callbacks for supported types, with read/status callbacks where applicable, plus optional message display through `set_message()`.
+
+### Player responsibilities
+
+A player module must return a sensible value from `get_refresh_rate()` (and call `update_refresh_rate()` if the rate changes later). The host converts that value to the units expected by the selected timer backend and programs the hardware accordingly. When the VDP is the active backend the player should ideally request a rate that matches the machine’s frame rate for the most accurate timing.
 
 ### Address space and memory
 
-The MSX memory mapper has four 16 KiB pages. Page 1 and page 2 are overlaid by
-the player and its current song-data segment during playback.
+The MSX memory mapper has four 16 KiB pages. Page 1 and page 2 are overlaid by the player and its current song-data segment during playback.
 
 | Address range | Page | Player-related use |
 | --- | --- | --- |
@@ -336,14 +286,6 @@ the player and its current song-data segment during playback.
 | `8000–BFFF` | 2 | Active 16 KiB song-data segment; `SONG_BASE` is `0x8000`. |
 | `C000–FFFF` | 3 | Remains mapped, but contains host/system buffers. Treat it as reserved. |
 
-Obtain segment 0 with `memory_get_initial_segment()`. Allocate additional
-16 KiB segments with `memory_allocate_segment()` and switch the visible data
-window with `memory_activate_segment()`. Keep segment indices and reactivate
-the right segment before reading or accessing its contents. The host can only
-map one song-data segment at a time.
+Obtain segment 0 with `memory_get_initial_segment()`. Allocate additional 16 KiB segments with `memory_allocate_segment()` and switch the visible data window with `memory_activate_segment()`. Keep segment indices and reactivate the right segment before reading or accessing its contents. The host can only map one song-data segment at a time.
 
-Every player binary begins with the `ROBOPLAYER` signature and interface
-version. Keep the shared header and function-table layout unchanged; the
-player makefile supplies it automatically. See
-[`docs/architecture.md`](docs/architecture.md) for the application-wide page
-mapping, host callbacks, and visualizer lifecycle.
+Every player binary begins with the `ROBOPLAYER` signature and interface version. Keep the shared header and function-table layout unchanged; the player makefile supplies it automatically. See [`docs/architecture.md`](docs/architecture.md) for the application-wide page mapping, host callbacks, and visualizer lifecycle.

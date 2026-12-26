@@ -42,14 +42,20 @@ static char *roboplay_app_dialog_text(char *text, uint8_t size)
 /* roboplay_app_play_loop                                             */
 /*                                                                    */
 /* Handle the play loop of a song                                     */
+/* ',' and '.' select the previous / next subsong                     */
 /* ------------------------------------------------------------------ */
 static bool roboplay_app_play_loop(void)
 {
+  uint8_t       subsong       = 0;
+  const uint8_t subsongs      = player_host_get_subsongs();
+  bool          prev_was_down = false;
+  bool          next_was_down = false;
+
   // Keep playing until ESC or SPACE; rewind whenever the player reports the song ended.
   while (true)
   {
-    // Loop the player if finished
-    if (!player_host_update()) player_host_rewind(0);
+    // Loop the current subsong if finished
+    if (!player_host_update()) player_host_rewind(subsong);
 
     // Handle the visualizer
     if (g_vis_group_count) vis_tick();
@@ -60,6 +66,27 @@ static bool roboplay_app_play_loop(void)
     // Exit playback if ESC is pressed
     if (KBD_DOWN(keys, MSXKEY_ESC)) return false;
     if (KBD_DOWN(keys, MSXKEY_SPACE)) return true;
+
+    // Step through the subsongs, once per key press, wrapping at both ends
+    if (subsongs > 1)
+    {
+      const bool prev_down = KBD_DOWN(keys, MSXKEY_INTL_COMMA);
+      const bool next_down = KBD_DOWN(keys, MSXKEY_INTL_PERIOD);
+
+      if (prev_down && !prev_was_down)
+      {
+        subsong = subsong ? subsong - 1 : subsongs - 1;
+        player_host_rewind(subsong);
+      }
+      else if (next_down && !next_was_down)
+      {
+        subsong = (subsong + 1 < subsongs) ? subsong + 1 : 0;
+        player_host_rewind(subsong);
+      }
+
+      prev_was_down = prev_down;
+      next_was_down = next_down;
+    }
 
     // Wait for the next timer tick to occur
     while (!timers_next_tick_occurred())

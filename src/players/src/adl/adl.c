@@ -250,7 +250,14 @@ void rewind(const uint8_t subsong)
   g_rnd                       = 0x1234;
   g_sync_jump_mask            = 0;
   g_song_end                  = false;
-  g_song_playing              = true;
+
+  /* Rhythm levels must not carry over from the previous subsong */
+  g_op_level_bd = g_op_level_hh = g_op_level_sd = g_op_level_tt = g_op_level_cy = 0;
+  g_op_extra_level1_bd = g_op_extra_level1_hh = g_op_extra_level1_sd = 0;
+  g_op_extra_level1_tt = g_op_extra_level1_cy = 0;
+  g_op_extra_level2_bd = g_op_extra_level2_hh = g_op_extra_level2_sd = 0;
+  g_op_extra_level2_tt = g_op_extra_level2_cy = 0;
+  g_song_playing                              = true;
 
   memset(g_channels, 0, sizeof(g_channels));
   reset_adlib_state(); /* after the memset: it initialises the channels */

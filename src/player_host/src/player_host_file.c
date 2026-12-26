@@ -73,12 +73,19 @@ void player_host_file_open(const char *const file_name)
 // Open a file from the RoboPlay framework directory for reading
 void player_host_file_open_from_framework(const char *const filename)
 {
+  char filename_copy[DOS2_MAX_PATH_SIZE];
   char full_path[DOS2_MAX_PATH_SIZE];
 
-  if (filename && framework_path_build(full_path, "DATA\\", filename))
+  strcpy(filename_copy, filename);
+
+  page_mapping_restore_application_pages();
+
+  if (framework_path_build(full_path, "DATA\\", filename_copy))
   {
     player_host_file_open(full_path);
   }
+
+  page_mapping_activate_player_pages();
 }
 
 // Return if there is currently a file open

@@ -197,6 +197,14 @@ char *player_host_get_song_description(void)
   return result;
 }
 
+uint8_t player_host_get_subsongs(void)
+{
+  page_mapping_activate_player_pages();
+  uint8_t subsongs = g_player_interface->get_subsongs();
+  page_mapping_restore_application_pages();
+  return subsongs;
+}
+
 void player_host_rewind(const uint8_t subsong)
 {
   page_mapping_activate_player_pages();
