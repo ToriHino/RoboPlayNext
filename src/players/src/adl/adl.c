@@ -209,6 +209,7 @@ bool load(const char *const file_name)
   }
 
   build_subsong_map();
+  g_cur_subsong = g_default_index; /* rewind(0) starts with this one */
   build_description();
 
   g_player_interface->use_audio_type(AUDIO_TYPE_OPL2);
@@ -226,6 +227,7 @@ void rewind(const uint8_t subsong)
 
   /* subsong 0 of the player is the default one */
   g_cur_subsong = (subsong + g_default_index) % g_num_subsongs;
+  build_description();
 
   g_segment_valid = false;
 
@@ -417,10 +419,10 @@ static void build_description(void)
 
   p  = append_text(p, "Westwood ADL v");
   p  = append_number(p, g_version);
-  p  = append_text(p, ", subsongs: ");
+  p  = append_text(p, ", subsong ");
+  p  = append_number(p, (uint8_t) (g_cur_subsong + 1));
+  p  = append_text(p, "/");
   p  = append_number(p, (uint8_t) g_num_subsongs);
-  p  = append_text(p, ", default: ");
-  p  = append_number(p, g_subsong_map[g_default_index]);
   *p = '\0';
 }
 

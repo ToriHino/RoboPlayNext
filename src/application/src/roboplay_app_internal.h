@@ -11,6 +11,7 @@ extern vis_group_t g_vis_layout[9];
 extern uint8_t     g_vis_group_count;
 
 void roboplay_app_draw_memory_info(void);
+void roboplay_app_draw_song_description(void);
 
 bool roboplay_app_start_playback(void);
 bool roboplay_app_start_next_playback(void);

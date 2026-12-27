@@ -66,6 +66,22 @@ static char *roboplay_app_dialog_text(char *text, uint8_t size)
 }
 
 /* ------------------------------------------------------------------ */
+/* roboplay_app_draw_song_description                                 */
+/*                                                                    */
+/* (Re)draw the song description, which a player may change when it   */
+/* switches to another subsong.                                       */
+/* ------------------------------------------------------------------ */
+void roboplay_app_draw_song_description(void)
+{
+  const char *description =
+      roboplay_app_dialog_text(player_host_get_song_description(), PLAYER_DIALOG_DESCRIPTION_SIZE);
+
+  // Clear first, so nothing of a longer previous text is left behind
+  dialog_clear_song_description();
+  dialog_draw_song_description(description);
+}
+
+/* ------------------------------------------------------------------ */
 /* roboplay_app_show_player_info                                      */
 /*                                                                    */
 /* Display player information in the dialog                           */
@@ -78,12 +94,10 @@ static void roboplay_app_show_player_info(void)
       roboplay_app_dialog_text(player_host_get_song_title(), PLAYER_DIALOG_TEXT_SIZE);
   const char *author =
       roboplay_app_dialog_text(player_host_get_song_author(), PLAYER_DIALOG_TEXT_SIZE);
-  const char *description =
-      roboplay_app_dialog_text(player_host_get_song_description(), PLAYER_DIALOG_DESCRIPTION_SIZE);
 
   // Draw the player information in the dialog
   dialog_draw_player_info(player, title, author);
-  dialog_draw_song_description(description);
+  roboplay_app_draw_song_description();
 
   // Update memory info after loading a new song
   roboplay_app_draw_memory_info();

@@ -77,11 +77,13 @@ static bool roboplay_app_play_loop(void)
       {
         subsong = subsong ? subsong - 1 : subsongs - 1;
         player_host_rewind(subsong);
+        roboplay_app_draw_song_description();
       }
       else if (next_down && !next_was_down)
       {
         subsong = (subsong + 1 < subsongs) ? subsong + 1 : 0;
         player_host_rewind(subsong);
+        roboplay_app_draw_song_description();
       }
 
       prev_was_down = prev_down;
