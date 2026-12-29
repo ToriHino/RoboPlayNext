@@ -168,6 +168,15 @@ static bool apply(const char *section, const char *key, const char *val)
   }
   else if (str_ieq(key, "HideKnownExtension"))
     g_config.hide_known_extension = parse_bool(val);
+  else if (str_ieq(key, "PlaceOPL1"))
+  {
+    if (str_ieq(val, "Left"))
+      g_config.place_opl1 = CONFIG_PLACE_OPL1_LEFT;
+    else if (str_ieq(val, "Right"))
+      g_config.place_opl1 = CONFIG_PLACE_OPL1_RIGHT;
+    else
+      g_config.place_opl1 = CONFIG_PLACE_OPL1_DEFAULT;
+  }
 
   /* add new keys here */
   return true;
@@ -235,6 +244,7 @@ void config_defaults(void)
   g_config.startup_drive           = '\0';
   g_config.startup_folder[0]       = '\0';
   g_config.hide_known_extension    = false;
+  g_config.place_opl1              = CONFIG_PLACE_OPL1_DEFAULT;
   g_config.extension_mapping_count = 0;
   g_config.known_extension_count   = 0;
 }

@@ -29,14 +29,18 @@
 /* ------------------------------------------------------------------ */
 static uint8_t moonsound_adpcm_decode_nibble(const uint8_t nibble)
 {
-  const uint8_t n  = nibble & 0x07;
-  uint16_t      s  = g_adpcm_step;
-  uint16_t      d  = s >> 3;
-  uint16_t      yn = g_adpcm_yn;
+  const uint8_t  n  = nibble & 0x07;
+  uint16_t       s  = g_adpcm_step;
+  uint16_t       d  = s >> 1;
+  uint16_t       yn = g_adpcm_yn;
+  const uint16_t q  = s >> 6;
+  const uint16_t r  = s & 63;
 
-  /* diff = (2n + 1) * step / 8 */
-  if (n & 1) d += s >> 2;
-  if (n & 2) d += s >> 1;
+  /* diff = (2n + 1) * step / 8, truncated only once (as the Y8950 does) */
+  if (n & 1) d += s;
+  d >>= 1;
+  if (n & 2) d += s;
+  d >>= 1;
   if (n & 4) d += s;
 
   if (nibble & 0x08)
@@ -50,23 +54,26 @@ static uint8_t moonsound_adpcm_decode_nibble(const uint8_t nibble)
   }
   g_adpcm_yn = yn;
 
-  /* step *= {57,57,57,57,77,102,128,153} / 64 */
+  /* step = step * {57,57,57,57,77,102,128,153} / 64, exact, with
+   * step = 64 * q + r to stay within 16 bits */
   switch (n)
   {
-  case 4:
-    s += (s >> 3) + (s >> 4) + (s >> 6);
+  case 4: /* 77 = 64 + 13 */
+    s += (uint16_t) ((q << 3) + (q << 2) + q) + (uint16_t) (((r << 3) + (r << 2) + r) >> 6);
     break;
-  case 5:
-    s += (s >> 1) + (s >> 4) + (s >> 5);
+  case 5: /* 102 = 64 + 38 */
+    s += (uint16_t) ((q << 5) + (q << 2) + (q << 1)) +
+         (uint16_t) (((r << 5) + (r << 2) + (r << 1)) >> 6);
     break;
-  case 6:
+  case 6: /* 128 */
     s <<= 1;
     break;
-  case 7:
-    s = (s << 1) + (s >> 2) + (s >> 3) + (s >> 6);
+  case 7: /* 153 = 128 + 25 */
+    s = (uint16_t) (s << 1) + (uint16_t) ((q << 4) + (q << 3) + q) +
+        (uint16_t) (((r << 4) + (r << 3) + r) >> 6);
     break;
-  default:
-    s = s - (s >> 3) + (s >> 6);
+  default: /* 57 = 64 - 7, rounding the subtracted part up */
+    s -= (uint16_t) ((q << 3) - q) + (uint16_t) (((r << 3) - r + 63) >> 6);
     break;
   }
   if (s < 127)

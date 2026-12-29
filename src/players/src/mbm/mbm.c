@@ -94,6 +94,8 @@ bool load(const char *file_name)
   g_player_interface->use_audio_type(AUDIO_TYPE_OPLL);
   g_player_interface->use_audio_type(AUDIO_TYPE_PSG);
 
+  g_player_interface->use_device_based_stereo();
+
   g_player_interface->file_open(file_name);
 
   /* Check for USER or EDIT mode */

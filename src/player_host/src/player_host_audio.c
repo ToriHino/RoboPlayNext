@@ -563,6 +563,14 @@ static void player_host_use_audio_type(AUDIO_TYPE type)
 }
 
 /*
+ * Called by players that make use of multiple devices to create stereo
+ */
+void player_host_use_device_based_stereo(void)
+{
+  moonsound_set_opl2_placement(g_config.place_opl1);
+}
+
+/*
  * Called once by the host after the player has declared its devices. Shows
  * the devices that are in use; everything is already selected and bound.
  */
@@ -578,7 +586,8 @@ void player_host_audio_show_used_devices(void)
 void player_host_audio_bind_player_interface(void)
 {
   // Setup the interface so the player can indicated used audio types
-  g_player_interface->use_audio_type = player_host_use_audio_type;
+  g_player_interface->use_audio_type          = player_host_use_audio_type;
+  g_player_interface->use_device_based_stereo = player_host_use_device_based_stereo;
 
   // Bind the initial stubs
   player_host_bind_backends();

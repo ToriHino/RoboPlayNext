@@ -57,7 +57,6 @@ void moonsound_reset(void)
   }
 
   moonsound_write_wave_register_internal(OPL_WAVE_MIXING_CONTROL_FM, 0x1B);
-  moonsound_write_wave_register_internal(OPL_WAVE_MIXING_CONTROL_PCM, 0x00);
 
   for (uint8_t i = 0; i < OPL_4_WAVE_CHANNELS; i++)
   {

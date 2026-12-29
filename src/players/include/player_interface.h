@@ -141,6 +141,11 @@ typedef struct
    */
   void (*use_audio_type)(const AUDIO_TYPE type);
 
+  /*
+   * Used by plaers to indicate multiple devices are used to create stereo
+   */
+  void (*use_device_based_stereo)(void);
+
   /* -------------------------------------------------------------------------
    * Timing control — RoboPlay framework callbacks
    * ---------------------------------------------------------------------- */

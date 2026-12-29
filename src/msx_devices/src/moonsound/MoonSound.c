@@ -24,6 +24,8 @@
 #include "MoonSound_internal.h"
 #include "MoonSound_adpcm_internal.h"
 
+#define MOONSOUND_ADPCM_ATTENUATION 24 /* -9 dB, matches the FM mix level */
+
 #define OPL_FNUM_MAX 0x3FF
 
 // Spin-wait until the OPL4 is ready for a new command or memory load
@@ -272,18 +274,19 @@ void moonsound_write_wave_data(const uint8_t *const data, const uint16_t size)
   }
 }
 
-/* -------------------------------------------------------------------------
- * OPL2 -> dual OPL2 (OPL4 in OPL3 mode, array 0 = left, array 1 = right)
- * ---------------------------------------------------------------------- */
-
-/* Send the detuned frequency of one channel to array 1, skipping
- * registers whose value did not change. */
+/* ------------------------------------------------------------------ */
+/* OPL2 -> dual OPL2 (OPL4 in OPL3 mode,                              */
+/*                    array 0 = left, array 1 = right)                */
+/* ------------------------------------------------------------------ */
 static void moonsound_write_detuned(const uint8_t ch, const bool force_block_key)
 {
   int16_t fnum =
       (int16_t) (((uint16_t) (g_block_key[ch] & OPL_FNUM_HIGH_MASK) << 8) | g_fnum_low[ch]);
   uint8_t low;
   uint8_t block_key;
+
+  /* Send the detuned frequency of one channel to array 1, skipping
+   * registers whose value did not change. */
 
   fnum += g_stereo_detune;
   if (fnum < 0)
@@ -395,6 +398,17 @@ void moonsound_write_fm_opl2(const uint8_t reg, const uint8_t value)
   moonsound_write_fm_register_array_0(reg, value);
 }
 
+/* ------------------------------------------------------------------ */
+/* OPL1 / OPL2 stereo channel placement for players that use multiple */
+/* FM sources to create stereo.                                       */
+/* ------------------------------------------------------------------ */
+void moonsound_set_opl2_placement(const uint8_t placement)
+{
+  if (placement == CONFIG_PLACE_OPL1_LEFT)
+    moonsound_write_wave_register_internal(OPL_WAVE_MIXING_CONTROL_FM, 0x38);
+  else if (placement == CONFIG_PLACE_OPL1_RIGHT)
+    moonsound_write_wave_register_internal(OPL_WAVE_MIXING_CONTROL_FM, 0x07);
+}
 /* -------------------------------------------------------------------------
  * ADPCM sample playback (MSX-AUDIO / Y8950 compatible interface), resident part
  *
@@ -535,7 +549,7 @@ static void moonsound_adpcm_apply_level(void)
     }
 
     /* 16 steps per halving, mantissa approximates log2 linearly */
-    att = (int16_t) 16 * (8 - e) - ((v & 0x7F) >> 3);
+    att = (int16_t) 16 * (8 - e) - ((v & 0x7F) >> 3) + MOONSOUND_ADPCM_ATTENUATION;
     if (att < 0) att = 0;
     if (att > 127) att = 127;
     tl = (uint8_t) att;

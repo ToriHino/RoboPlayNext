@@ -2,6 +2,8 @@
  * Generic device finder routine
  */
 
+#pragma codeseg CODE_PAGE_1
+
 #include "../include/slot-detection.h"
 
 #define NR_OF_SLOTS    4

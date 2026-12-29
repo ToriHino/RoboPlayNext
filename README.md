@@ -51,6 +51,7 @@ Songs loop automatically until you press `Space` or `Esc`.
 | `.RAD` | Reality AdLib Tracker 1.x and 2.x modules. |
 | `.RAW` | Rdos AdLib Capture register data. |
 | `.ROL` | AdLib Visual Composer songs. |
+| `.S3M` | ScreamTracker 3 modules (Adlib only). |
 | `.SA2` | Surprise! Adlib Tracker v2 modules (supported file versions 8 and 9). |
 | `.SDB` | HERAD Music System for Adlib (also packed as `.SQX` of `.HSQ` ). |
 | `.SOP` | Note OPL3 Music Sequencer songs. |
@@ -178,6 +179,10 @@ Players declare logical audio types; the host maps each type to detected MSX har
 
 These are hardware backends, not guarantees that every module uses every listed audio type. Some types require specific hardware; when none is available, the host binds safe no-op callbacks and reports the missing device.
 
+### Multi-device stereo
+
+There is a special mode for modules that use multiple FM sources to create stereo (like MoonBlaster). When the MSX-AUDIO part is played over MoonSound, the FM output can be placed right or left (see PlaceOPL1 in the configuration chapter). Connecting the other source output (like MSX-MUSIC) to the other side only will bring the intended FM stereo, keeping the samples in the middle.
+
 ## Timing
 
 RoboPlay drives player updates with a hardware timer that generates refresh ticks at the rate requested by the active player module (`get_refresh_rate()` / `update_refresh_rate()`). The host selects a single timer backend at startup and uses it for the whole session.
@@ -221,12 +226,13 @@ All settings below are optional. Boolean values accept `1`/`0`, `true`/`false`, 
 | --- | --- | --- |
 | `ConvertToStereo` | `0` | Convert a player's OPL2 declaration to dual OPL2 on MoonSound. |
 | `StereoDetune` | `0` | Right-chip OPL2 detune, clamped to `-32..32`. |
+| `PlaceOPL1` | `Default` | Place the output of OPL1 to `Left`, `Right` or `Default`. Used for multiple device stereo in players that support it. |
 | `PercussionToWave` | `0` | Route MSX-MUSIC percussion to MoonSound Wave when the required devices are present. |
 | `ExternalMIDI` | `0` | For `.MID` files, load `MID_EXT.PLY` instead of `MID.PLY`. |
 | `PreferExternalOPLL` | `0` | Search external MSX-MUSIC slot locations before the regular slot search. If none is found, the regular search is still performed. |
 | `DisableVisualizer` | `0` | Set to `1` to skip visualizer setup and updates. |
-| `StartupDrive` | empty | Initial drive letter (`A`–`P`). Empty keeps the current drive. |
-| `StartupFolder` | empty | Initial directory on the selected/current drive. |
+| `StartupDrive` | empty | Initial drive letter (`A`–`P`) to select at startup. Empty keeps the current drive. |
+| `StartupFolder` | empty | Initial directory to select at startup on the selected/current drive. |
 | `HideKnownExtension` | `0` | Hide file-list entries whose extension is listed in `[KnownExtensions]`. |
 
 ### `[ExtensionMappings]`

@@ -9,6 +9,13 @@
 #define CONFIG_EXTENSION_NAME_SIZE    9
 #define CONFIG_STARTUP_FOLDER_SIZE    64
 
+typedef enum
+{
+  CONFIG_PLACE_OPL1_DEFAULT = 0, /* centre */
+  CONFIG_PLACE_OPL1_LEFT,
+  CONFIG_PLACE_OPL1_RIGHT
+} opl1_placement_t;
+
 typedef struct
 {
   char extension[CONFIG_EXTENSION_NAME_SIZE];
@@ -18,6 +25,7 @@ typedef struct
 typedef struct
 {
   bool                   convert_to_stereo;    /* OPL2 -> dual OPL2 */
+  uint8_t                place_opl1;           /* OPL1 FM on MoonSound stereo channel placement */
   int8_t                 stereo_detune;        /* F-number offset for the right chip, -32..32 */
   bool                   percussion_to_wave;   /* Play FM percussion over Wave */
   bool                   external_midi;        /* Play MIDI on external device */
