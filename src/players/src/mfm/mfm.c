@@ -75,13 +75,27 @@ uint8_t get_subsongs(void)
  * ========================================================= */
 float get_refresh_rate(void)
 {
-  // If the equalizer is enabled, the refresh rate is 50Hz, otherwise it is the machine's default
-  // refresh rate.
-  if (g_mfm_header->hz_equalizer)
-    return 50.0;
-  else
-    // TODO: Return the default refresh rate of the machine (60Hz for NTSC, 50Hz for PAL).
-    return 60.0;
+  /*
+   * MSX1 stores its fixed VBlank frequency in BIOS byte 002Bh, bit 7.
+   * MSX2 and newer store the current VDP register 9 value in RG9SAV
+   * at FFE8h; bit 1 selects 50Hz when set, otherwise 60Hz.
+   */
+  const uint8_t msx_version = *((volatile uint8_t *) 0x002D);
+  uint8_t       refresh_setting;
+
+  /* The equalizer always requests 50Hz, regardless of the machine setting. */
+  if (g_mfm_header->hz_equalizer) return 50.0;
+
+  if (msx_version == 0)
+  {
+    /* MSX1: bit 7 set means 50Hz; clear means 60Hz. */
+    refresh_setting = *((volatile uint8_t *) 0x002B);
+    return (refresh_setting & 0x80) ? 50.0 : 60.0;
+  }
+
+  /* MSX2+: VDP register 9, bit 1 (NT), selects 50Hz when set. */
+  refresh_setting = *((volatile uint8_t *) 0xFFE8);
+  return (refresh_setting & 0x02) ? 50.0 : 60.0;
 }
 
 /* =========================================================

@@ -300,7 +300,7 @@ void dialog_draw_main(void)
                DIALOG_LOADING_STATUS_WIDTH, '\x17');
 
   /* Author of RoboPlay */
-  VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr); // TODO
+  VDP_PRINT_AT(41, 23, sizeof(authorStr) - 1, authorStr);
 
   /* Labels for player info panel */
   VDP_PRINT_AT(2, 20, 7, "Player:");

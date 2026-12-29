@@ -12,9 +12,7 @@
  * ========================================================= */
 
 #define VGM_MAX_SEGMENTS 256
-
-/* TODO: set to the value memory_allocate_segment() returns when out of memory */
-#define VGM_NO_SEGMENT 0xFF
+#define VGM_NO_SEGMENT   0xFF
 
 /* 0: stop (update() returns false) at the end of a song without loop point.
  * 1: restart from the beginning instead (old behaviour). */

@@ -108,11 +108,6 @@ bool load(const char *file_name)
    * with file I/O (both use page 2 on MSX). */
   collect_instr_names();
 
-  /* Open BNK, load name table, resolve all instruments, close.
-   * No segment reads (ptr_read_u8 etc.) happen inside this block. */
-  //    build_bnk_filename(file_name);
-  //    if (!g_player_interface->exists(g_bnk_filename)) return false;       TODO
-
   g_player_interface->file_open_from_framework("STANDARD.BNK");
   if (!bnk_load_info())
   {
