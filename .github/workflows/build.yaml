@@ -1,0 +1,64 @@
+name: RoboPlay Build
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build RoboPlay
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --tag roboplay-build \
+            --file docker/Dockerfile \
+            .
+
+      - name: Build RoboPlay
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            roboplay-build \
+            make -j"$(nproc)"
+
+      - name: Verify build output
+        run: |
+          test -s msx/ROBOPLAY.COM
+          test -d msx/PLAYERS
+          echo "RoboPlay build completed successfully."
+
+      - name: Create MSX distribution ZIP
+        run: |
+          cd msx
+          zip -r "../RoboPlay-${GITHUB_REF_NAME}-MSX.zip" .
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoboPlay-${{ github.ref_name }}-MSX
+          path: RoboPlay-${{ github.ref_name }}-MSX.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: RoboPlay-${{ github.ref_name }}-MSX.zip
+          generate_release_notes: true
