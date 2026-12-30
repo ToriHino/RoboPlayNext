@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Build Docker image
         run: |
@@ -51,7 +51,7 @@ jobs:
           zip -r "../RoboPlay-${GITHUB_REF_NAME}-MSX.zip" .
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: RoboPlay-${{ github.ref_name }}-MSX
           path: RoboPlay-${{ github.ref_name }}-MSX.zip
