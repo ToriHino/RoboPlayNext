@@ -24,18 +24,13 @@ DATA := 0x0000
 upper = $(shell echo $(1) | tr '[:lower:]' '[:upper:]')
 lower = $(shell echo $(1) | tr '[:upper:]' '[:lower:]')
 
-HEX2BIN := ../../tools/hex2bin-2.0/bin/hex2bin
-
 RELS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).rel)
 PLAYER_BASE_ASMFILES := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(basename $(notdir $(s))).base.rel)
 PLAYERS := $(foreach s,$(SOURCES_C),$(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY)
 PLAYER_DISK := $(DISK)/PLAYERS
 DISKFILES := $(foreach s,$(SOURCES_C),$(PLAYER_DISK)/$(call upper,$(basename $(notdir $(s)))).PLY)
 
-$(HEX2BIN):
-	$(MAKE) -C ../../tools/hex2bin-2.0
-
-$(foreach s,$(SOURCES_C),$(eval $(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY: $(OUTPUT)/$(basename $(notdir $(s))).rel $(HEX2BIN)))
+$(foreach s,$(SOURCES_C),$(eval $(OUTPUT)/$(call upper,$(basename $(notdir $(s)))).PLY: $(OUTPUT)/$(basename $(notdir $(s))).rel))
 
 .SECONDARY: $(PLAYER_BASE_ASMFILES)
 
@@ -46,12 +41,12 @@ all: $(PLAYER_BASE_ASMFILES) $(RELS) $(PLAYERS)
 $(OUTPUT)/%.PLY: | $(PLAYER_DISK)
 ifeq ($(OS),Windows_NT)
 	@mkdir $(OUTPUT)
-	@..\..\tools\hex2bin-2.0\bin\hex2bin -e ply $(OUTPUT)\$(call lower,$*).ihx
+	@$(HEX2BIN) -e ply $(OUTPUT)\$(call lower,$*).ihx
 	@ren $(OUTPUT)\$(call lower,$*).ply $(call upper,$*).PLY
 	@copy $(OUTPUT)\$(call upper,$*).PLY $(subst /,\,$(PLAYER_DISK))
 else
 	@mkdir -p $(OUTPUT)
-	../../tools/hex2bin-2.0/bin/hex2bin -e ply $(OUTPUT)/$(call lower,$*).ihx
+	@$(HEX2BIN) -e ply $(OUTPUT)/$(call lower,$*).ihx
 	mv $(OUTPUT)/$(call lower,$*).ply $(OUTPUT)/$(call upper,$*).PLY
 	cp $(OUTPUT)/$(call upper,$*).PLY $(PLAYER_DISK)/$(call upper,$*).PLY
 endif

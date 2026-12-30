@@ -2,13 +2,23 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "make: all",
+      "label": "make: all (Docker)",
       "type": "shell",
-      "command": "make",
+      "command": "${workspaceFolder}/docker/build.sh",
       "group": {
         "kind": "build",
         "isDefault": true
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "make: clean (Docker)",
+      "type": "shell",
+      "command": "${workspaceFolder}/docker/build.sh",
+      "args": [
+        "clean"
+      ],
+      "problemMatcher": []
     }
   ]
 }

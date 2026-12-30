@@ -30,6 +30,8 @@ Songs loop automatically until you press `Space` or `Esc`.
 
 ## Supported music formats by audio chip
 
+The supported music formats are grouped below by their primary playback hardware. Some formats can also be played through another device by conversion. Companion sample files are listed separately; they are data used by a music player, not standalone songs.
+
 ### Moonsound - OPL1 (YM3526) / OPL2 (YM3812) / OPL3 (YMF262) / OPL4 (YMF278B)
 
 | Extension | Format |
@@ -245,15 +247,67 @@ List non-playable companion-file extensions as keys, for example `MBK=1`. The va
 
 ## Build and run
 
-The build uses SDCC and the Z80 assembler configured in [`config.env`](config.env). Set `SDCC_LOCATION` there to the directory containing `sdcc`, `sdasz80`, and `sdar`, then run:
+RoboPlay is built using a Docker development image containing the required toolchain, including SDCC 4.6.0, the Z80 assembler, and Hex2bin 2.0. This ensures consistent builds across development machines without requiring the toolchain to be installed locally.
+
+**Build the Docker image**
+
+The image only needs to be built once, or whenever the toolchain configuration changes:
 
 ```sh
-make
+./docker/build-image.sh
 ```
 
-The build places `ROBOPLAY.COM` under `msx/` and player modules under `msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI). Next to that, also additional data files are placed under `msx/DATA/` Copy all contents of the `msx` folder to an MSX-DOS2 system and run `ROBOPLAY`.
+Use `--no-cache` to force a complete rebuild of the image:
 
-The supported music formats are grouped below by their primary playback hardware. Some formats can also be played through another device by conversion or by selecting an original-hardware player. Companion sample files are listed separately; they are data used by a music player, not standalone songs.
+```sh
+./docker/build-image.sh --no-cache
+```
+
+**Build RoboPlay**
+
+Run the build script from the project root:
+
+```sh
+./docker/build.sh
+```
+
+The script automatically detects the available CPU cores and enables parallel compilation.
+
+**Clean build files**
+
+To remove generated build files:
+
+```sh
+./docker/build.sh clean
+```
+
+**Clean and rebuild**
+
+Run the commands separately to avoid parallel clean/build operations:
+
+```sh
+./docker/build.sh clean
+./docker/build.sh
+```
+
+**Visual Studio Code**
+
+For Visual Studio Code tasks are provided, so `CTRL+SHIFT+B` will invoke the build. 
+
+To start a clean build:
+```sh
+- Press Ctrl+Shift+P.
+- Select Tasks: Run Task.
+- Choose make: clean (Docker).
+```
+
+**Build output**
+
+The build places `ROBOPLAY.COM` under `msx/` and player modules under `msx/PLAYERS/`. The sample configuration is [`msx/ROBOPLAY.INI`](msx/ROBOPLAY.INI). Additional data files are placed under `msx/DATA/`.
+
+Copy all contents of the `msx` folder to an MSX-DOS2 system and run `ROBOPLAY`.
+
+The Docker build script mounts the project directory into the container, so generated files remain available in the host project. No local SDCC installation or toolchain configuration is required.
 
 ## Creating a player module
 
