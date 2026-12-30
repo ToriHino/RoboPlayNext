@@ -23,15 +23,6 @@ IHX := $(OUTPUT)/$(TARGET).ihx
 COM := $(OUTPUT)/$(TARGET).COM
 
 # Library paths
-ifeq ($(OS),Windows_NT)
-LIBS := \
-	..\..\build\platform\platform.lib \
-	..\..\build\support\support.lib \
-	..\..\build\player_host\player_host.lib \
-	..\..\build\msx_devices\msx_devices.lib \
-	..\..\build\text_ui\text_ui.lib \
-	..\..\build\timers\timers.lib
-else
 LIBS := \
 	../../build/platform/platform.lib \
 	../../build/support/support.lib \
@@ -39,7 +30,6 @@ LIBS := \
 	../../build/msx_devices/msx_devices.lib \
 	../../build/text_ui/text_ui.lib \
 	../../build/timers/timers.lib
-endif
 
 DISKFILE := $(DISK)/$(TARGET).COM
 
@@ -55,12 +45,7 @@ PINNED_OBJS := $(PINNED_UI) $(PINNED_VDP)
 
 # Default build
 all: $(COM) | $(DISK)
-
-ifeq ($(OS),Windows_NT)
-	@copy $(COM) $(DISK)
-else
 	@cp $(COM) $(DISK)
-endif
 
 # Link step
 $(COM): $(IHX)
@@ -107,19 +92,9 @@ $(OUTPUT)/%.rel: %.z80
 
 # Ensure disk directory exists
 $(DISK):
-ifeq ($(OS),Windows_NT)
-	@if not exist $(DISK) mkdir $(DISK)
-else
 	mkdir -p $(DISK)
-endif
 
 # Clean
 clean:
-ifeq ($(OS),Windows_NT)
-	@if exist $(OUTPUT) del /s/q $(OUTPUT)
-	@if exist $(OUTPUT) rmdir $(OUTPUT)
-	@if exist $(DISKFILE) del /q $(DISKFILE)
-else
-	rm -rf $(OUTPUT)
-	rm -f $(DISKFILE)
-endif
+	@rm -rf $(OUTPUT)
+	@rm -f $(DISKFILE)

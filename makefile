@@ -11,13 +11,5 @@ roboplay:
 
 clean:
 	+$(MAKE) -C src clean
-
-ifeq ($(OS),Windows_NT)
-	@if exist bin del /s/q bin
-	@if exist bin rmdir bin
-	@if exist build del /s/q build
-	@if exist build rmdir build
-else
-	rm -rf bin
-	rm -rf build
-endif
+	@rm -rf bin
+	@rm -rf build

@@ -37,9 +37,4 @@ $(OUTPUT)/%.d: %.c
 -include $(OBJS_C:.rel=.d)
 
 clean:
-ifeq ($(OS),Windows_NT)
-	@if exist $(OUTPUT) del /s/q $(OUTPUT)
-	@if exist $(OUTPUT) rmdir $(OUTPUT)
-else
-	rm -rf $(OUTPUT)
-endif
+	@rm -rf $(OUTPUT)
