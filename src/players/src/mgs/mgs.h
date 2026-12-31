@@ -133,18 +133,13 @@ typedef struct
   uint8_t *song;
   uint16_t song_size;
 
-  char     version[4];
-  char     title[64];
-  bool     compressed;
-  uint16_t text_len;
+  char version[4];
+  char title[64];
 
   uint8_t *bin_header;
-  uint8_t  flags;
   uint16_t tempo;      /* current tempo (0x41 changes it)   */
   uint16_t tempo_init; /* tempo from the binary header      */
-  uint8_t  ftbl[193];  /* frames elapsed after i ticks of a 192-tick bar */
   bool     opll_rhythm;
-  uint8_t  machine_id;
   uint16_t track_offset[MGS_MAX_TRACKS];
 
   const uint8_t *patches[MGS_MAX_PATCHES]; /* 8 bytes each, NULL = undefined */
@@ -152,21 +147,20 @@ typedef struct
   mgs_envelope_t envs[MGS_MAX_ENVS];
 
   /* Optional #psg_tune / #opll_tune (12 words each, note C..B) */
-  uint16_t psg_tune[12];
-  uint16_t opll_tune[12];
-  bool     has_psg_tune;
-  bool     has_opll_tune;
+  uint16_t        psg_tune[12];
+  uint16_t        opll_tune[12];
+  const uint16_t *psg_tab;  /* active period table              */
+  const uint16_t *opll_tab; /* active F-number table            */
+
+  uint8_t       *song_end;    /* first byte behind the song        */
+  const uint8_t *scc_wave[5]; /* waveform loaded per SCC channel   */
+  const uint8_t *opll_voice;  /* patch loaded in OPLL regs 0-7     */
 
   mgs_track_t tracks[MGS_MAX_TRACKS];
-  uint8_t     master_vol;
   uint8_t     psg_mixer;     /* shadow of PSG R#7                 */
   uint8_t     rhythm_vol[5]; /* BD SD TOM CYM HH, 0..15           */
   uint8_t     bad_cmd;       /* last unknown opcode that stopped a track */
-  uint8_t     active_count;
   bool        playing;
-  bool        has_opll;
-  bool        has_scc;
-  bool        has_psg;
 } mgs_player_t;
 
 /* =========================================================
@@ -180,15 +174,17 @@ static mgs_player_t g;
  * ========================================================= */
 
 bool mgs_find_binary_header(const uint8_t *data, uint16_t size, uint16_t *out_offset);
-bool mgs_parse_binary_header(mgs_player_t *p);
-bool mgs_parse_track0(mgs_player_t *p);
+bool mgs_parse_binary_header(void);
+bool mgs_parse_track0(void);
 
-static void parse_ascii_header(mgs_player_t *p);
+static void parse_ascii_header(void);
 static bool uncompress_song(uint16_t bh_off);
 static void rhythm_init(void);
 static void silence_all(void);
 static void preload_opll_custom(void);
 static void build_frame_table(uint16_t tempo);
-static void track_frame(mgs_track_t *t);
+void        track_frame(mgs_track_t *t);
+void        track_keyoff(mgs_track_t *t);
+void        psg_raw_write(uint8_t reg, uint8_t val);
 
 #endif /* __MGS_PLAYER_H */

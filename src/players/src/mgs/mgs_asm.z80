@@ -1,0 +1,470 @@
+;
+; MGS player: hot paths in Z80 assembly (sdasz80, __sdcccall(1))
+;
+        .module mgs_asm
+
+        .globl  _track_frame, _track_keyoff
+        .globl  _psg_apply_mode, _psg_raw_write
+        .globl  _mgs_psg_write, _mgs_scc_volume
+        .globl  _mgs_ftbl
+
+; offsets in mgs_track_t, checked at compile time in mgs.c
+T_ACTIVE     = 0
+T_LOOPED     = 2
+T_STEP       = 8
+T_GATE       = 10
+T_PHASE      = 14
+T_OUT_CH     = 22
+T_Q          = 21
+T_VOLUME     = 17
+T_RELEASE    = 23
+T_REL_CNT    = 24
+T_LAST_VOL   = 25
+T_OUT_VOL    = 26
+T_KEYED_OFF  = 27
+T_ENV_PTR    = 28
+T_ENV_LEN    = 30
+T_ENV_POS    = 31
+T_ENV_LOOP   = 32
+T_ENV_WAIT   = 33
+T_ENV_SLOPE  = 34
+T_ENV_VOL    = 35
+T_ENV_FRAC   = 36
+T_ENV_DABS   = 37
+T_ENV_DNEG   = 38
+T_PSG_MODE   = 39
+T_HW_ENV_ON  = 41
+T_SIZE       = 63
+
+        .area   _DATA
+tick_count:     .ds 1
+tick_running:   .ds 1
+env_guard:      .ds 1
+
+        .area   _CODE
+
+;--------------------------------------------------------------------
+; uint8_t mgs_tick(mgs_track_t *first)
+; One frame for tracks 1..17. Returns the number of tracks that are
+; still active and have not wrapped around.
+;--------------------------------------------------------------------
+_mgs_tick::
+        push    ix
+        push    hl
+        pop     ix
+        ld      a, #17
+        ld      (tick_count), a
+        xor     a
+        ld      (tick_running), a
+
+tick_loop:
+        ld      a, T_ACTIVE(ix)
+        or      a
+        jp      z, tick_next
+
+        ; gate countdown
+        ld      l, T_GATE(ix)
+        ld      h, T_GATE+1(ix)
+        ld      a, h
+        or      l
+        jr      z, tick_sound
+        dec     hl
+        ld      T_GATE(ix), l
+        ld      T_GATE+1(ix), h
+        ld      a, h
+        or      l
+        jr      nz, tick_sound
+        push    ix
+        pop     hl
+        call    _track_keyoff
+
+tick_sound:
+        ld      a, T_OUT_CH(ix)
+        cp      #8
+        jr      nc, tick_step           ; OPLL: no software envelope
+        ld      a, T_KEYED_OFF(ix)
+        or      a
+        jr      z, tick_env
+        ld      a, T_RELEASE(ix)
+        or      T_LAST_VOL(ix)
+        or      T_OUT_VOL(ix)
+        call    nz, release_update
+        jr      tick_step
+
+tick_env:
+        ld      a, T_ENV_PTR(ix)
+        or      T_ENV_PTR+1(ix)
+        jr      z, tick_step
+        ld      a, T_ENV_WAIT(ix)
+        cp      #2
+        jr      c, tick_env_run
+        ld      a, T_ENV_SLOPE(ix)
+        or      a
+        jr      nz, tick_env_run
+        dec     T_ENV_WAIT(ix)          ; holding a level: nothing to do
+        jr      tick_step
+tick_env_run:
+        call    env_update
+
+tick_step:
+        ld      l, T_STEP(ix)
+        ld      h, T_STEP+1(ix)
+        ld      a, h
+        or      a
+        jr      nz, tick_step_dec
+        ld      a, l
+        cp      #2
+        jr      c, tick_decode
+tick_step_dec:
+        dec     hl
+        ld      T_STEP(ix), l
+        ld      T_STEP+1(ix), h
+        jr      tick_count_it
+tick_decode:
+        push    ix
+        pop     hl
+        call    _track_frame
+        ld      a, T_ACTIVE(ix)
+        or      a
+        jr      z, tick_next
+
+tick_count_it:
+        ld      a, T_LOOPED(ix)
+        or      a
+        jr      nz, tick_next
+        ld      hl, #tick_running
+        inc     (hl)
+
+tick_next:
+        ld      de, #T_SIZE
+        add     ix, de
+        ld      hl, #tick_count
+        dec     (hl)
+        jp      nz, tick_loop
+        pop     ix
+        ld      a, (tick_running)
+        ret
+
+;--------------------------------------------------------------------
+; release: 'k' = frames per volume step, 0 = silent at once  (IX = t)
+;--------------------------------------------------------------------
+release_update:
+        ld      a, T_HW_ENV_ON(ix)
+        or      a
+        jr      nz, release_cut
+        ld      a, T_RELEASE(ix)
+        or      a
+        jr      z, release_cut
+        dec     a
+        cp      T_REL_CNT(ix)
+        jr      z, release_step
+        inc     T_REL_CNT(ix)
+        ret
+release_step:
+        ld      T_REL_CNT(ix), #0
+        ld      a, T_LAST_VOL(ix)
+        or      a
+        ret     z
+        dec     a
+        jr      set_volume
+release_cut:
+        xor     a
+        jr      set_volume
+
+;--------------------------------------------------------------------
+; A = envelope level, add the track volume and write  (IX = t)
+;--------------------------------------------------------------------
+env_output:
+        ld      c, a
+        ld      a, T_HW_ENV_ON(ix)
+        or      a
+        ret     nz
+        ld      a, c
+        add     a, T_VOLUME(ix)
+        sub     #15
+        jr      nc, set_volume
+        xor     a
+
+; A = chip volume, only written when it changes
+set_volume:
+        ld      T_LAST_VOL(ix), a
+        cp      T_OUT_VOL(ix)
+        ret     z
+        ld      T_OUT_VOL(ix), a
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        cp      #3
+        jr      nc, set_volume_scc
+        add     a, #8
+        jp      _mgs_psg_write          ; A = register, L = value
+set_volume_scc:
+        sub     #3
+        jp      _mgs_scc_volume         ; A = channel,  L = volume
+
+;--------------------------------------------------------------------
+; A = next envelope byte, env_pos++   (IX = t, uses DE, HL)
+;--------------------------------------------------------------------
+env_fetch:
+        ld      e, T_ENV_POS(ix)
+        inc     T_ENV_POS(ix)
+        ld      d, #0
+        ld      l, T_ENV_PTR(ix)
+        ld      h, T_ENV_PTR+1(ix)
+        add     hl, de
+        ld      a, (hl)
+        ret
+
+;--------------------------------------------------------------------
+; software envelope, one frame  (IX = t)
+;--------------------------------------------------------------------
+env_update:
+        ld      a, T_ENV_WAIT(ix)
+        or      a
+        jr      z, env_parse
+        ld      a, T_ENV_SLOPE(ix)
+        or      a
+        jr      z, env_count
+
+        ; linear slope: step = (frac + dabs) / slope
+        ld      c, a
+        ld      b, #0
+        ld      a, T_ENV_FRAC(ix)
+        add     a, T_ENV_DABS(ix)
+        jr      c, env_div_carry        ; only when slope > 240: one step
+env_div:
+        cp      c
+        jr      c, env_div_done
+        sub     c
+        inc     b
+        jr      env_div
+env_div_carry:
+        sub     c
+        inc     b
+env_div_done:
+        ld      T_ENV_FRAC(ix), a
+        ld      a, T_ENV_DNEG(ix)
+        or      a
+        ld      a, T_ENV_VOL(ix)
+        jr      z, env_up
+        sub     b
+        jr      env_slope_out
+env_up:
+        add     a, b
+env_slope_out:
+        ld      T_ENV_VOL(ix), a
+        call    env_output
+
+env_count:
+        dec     T_ENV_WAIT(ix)
+        ret     nz
+        ld      T_ENV_SLOPE(ix), #0
+
+env_parse:
+        ld      a, #32                  ; stops loops without a timed step
+        ld      (env_guard), a
+env_next:
+        ld      a, T_ENV_POS(ix)
+        cp      T_ENV_LEN(ix)
+        jp      nc, env_done            ; end: hold last level
+        ld      hl, #env_guard
+        dec     (hl)
+        jp      z, env_kill
+        call    env_fetch
+
+        cp      #0xE0
+        jr      c, env_not_hold
+        and     #0x0F                   ; En cc
+        ld      T_ENV_VOL(ix), a
+        call    env_fetch
+        ld      T_ENV_WAIT(ix), a
+        jp      env_done
+env_not_hold:
+        cp      #0xA0
+        jr      c, env_not_mode
+        ld      c, a                    ; An : mixer mode
+        ld      a, T_OUT_CH(ix)
+        cp      #3
+        jr      nc, env_next
+        ld      a, c
+        and     #3
+        ld      T_PSG_MODE(ix), a
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        call    _psg_apply_mode
+        jr      env_next
+env_not_mode:
+        cp      #0x80
+        jr      c, env_not_noise
+        ld      c, a                    ; 8n/9n : noise frequency
+        ld      a, T_OUT_CH(ix)
+        cp      #3
+        jr      nc, env_next
+        ld      a, c
+        and     #0x1F
+        ld      l, a
+        ld      a, #6
+        call    _mgs_psg_write
+        jr      env_next
+env_not_noise:
+        cp      #0x60
+        jr      nz, env_not_end
+        ld      a, T_ENV_LOOP(ix)       ; ]
+        ld      T_ENV_POS(ix), a
+        jr      env_next
+env_not_end:
+        cp      #0x40
+        jr      nz, env_not_loop
+        ld      a, T_ENV_POS(ix)        ; [
+        ld      T_ENV_LOOP(ix), a
+        jr      env_next
+env_not_loop:
+        cp      #0x20
+        jr      c, env_low
+        and     #0x0F                   ; 2n cc : slope to level n
+        ld      b, #0                   ; direction
+        sub     T_ENV_VOL(ix)
+        jp      p, env_delta
+        neg
+        inc     b
+env_delta:
+        ld      T_ENV_DABS(ix), a
+        ld      T_ENV_DNEG(ix), b
+        call    env_fetch
+        ld      T_ENV_WAIT(ix), a
+        ld      T_ENV_SLOPE(ix), a
+        ld      T_ENV_FRAC(ix), #0
+        jr      env_done
+env_low:
+        cp      #0x10
+        jr      z, env_skip1
+        cp      #0x12
+        jr      z, env_skip1
+        cp      #0x11
+        jr      nz, env_level
+        ld      a, T_OUT_CH(ix)         ; 11 rr dd : register write
+        cp      #3
+        jr      nc, env_skip2
+        call    env_fetch
+        push    af
+        call    env_fetch
+        ld      l, a
+        pop     af
+        call    _psg_raw_write
+        jp      env_next
+env_skip2:
+        inc     T_ENV_POS(ix)
+env_skip1:
+        inc     T_ENV_POS(ix)
+        jp      env_next
+env_level:
+        and     #0x0F                   ; 0n : level n for one frame
+        ld      T_ENV_VOL(ix), a
+        ld      T_ENV_WAIT(ix), #1
+env_done:
+        ld      a, T_ENV_VOL(ix)
+        jp      env_output
+env_kill:
+        ld      T_ENV_PTR(ix), #0
+        ld      T_ENV_PTR+1(ix), #0
+        jr      env_done
+
+;--------------------------------------------------------------------
+; uint16_t ticks_to_frames(mgs_track_t *t, uint16_t ticks)
+;--------------------------------------------------------------------
+_ticks_to_frames::
+        ld      bc, #T_PHASE
+        add     hl, bc
+        push    hl                      ; &t->phase
+        ld      l, (hl)
+        ld      h, #0
+        push    hl
+        add     hl, de                  ; HL = end
+        ex      (sp), hl                ; HL = phase, (SP) = end
+        ld      de, #_mgs_ftbl
+        add     hl, de
+        xor     a
+        sub     (hl)
+        ld      c, a
+        sbc     a, a
+        ld      b, a                    ; BC = -ftbl[phase]
+        pop     hl                      ; HL = end
+ttf_bar:
+        ld      de, #193
+        or      a
+        sbc     hl, de
+        jr      c, ttf_last
+        inc     hl                      ; end - 192
+        ld      a, (#_mgs_ftbl + 192)
+        add     a, c
+        ld      c, a
+        jr      nc, ttf_bar
+        inc     b
+        jr      ttf_bar
+ttf_last:
+        add     hl, de                  ; HL = end, 1..192
+        ex      de, hl
+        ld      hl, #_mgs_ftbl
+        add     hl, de
+        ld      a, (hl)
+        add     a, c
+        ld      c, a
+        jr      nc, ttf_store
+        inc     b
+ttf_store:
+        pop     hl
+        ld      (hl), e                 ; t->phase = end
+        ld      e, c
+        ld      d, b
+        ret
+
+;--------------------------------------------------------------------
+; uint16_t calc_gate(const mgs_track_t *t, uint16_t frames)
+;--------------------------------------------------------------------
+_calc_gate::
+        push    ix
+        push    hl
+        pop     ix
+        ld      a, T_Q(ix)
+        or      a
+        jr      z, gate_none
+        cp      #8
+        jr      z, gate_full
+        jr      nc, gate_none
+        ld      b, a                    ; B = q (1..7)
+        ld      a, e
+        and     #7
+        ld      c, a                    ; C = frames & 7
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        srl     d
+        rr      e                       ; DE = frames >> 3
+        ld      hl, #0
+        xor     a
+gate_mul:
+        add     hl, de
+        add     a, c
+        djnz    gate_mul
+        rrca
+        rrca
+        rrca
+        and     #0x1F
+        ld      e, a
+        ld      d, #0
+        add     hl, de
+        ex      de, hl
+        ld      a, d
+        or      e
+        jr      nz, gate_ret
+        inc     e
+        jr      gate_ret
+gate_full:
+        ld      a, T_OUT_CH(ix)         ; q8: key-off only on FM
+        cp      #8
+        jr      nc, gate_ret
+gate_none:
+        ld      de, #0
+gate_ret:
+        pop     ix
+        ret

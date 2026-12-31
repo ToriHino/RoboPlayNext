@@ -73,9 +73,19 @@ $(OUTPUT)/%.base.rel: include/player_base.z80
 	@mkdir -p $(dir $@)
 	$(AS) -o $@ $<
 
+# Assembly files that sit next to a player source, e.g. src/mgs/mgs_asm.z80
+define player_asm
+$(OUTPUT)/$(basename $(notdir $1)).rel: $1
+	@mkdir -p $$(@D)
+	$$(AS) -o $$@ $$<
+
+$(OUTPUT)/$(notdir $(patsubst %/,%,$(dir $1))).rel: $(OUTPUT)/$(basename $(notdir $1)).rel
+endef
+$(foreach s,$(SOURCES_Z80),$(eval $(call player_asm,$(s))))
+
 $(OUTPUT)/%.rel: src/%/*.c $(OUTPUT)/%.base.rel $(SUPPORT_LIB)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -I./$(OUTPUT) $(LDFLAGS) $(LIBS) --code-loc $(CODE) --data-loc $(DATA) $< $(OUTPUT)/$*.base.rel -o $(OUTPUT)/$*.ihx
+	$(CC) $(CFLAGS) -I./$(OUTPUT) $(LDFLAGS) $(LIBS) --code-loc $(CODE) --data-loc $(DATA) $< $(OUTPUT)/$*.base.rel $(filter-out %.base.rel,$(filter %.rel,$^)) -o $(OUTPUT)/$*.ihx
 
 $(OUTPUT)/%.d: src/%/*.c
 	@mkdir -p $(dir $@)
