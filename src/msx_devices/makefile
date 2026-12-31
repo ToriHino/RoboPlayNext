@@ -1,14 +1,42 @@
+# Builds all subfolders into a single msx-devices.lib
 LIB := msx_devices.lib
-EXTRA_CFLAGS += -I ../data/include
-EXTRA_CFLAGS += -I ../support/include
-EXTRA_CFLAGS += -I ../support/config/include
-EXTRA_CFLAGS += -I ../support/page_mapping/include
-EXTRA_CFLAGS += -I ../platform/slot-detection/include
-EXTRA_CFLAGS += -I ../platform/opll_to_opl/include
-EXTRA_CFLAGS += -I ../text_ui/include
 
-include ../../config.env
+# Output directory
+OUTPUT := $(BUILD_ROOT)/$(notdir $(CURDIR))
 
+# Root source directory
+SRC_ROOT := src
+
+# Recursive wildcard
+rwildcard = \
+  $(foreach d,$(wildcard $1/*), \
+    $(call rwildcard,$d,$2) \
+    $(filter $(subst *,%,$2),$d))
+
+# Find all source files recursively
+SOURCES_C := $(call rwildcard,$(SRC_ROOT),*.c)
+SOURCES_Z80 := $(call rwildcard,$(SRC_ROOT),*.z80)
+
+# Convert to object paths inside build/
+OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
+
+# Compiler options
+CFLAGS := $(COMMON_CFLAGS) \
+          -I ./include \
+          -I ../include \
+          -I $(PROJECT_ROOT)/include \
+          -I ../data/include \
+          -I ../support/include \
+          -I ../support/config/include \
+          -I ../support/page_mapping/include \
+          -I ../platform/slot-detection/include \
+          -I ../platform/opll_to_opl/include \
+          -I ../text_ui/include
+
+LDFLAGS := -L$(OUTPUT)
+
+# Target
 TARGET := $(OUTPUT)/$(LIB)
 
 .PHONY: all clean

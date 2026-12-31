@@ -1,13 +1,37 @@
-# RoboPlay platform library makefile
 # Builds all subfolders into a single support.lib
-
-include ../../config.env
-
-CFLAGS += -I ../platform/dos2_functions/include
-CFLAGS += -I ../platform/dos2_mapper/include
-
 LIB := support.lib
 
+# Output directory
+OUTPUT := $(BUILD_ROOT)/$(notdir $(CURDIR))
+
+# Root source directory
+SRC_ROOT := src
+
+# Recursive wildcard
+rwildcard = \
+  $(foreach d,$(wildcard $1/*), \
+    $(call rwildcard,$d,$2) \
+    $(filter $(subst *,%,$2),$d))
+
+# Find all source files recursively
+SOURCES_C := $(call rwildcard,$(SRC_ROOT),*.c)
+SOURCES_Z80 := $(call rwildcard,$(SRC_ROOT),*.z80)
+
+# Convert to object paths inside build/
+OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
+
+# Compiler options
+CFLAGS := $(COMMON_CFLAGS) \
+          -I ./include \
+          -I ../include \
+          -I $(PROJECT_ROOT)/include \
+					-I ../platform/dos2_functions/include \
+					-I ../platform/dos2_mapper/include
+
+LDFLAGS := -L$(OUTPUT)
+
+# Target
 TARGET := $(OUTPUT)/$(LIB)
 
 # Proper recursive wildcard (Make's $(wildcard) does NOT support ** globbing,

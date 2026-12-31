@@ -1,11 +1,38 @@
+# Builds all subfolders into a single timers.lib
 LIB := timers.lib
 
-EXTRA_CFLAGS += -I ../support/include
-EXTRA_CFLAGS += -I ../msx_devices/include
-EXTRA_CFLAGS += -I ../player_host/include
+# Output directory
+OUTPUT := $(BUILD_ROOT)/$(notdir $(CURDIR))
 
-include ../../config.env
+# Root source directory
+SRC_ROOT := src
 
+# Recursive wildcard
+rwildcard = \
+  $(foreach d,$(wildcard $1/*), \
+    $(call rwildcard,$d,$2) \
+    $(filter $(subst *,%,$2),$d))
+
+# Find all source files recursively
+SOURCES_C := $(call rwildcard,$(SRC_ROOT),*.c)
+SOURCES_Z80 := $(call rwildcard,$(SRC_ROOT),*.z80)
+
+# Convert to object paths inside build/
+OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
+
+# Compiler options
+CFLAGS := $(COMMON_CFLAGS) \
+          -I ./include \
+          -I ../include \
+          -I $(PROJECT_ROOT)/include \
+					-I ../support/include \
+					-I ../msx_devices/include \
+					-I ../player_host/include
+
+LDFLAGS := -L$(OUTPUT)
+
+# Target
 TARGET := $(OUTPUT)/$(LIB)
 
 .PHONY: all clean

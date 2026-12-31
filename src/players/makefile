@@ -1,11 +1,36 @@
-include ../../config.env
+# Builds all subfolders into seperate player files
 
-CFLAGS += \
-  --reserve-regs-iy \
-	-I ./include \
-	-I ../include \
-	-I ../data/include \
-	-I ../support/include
+# Output directory
+OUTPUT := $(BUILD_ROOT)/$(notdir $(CURDIR))
+
+# Root source directory
+SRC_ROOT := src
+
+# Recursive wildcard
+rwildcard = \
+  $(foreach d,$(wildcard $1/*), \
+    $(call rwildcard,$d,$2) \
+    $(filter $(subst *,%,$2),$d))
+
+# Find all source files recursively
+SOURCES_C := $(call rwildcard,$(SRC_ROOT),*.c)
+SOURCES_Z80 := $(call rwildcard,$(SRC_ROOT),*.z80)
+
+# Convert to object paths inside build/
+OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
+
+# Compiler options
+CFLAGS := $(COMMON_CFLAGS) \
+					--reserve-regs-iy \
+          -I ./include \
+          -I ../include \
+          -I $(PROJECT_ROOT)/include \
+					-I ../data/include \
+					-I ../support/include
+
+LDFLAGS := -L$(OUTPUT)
+
 
 # Library paths
 LIBS := ../../build/support/support.lib

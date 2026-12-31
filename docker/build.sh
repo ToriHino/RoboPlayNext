@@ -46,7 +46,7 @@ fi
 # Handle clean
 if [[ "$1" == "clean" ]]; then
     exec docker run "${DOCKER_OPTIONS[@]}" \
-        -v "${PROJECT_DIR}:/workspace${SELINUX_SUFFIX}" \
+        -v "${PROJECT_DIR}:/workspace${OUTPUT_MOUNT_OPTIONS}" \
         -w /workspace \
         roboplay-build \
         make clean

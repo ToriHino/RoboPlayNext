@@ -1,22 +1,46 @@
 # Makefile for the RoboPlay application 
 
+# Output directory
+OUTPUT := $(BUILD_ROOT)/$(notdir $(CURDIR))
+
+# Root source directory
+SRC_ROOT := src
+
+# Recursive wildcard
+rwildcard = \
+  $(foreach d,$(wildcard $1/*), \
+    $(call rwildcard,$d,$2) \
+    $(filter $(subst *,%,$2),$d))
+
+# Find all source files recursively
+SOURCES_C := $(call rwildcard,$(SRC_ROOT),*.c)
+SOURCES_Z80 := $(call rwildcard,$(SRC_ROOT),*.z80)
+
+# Convert to object paths inside build/
+OBJS_C := $(patsubst %.c,$(OUTPUT)/%.rel,$(SOURCES_C))
+OBJS_Z80 := $(patsubst %.z80,$(OUTPUT)/%.rel,$(SOURCES_Z80))
+
+# Compiler options
+CFLAGS := $(COMMON_CFLAGS) \
+          -I ./include \
+          -I ../include \
+          -I $(PROJECT_ROOT)/include \
+					-I ../platform/dos2_functions/include \
+					-I ../platform/dos2_mapper/include \
+					-I ../platform/vdp_text80/include \
+					-I ../platform/keyboard/include \
+					-I ../support/config/include \
+					-I ../support/page_mapping/include \
+					-I ../text_ui/include \
+					-I ../players/include \
+					-I ../timers/include \
+					-I ../msx_devices/include \
+					-I ../player_host/include
+
+LDFLAGS := -L$(OUTPUT)
+
+# Target
 TARGET := ROBOPLAY
-
-include ../../config.env
-
-# Additional C flags
-CFLAGS += \
-	-I ../platform/dos2_functions/include \
-	-I ../platform/dos2_mapper/include \
-	-I ../platform/vdp_text80/include \
-	-I ../platform/keyboard/include \
-	-I ../support/config/include \
-	-I ../support/page_mapping/include \
-	-I ../text_ui/include \
-	-I ../players/include \
-	-I ../timers/include \
-	-I ../msx_devices/include \
-	-I ../player_host/include \
 
 # Output binary names
 IHX := $(OUTPUT)/$(TARGET).ihx
