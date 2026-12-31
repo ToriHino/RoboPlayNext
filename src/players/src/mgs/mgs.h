@@ -167,7 +167,8 @@ typedef struct
  * Player globals
  * ========================================================= */
 
-static mgs_player_t g;
+#define g mgs_state /* also used by the assembly */
+mgs_player_t g;
 
 /* =========================================================
  * Function declarations
@@ -183,7 +184,11 @@ static void rhythm_init(void);
 static void silence_all(void);
 static void preload_opll_custom(void);
 static void build_frame_table(uint16_t tempo);
-void        track_frame(mgs_track_t *t);
+void        mgs_command(mgs_track_t *t);
+void        stop_track(mgs_track_t *t);
+void        apply_opll_patch(uint8_t patch);
+void        rhythm_keyon(uint8_t bits);
+void        rhythm_keyoff(void);
 void        track_keyoff(mgs_track_t *t);
 void        psg_raw_write(uint8_t reg, uint8_t val);
 

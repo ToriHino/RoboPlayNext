@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stddef.h>
 
+uint8_t mgs_cmd;       /* opcode handed to mgs_command() */
 uint8_t mgs_ftbl[193]; /* frames elapsed after i ticks of a 192-tick bar */
 
 /* mgs_asm.z80 */
@@ -42,12 +43,45 @@ CHECK(env_dabs, 37);
 CHECK(env_dneg, 38);
 CHECK(psg_mode, 39);
 CHECK(hw_env_on, 41);
+CHECK(ptr, 4);
+CHECK(loop_ptr, 6);
+CHECK(rhythm, 1);
+CHECK(tie, 3);
+CHECK(note, 15);
+CHECK(octave, 16);
+CHECK(patch, 18);
+CHECK(detune, 19);
+CHECK(default_len, 12);
+CHECK(loop_depth, 44);
+CHECK(hw_env, 40);
+CHECK(hw_env_speed, 42);
+typedef char check_g_song_end[offsetof(mgs_player_t, song_end) == 487 ? 1 : -1];
+typedef char check_g_opll_tab[offsetof(mgs_player_t, opll_tab) == 485 ? 1 : -1];
+typedef char check_g_psg_tab[offsetof(mgs_player_t, psg_tab) == 483 ? 1 : -1];
+typedef char check_g_patches[offsetof(mgs_player_t, patches) == 115 ? 1 : -1];
+typedef char check_g_waves[offsetof(mgs_player_t, waves) == 179 ? 1 : -1];
+typedef char check_g_scc_wave[offsetof(mgs_player_t, scc_wave) == 489 ? 1 : -1];
 typedef char check_size[sizeof(mgs_track_t) == 63 ? 1 : -1];
 
 /* C shims for the chip writes used by the assembly */
 void mgs_psg_write(uint8_t reg, uint8_t val)
 {
   PSG_1_WRITE(reg, val);
+}
+
+void mgs_opll_write(uint8_t reg, uint8_t val)
+{
+  OPLL_WRITE(reg, val);
+}
+
+void mgs_scc_wave(uint8_t ch, const uint8_t *wave)
+{
+  g_player_interface->set_scc_waveform(ch, wave);
+}
+
+void mgs_scc_freq(uint8_t ch, uint16_t period)
+{
+  g_player_interface->set_scc_frequency(ch, period);
 }
 
 void mgs_scc_volume(uint8_t ch, uint8_t vol)
@@ -512,7 +546,7 @@ bool mgs_parse_track0(void)
   return true;
 }
 
-static void apply_opll_patch(uint8_t patch)
+void apply_opll_patch(uint8_t patch)
 {
   const uint8_t *v;
   uint8_t        i;
@@ -675,132 +709,22 @@ static void attach_env(mgs_track_t *t, uint8_t n)
   t->env_loop = 0;
 }
 
-/* new (non-slurred) note: restart the envelope, the first step runs next frame */
-static void env_restart(mgs_track_t *t)
-{
-  t->env_pos   = 0;
-  t->env_wait  = 1;
-  t->env_slope = 0;
-  t->env_vol   = 0;
-}
-
-static void keyon_opll(mgs_track_t *t, uint8_t ch)
-{
-  uint8_t  blk  = t->octave; /* 0..7: block = the Dn operand */
-  uint16_t fnum = g.opll_tab[t->note];
-  uint8_t  inst = t->patch & 0x0F;
-
-  /* Custom instrument: load patch into OPLL regs 0-7, use instrument 0.
-   * A slurred note keeps the current voice. */
-  if (t->patch < MGS_MAX_PATCHES && g.patches[t->patch])
-  {
-    if (!t->tie) apply_opll_patch(t->patch);
-    inst = 0;
-  }
-
-  OPLL_WRITE(0x10 + ch, (uint8_t) (fnum & 0xFF));
-  OPLL_WRITE(0x20 + ch, (uint8_t) (0x10 | ((blk & 7) << 1) | ((fnum >> 8) & 1)));
-  OPLL_WRITE(0x30 + ch, (uint8_t) ((inst << 4) | ((15 - (t->volume & 15)) & 0x0F)));
-}
-
 static void keyoff_opll(uint8_t ch)
 {
   OPLL_WRITE(0x20 + ch, 0x00);
 }
 
-/* PSG/SCC period: detune is added to the table value first, then the
- * octave shift (SCC uses the same table, see the note above). */
-static uint16_t tone_period(const mgs_track_t *t)
-{
-  uint8_t  oct = t->octave; /* note is 0..11, octave 0..7 */
-  int16_t  adj;
-  uint16_t per;
-
-  adj = (int16_t) g.psg_tab[t->note] + t->detune;
-  if (adj < 1) adj = 1;
-  per = (uint16_t) adj;
-  while (oct > 0 && per > 1)
-  {
-    per >>= 1;
-    --oct;
-  }
-  return per;
-}
-
-/* key-on for PSG (out_ch 0..2) and SCC (3..7) tracks */
-static void keyon_tone(mgs_track_t *t)
-{
-  uint8_t  ch  = (uint8_t) t->out_ch;
-  uint16_t per = tone_period(t);
-  bool     hw  = false;
-
-  if (t->out_ch <= MGS_CH_PSG2)
-  {
-    if (per > 0x0FFF) per = 0x0FFF;
-    psg_apply_mode(ch, t->psg_mode);
-    PSG_1_WRITE((uint8_t) (ch * 2), (uint8_t) (per & 0xFF));
-    PSG_1_WRITE((uint8_t) (ch * 2 + 1), (uint8_t) ((per >> 8) & 0x0F));
-    hw = t->hw_env_on && t->hw_env != 0xFF;
-    if (hw)
-    {
-      PSG_1_WRITE((uint8_t) (8 + ch), 0x10); /* use HW envelope */
-      PSG_1_WRITE(11, (uint8_t) (t->hw_env_speed & 0xFF));
-      PSG_1_WRITE(12, (uint8_t) (t->hw_env_speed >> 8));
-      if (!t->tie) PSG_1_WRITE(13, (uint8_t) (t->hw_env & 0x0F)); /* restarts it */
-      t->out_vol = 0xFF;
-    }
-  }
-  else
-  {
-    ch = (uint8_t) (ch - MGS_CH_SCC0);
-    if (!t->tie && t->patch < MGS_MAX_WAVES)
-    {
-      const uint8_t *w = g.waves[t->patch];
-      if (w && w != g.scc_wave[ch])
-      {
-        g_player_interface->set_scc_waveform(ch, w);
-        g.scc_wave[ch] = w;
-        /* the 4th and 5th channel share wave RAM on the original SCC */
-        if (ch >= 3) g.scc_wave[ch ^ 7] = NULL;
-      }
-    }
-    g_player_interface->set_scc_frequency(ch, per);
-  }
-
-  if (!hw)
-  {
-    if (t->env_ptr)
-    {
-      if (!t->tie) env_restart(t); /* volume follows next frame */
-    }
-    else
-    {
-      set_chip_volume(t, (uint8_t) (t->volume & 0x0F));
-    }
-  }
-  if (!t->tie) t->keyed_off = false;
-}
-
 /* OPLL rhythm: R#0E bit5 = rhythm mode, bit4..0 = BD SD TOM CYM HH
  * (same bit order as the %bsmch field in the MGS rhythm commands). */
-static void rhythm_keyon(uint8_t bits)
+void rhythm_keyon(uint8_t bits)
 {
   OPLL_WRITE(0x0E, 0x20); /* clear first so it retriggers */
   OPLL_WRITE(0x0E, (uint8_t) (0x20 | (bits & 0x1F)));
 }
 
-static void rhythm_keyoff(void)
+void rhythm_keyoff(void)
 {
   OPLL_WRITE(0x0E, 0x20);
-}
-
-static void track_keyon(mgs_track_t *t)
-{
-  if (t->note >= 12) return;
-  if (t->out_ch <= MGS_CH_SCC4)
-    keyon_tone(t);
-  else
-    keyon_opll(t, (uint8_t) (t->out_ch - MGS_CH_OPLL0));
 }
 
 void track_keyoff(mgs_track_t *t)
@@ -880,36 +804,6 @@ static void load_frame_table(const uint8_t *src)
   }
 }
 
-/*
- * Start a note (n = 0..11 C..B, 12 = rest, or the drum bits %bsmch on the
- * rhythm track) lasting 'frames' frames. 'next' is the byte after the note:
- * '&' (0x40) means the note is tied and gets no key-off.
- * Returns false when the note has no duration (very fast tempo): the
- * caller then goes on with the next command within the same frame.
- */
-static bool start_note(mgs_track_t *t, uint8_t n, uint16_t frames, uint8_t next)
-{
-  t->step = frames;
-  t->gate = (next == 0x40) ? 0 : calc_gate(t, frames);
-  if (t->rhythm)
-  {
-    if (n)
-      rhythm_keyon(n);
-    else
-      rhythm_keyoff();
-  }
-  else
-  {
-    t->note = n;
-    if (n < 12)
-      track_keyon(t);
-    else
-      track_keyoff(t);
-  }
-  t->tie = false;
-  return frames != 0;
-}
-
 /* 'v+' / 'v-' */
 static void volume_delta(mgs_track_t *t, int8_t d)
 {
@@ -940,7 +834,7 @@ static void rhythm_set_volume(uint8_t target, int16_t v, bool relative)
  * correct operand length; a few have no effect yet and only skip operands.
  */
 /* sound_update() no longer runs for a stopped track, so cut the release */
-static void stop_track(mgs_track_t *t)
+void stop_track(mgs_track_t *t)
 {
   t->active = false;
   track_keyoff(t);
@@ -950,253 +844,187 @@ static void stop_track(mgs_track_t *t)
 #define RD8()  (*p++)
 #define RD16() (p += 2, (uint16_t) p[-2] | ((uint16_t) p[-1] << 8))
 
-void track_frame(mgs_track_t *t)
+/* Commands not decoded by track_frame in mgs_asm.z80: opcode in mgs_cmd,
+ * t->ptr points at its operands. */
+void mgs_command(mgs_track_t *t)
 {
-  uint8_t *p;
-  uint8_t  guard = 255; /* commands per frame: stops empty-loop spins */
-  uint8_t  cmd, n;
+  uint8_t *p   = t->ptr;
+  uint8_t  cmd = mgs_cmd, n;
 
-  p = t->ptr;
-  while (--guard)
+  switch (cmd)
   {
-    if (p >= g.song_end || (cmd = RD8()) == 0xFF)
+  case 0x41: /* tempo + frame table */
+    g.tempo = RD16();
+    load_frame_table(p);
+    p += MGS_TEMPO_TABLE_LEN;
+    break;
+  case 0x42: /* l  (ticks, 0 = 256) */
+    n              = RD8();
+    t->default_len = n ? n : 256;
+    break;
+  case 0x43: /* legacy l (16 bit, frames) */
+    t->default_len = RD16();
+    if (t->default_len == 0) t->default_len = 1;
+    break;
+  case 0x44: /* q */
+    t->q = (uint8_t) (RD8() & 0x0F);
+    break;
+  case 0x45: /* rhythm volume %rrr-vvvv */
+    n = RD8();
+    if (t->rhythm) rhythm_set_volume((uint8_t) (n >> 5), (int16_t) (n & 0x0F), false);
+    break;
+  case 0x46: /* v+ / v- */
+    volume_delta(t, (int8_t) RD8());
+    break;
+  case 0x47:
+  { /* rhythm offset volume %rrrvvvvv */
+    int16_t d;
+    n = RD8();
+    d = (int16_t) (n & 0x1F);
+    if (d & 0x10) d -= 0x20; /* 5-bit two's complement */
+    if (t->rhythm) rhythm_set_volume((uint8_t) (n >> 5), d, true);
+    break;
+  }
+  case 0x48: /* k  PSG/SCC release (frames per step) */
+    t->release = RD8();
+    break;
+  case 0x49: /* @e  attach envelope (PSG/SCC) */
+    n = RD8();
+    if (t->out_ch <= MGS_CH_SCC4) attach_env(t, n);
+    break;
+  case 0x4A: /* /  FM: key off, PSG/SCC: envelope off */
+    if (t->out_ch <= MGS_CH_SCC4)
     {
-      if (t->loop_ptr)
-      { /* '$' loop point */
-        p             = t->loop_ptr;
-        t->loop_depth = 0;
-        t->looped     = true;
-        continue;
-      }
-      stop_track(t); /* end of track */
-      break;
+      attach_env(t, 0xFF); /* driver default: tone, no envelope */
     }
-
-    /* ---- notes and rests ---- */
-    n = (uint8_t) (cmd & 0x0F);
-    if (cmd < 0x40 ? (t->rhythm || n <= 0x0C) : (t->rhythm && cmd >= 0xA0 && cmd <= 0xBF))
+    else
     {
-      uint16_t len;
-      uint8_t  b;
-      /* 0n/1n legacy (frames), 2n/3n modern (ticks); the rhythm track
-       * has xx (legacy), xx ll and A0-BF (default length) */
-      if (t->rhythm ? (cmd >= 0xA0) : (cmd & 0x10))
-      {
-        len = t->default_len;
-      }
-      else if (cmd < 0x20)
-      {
-        len = 0; /* legacy: sum while 0xFF */
-        do
-        {
-          b   = RD8();
-          len = (uint16_t) (len + b);
-        } while (b == 0xFF);
-      }
-      else
-      {
-        b   = RD8();
-        len = b ? b : 256;
-      }
-      if (cmd >= 0x20) len = ticks_to_frames(t, len);
-      if (start_note(t, t->rhythm ? (uint8_t) (cmd & 0x1F) : n, len, *p)) break;
-      continue;
+      track_keyoff(t);
+      t->gate = 0;
     }
+    break;
+  case 0x4B: /* s  HW envelope shape */
+    t->hw_env    = (uint8_t) (RD8() & 0x0F);
+    t->hw_env_on = true;
+    t->volume    = 15; /* driver forces v15 (0x6E5B) */
+    break;
+  case 0x4C: /* m  HW envelope speed */
+    t->hw_env_speed = RD16();
+    break;
+  case 0x4D: /* n  noise frequency */
+    n = (uint8_t) (RD8() & 0x1F);
+    if (t->out_ch <= MGS_CH_PSG2) PSG_1_WRITE(6, n);
+    break;
+  case 0x50: /* \  detune, 8 bit signed */
+    t->detune = (int8_t) RD8();
+    break;
+  case 0x51: /* @\ detune PSG/SCC, 16 bit */
+    t->detune = (int16_t) RD16();
+    break;
+  case 0x52: /* p   (no effect yet) */
+  case 0x53: /* _   (no effect yet) */
+  case 0x5A: /* hf/ho, ko/kf (no effect yet) */
+  case 0x5F: /* @\ FM (no effect yet) */
+  case 0x60: /* @m  (no effect yet) */
+  case 0x61: /* @o  (no effect yet) */
+    p += 1;
+    break;
+  case 0x55: /* @p  (no effect yet) */
+    p += 2;
+    break;
+  case 0x54: /* h   (no effect yet) */
+    p += 4;
+    break;
 
-    switch (cmd)
+  /* ---- loops ---- */
+  case 0x57: /* [ nn ll hh */
+    n = RD8();
+    p += 2; /* offset to ']' - not needed */
+    if (t->loop_depth >= MGS_LOOP_DEPTH) goto fail;
+    t->loops[t->loop_depth].start = p;
+    t->loops[t->loop_depth].count = n; /* 0 = infinite */
+    t->loop_depth++;
+    break;
+
+  case 0x58:
+  { /* | ll hh : exit on last pass */
+    /* Offsets are relative to the address of the operand's high
+     * byte (checked on MGSC output): the target is the ']' itself,
+     * which then drops the loop (count 1 -> 0). */
+    uint16_t off = RD16();
+    if (t->loop_depth && t->loops[t->loop_depth - 1].count == 1) p += (uint16_t) (off - 1);
+    break;
+  }
+
+  case 0x59:
+  { /* ] 00 ll hh */
+    mgs_loop_t *lp;
+    p += 3;                        /* 00 + offset: start is on the stack */
+    if (t->loop_depth == 0) break; /* unbalanced: ignore */
+    lp = &t->loops[t->loop_depth - 1];
+    if (lp->count == 0)
+    { /* infinite */
+      if (t->loop_depth == 1) t->looped = true;
+      p = lp->start;
+    }
+    else if (--lp->count > 0)
     {
-    case 0x40: /* &  tie / slur */
-      t->tie = true;
-      break;
-    case 0x41: /* tempo + frame table */
-      g.tempo = RD16();
-      load_frame_table(p);
-      p += MGS_TEMPO_TABLE_LEN;
-      break;
-    case 0x42: /* l  (ticks, 0 = 256) */
-      n              = RD8();
-      t->default_len = n ? n : 256;
-      break;
-    case 0x43: /* legacy l (16 bit, frames) */
-      t->default_len = RD16();
-      if (t->default_len == 0) t->default_len = 1;
-      break;
-    case 0x44: /* q */
-      t->q = (uint8_t) (RD8() & 0x0F);
-      break;
-    case 0x45: /* rhythm volume %rrr-vvvv */
-      n = RD8();
-      if (t->rhythm) rhythm_set_volume((uint8_t) (n >> 5), (int16_t) (n & 0x0F), false);
-      break;
-    case 0x46: /* v+ / v- */
-      volume_delta(t, (int8_t) RD8());
-      break;
-    case 0x47:
-    { /* rhythm offset volume %rrrvvvvv */
-      int16_t d;
-      n = RD8();
-      d = (int16_t) (n & 0x1F);
-      if (d & 0x10) d -= 0x20; /* 5-bit two's complement */
-      if (t->rhythm) rhythm_set_volume((uint8_t) (n >> 5), d, true);
+      p = lp->start;
+    }
+    else
+    {
+      t->loop_depth--;
+    }
+    break;
+  }
+
+  case 0x5B: /* sf / so */
+    t->hw_env_on = (RD8() != 0);
+    break;
+  case 0x5C:
+  { /* y  raw register write */
+    uint8_t reg = RD8();
+    uint8_t val = RD8();
+    if (t->out_ch <= MGS_CH_PSG2)
+    {
+      psg_raw_write(reg, val);
+    }
+    else if (t->out_ch >= MGS_CH_OPLL0)
+    {
+      OPLL_WRITE(reg, val);
+      if (reg < MGS_OPLL_PATCH_SIZE) g.opll_voice = NULL;
+    }
+    break;
+  }
+  case 0x5D: /* $  loop point */
+    t->loop_ptr = p;
+    break;
+  case 0x63: /* @f  (no operand) */
+  case 0x64: /* hi  (no operand) */
+    break;
+
+  default:
+    if (cmd >= 0x80 && cmd <= 0xBF)
+    { /* @  0..31 */
+      t->patch = (uint8_t) (cmd & 0x1F);
+      if (t->out_ch >= MGS_CH_OPLL0 && !t->rhythm)
+        apply_opll_patch(t->patch); /* FM instrument */
+      else if (t->out_ch <= MGS_CH_SCC4)
+        attach_env(t, t->patch); /* PSG/SCC envelope (+ SCC wave) */
+    }
+    else if ((cmd & 0xF0) == 0xE0)
+    { /* /  PSG mode 0..3 */
+      t->psg_mode = (uint8_t) (cmd & 0x03);
+      if (t->out_ch <= MGS_CH_PSG2) psg_apply_mode((uint8_t) t->out_ch, t->psg_mode);
+    }
+    else
+    {
+    fail: /* unknown opcode / loop overflow */
+      g.bad_cmd = cmd;
+      stop_track(t);
       break;
     }
-    case 0x48: /* k  PSG/SCC release (frames per step) */
-      t->release = RD8();
-      break;
-    case 0x49: /* @e  attach envelope (PSG/SCC) */
-      n = RD8();
-      if (t->out_ch <= MGS_CH_SCC4) attach_env(t, n);
-      break;
-    case 0x4A: /* /  FM: key off, PSG/SCC: envelope off */
-      if (t->out_ch <= MGS_CH_SCC4)
-      {
-        attach_env(t, 0xFF); /* driver default: tone, no envelope */
-      }
-      else
-      {
-        track_keyoff(t);
-        t->gate = 0;
-      }
-      break;
-    case 0x4B: /* s  HW envelope shape */
-      t->hw_env    = (uint8_t) (RD8() & 0x0F);
-      t->hw_env_on = true;
-      t->volume    = 15; /* driver forces v15 (0x6E5B) */
-      break;
-    case 0x4C: /* m  HW envelope speed */
-      t->hw_env_speed = RD16();
-      break;
-    case 0x4D: /* n  noise frequency */
-      n = (uint8_t) (RD8() & 0x1F);
-      if (t->out_ch <= MGS_CH_PSG2) PSG_1_WRITE(6, n);
-      break;
-    case 0x4E: /* >  */
-      if (t->octave < 7) t->octave++;
-      break;
-    case 0x4F: /* <  */
-      if (t->octave > 0) t->octave--;
-      break;
-    case 0x50: /* \  detune, 8 bit signed */
-      t->detune = (int8_t) RD8();
-      break;
-    case 0x51: /* @\ detune PSG/SCC, 16 bit */
-      t->detune = (int16_t) RD16();
-      break;
-    case 0x52: /* p   (no effect yet) */
-    case 0x53: /* _   (no effect yet) */
-    case 0x5A: /* hf/ho, ko/kf (no effect yet) */
-    case 0x5F: /* @\ FM (no effect yet) */
-    case 0x60: /* @m  (no effect yet) */
-    case 0x61: /* @o  (no effect yet) */
-      p += 1;
-      break;
-    case 0x55: /* @p  (no effect yet) */
-      p += 2;
-      break;
-    case 0x54: /* h   (no effect yet) */
-      p += 4;
-      break;
-
-    /* ---- loops ---- */
-    case 0x57: /* [ nn ll hh */
-      n = RD8();
-      p += 2; /* offset to ']' - not needed */
-      if (t->loop_depth >= MGS_LOOP_DEPTH) goto fail;
-      t->loops[t->loop_depth].start = p;
-      t->loops[t->loop_depth].count = n; /* 0 = infinite */
-      t->loop_depth++;
-      break;
-
-    case 0x58:
-    { /* | ll hh : exit on last pass */
-      /* Offsets are relative to the address of the operand's high
-       * byte (checked on MGSC output): the target is the ']' itself,
-       * which then drops the loop (count 1 -> 0). */
-      uint16_t off = RD16();
-      if (t->loop_depth && t->loops[t->loop_depth - 1].count == 1) p += (uint16_t) (off - 1);
-      break;
-    }
-
-    case 0x59:
-    { /* ] 00 ll hh */
-      mgs_loop_t *lp;
-      p += 3;                        /* 00 + offset: start is on the stack */
-      if (t->loop_depth == 0) break; /* unbalanced: ignore */
-      lp = &t->loops[t->loop_depth - 1];
-      if (lp->count == 0)
-      { /* infinite */
-        if (t->loop_depth == 1) t->looped = true;
-        p = lp->start;
-      }
-      else if (--lp->count > 0)
-      {
-        p = lp->start;
-      }
-      else
-      {
-        t->loop_depth--;
-      }
-      break;
-    }
-
-    case 0x5B: /* sf / so */
-      t->hw_env_on = (RD8() != 0);
-      break;
-    case 0x5C:
-    { /* y  raw register write */
-      uint8_t reg = RD8();
-      uint8_t val = RD8();
-      if (t->out_ch <= MGS_CH_PSG2)
-      {
-        psg_raw_write(reg, val);
-      }
-      else if (t->out_ch >= MGS_CH_OPLL0)
-      {
-        OPLL_WRITE(reg, val);
-        if (reg < MGS_OPLL_PATCH_SIZE) g.opll_voice = NULL;
-      }
-      break;
-    }
-    case 0x5D: /* $  loop point */
-      t->loop_ptr = p;
-      break;
-    case 0x63: /* @f  (no operand) */
-    case 0x64: /* hi  (no operand) */
-      break;
-
-    default:
-      if (cmd >= 0x80 && cmd <= 0xBF)
-      { /* @  0..31 */
-        t->patch = (uint8_t) (cmd & 0x1F);
-        if (t->out_ch >= MGS_CH_OPLL0 && !t->rhythm)
-          apply_opll_patch(t->patch); /* FM instrument */
-        else if (t->out_ch <= MGS_CH_SCC4)
-          attach_env(t, t->patch); /* PSG/SCC envelope (+ SCC wave) */
-      }
-      else if ((cmd & 0xF0) == 0xC0)
-      { /* v */
-        t->volume = (uint8_t) (cmd & 0x0F);
-        if (!t->rhythm) t->hw_env_on = false;
-      }
-      else if ((cmd & 0xF0) == 0xD0)
-      { /* o  (n = octave-1) */
-        t->octave = (uint8_t) (n > 7 ? 7 : n);
-      }
-      else if ((cmd & 0xF0) == 0xE0)
-      { /* /  PSG mode 0..3 */
-        t->psg_mode = (uint8_t) (cmd & 0x03);
-        if (t->out_ch <= MGS_CH_PSG2) psg_apply_mode((uint8_t) t->out_ch, t->psg_mode);
-      }
-      else
-      {
-      fail: /* unknown opcode / loop overflow */
-        g.bad_cmd = cmd;
-        stop_track(t);
-        break;
-      }
-      break;
-    }
-    if (!t->active) break;
+    break;
   }
   t->ptr = p;
 }

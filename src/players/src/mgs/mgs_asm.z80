@@ -3,12 +3,33 @@
 ;
         .module mgs_asm
 
-        .globl  _track_frame, _track_keyoff
+        .globl  _mgs_command, _stop_track, _track_keyoff
+        .globl  _apply_opll_patch, _rhythm_keyon, _rhythm_keyoff
+        .globl  _mgs_opll_write, _mgs_scc_wave, _mgs_scc_freq
+        .globl  _mgs_state, _mgs_cmd
         .globl  _psg_apply_mode, _psg_raw_write
         .globl  _mgs_psg_write, _mgs_scc_volume
         .globl  _mgs_ftbl
 
 ; offsets in mgs_track_t, checked at compile time in mgs.c
+T_PTR          = 4
+T_LOOP_PTR     = 6
+T_RHYTHM       = 1
+T_TIE          = 3
+T_NOTE         = 15
+T_OCTAVE       = 16
+T_PATCH        = 18
+T_DETUNE       = 19
+T_DEFAULT_LEN  = 12
+T_LOOP_DEPTH   = 44
+T_HW_ENV       = 40
+T_HW_ENV_SPEED = 42
+G_SONG_END     = 487
+G_OPLL_TAB     = 485
+G_PSG_TAB      = 483
+G_PATCHES      = 115
+G_WAVES        = 179
+G_SCC_WAVE     = 489
 T_ACTIVE     = 0
 T_LOOPED     = 2
 T_STEP       = 8
@@ -40,6 +61,9 @@ T_SIZE       = 63
 tick_count:     .ds 1
 tick_running:   .ds 1
 env_guard:      .ds 1
+tf_guard:       .ds 1
+tf_value:       .ds 2           ; period / F-number
+tf_inst:        .ds 1
 
         .area   _CODE
 
@@ -121,9 +145,7 @@ tick_step_dec:
         ld      T_STEP+1(ix), h
         jr      tick_count_it
 tick_decode:
-        push    ix
-        pop     hl
-        call    _track_frame
+        call    track_frame
         ld      a, T_ACTIVE(ix)
         or      a
         jr      z, tick_next
@@ -468,3 +490,476 @@ gate_none:
 gate_ret:
         pop     ix
         ret
+
+;--------------------------------------------------------------------
+; A = next song byte, t->ptr++   (IX = t, uses HL)
+;--------------------------------------------------------------------
+tf_fetch:
+        ld      l, T_PTR(ix)
+        ld      h, T_PTR+1(ix)
+        ld      a, (hl)
+        inc     hl
+        ld      T_PTR(ix), l
+        ld      T_PTR+1(ix), h
+        ret
+
+;--------------------------------------------------------------------
+; run commands until a note or rest takes time   (IX = t)
+;--------------------------------------------------------------------
+track_frame:
+        ld      a, #255                 ; commands per frame
+        ld      (tf_guard), a
+tf_next:
+        ld      hl, #tf_guard
+        dec     (hl)
+        ret     z
+        ld      l, T_PTR(ix)
+        ld      h, T_PTR+1(ix)
+        ld      de, (#_mgs_state + G_SONG_END)
+        or      a
+        sbc     hl, de
+        jp      nc, tf_end
+        call    tf_fetch
+        cp      #0xFF
+        jr      z, tf_end
+
+        ld      c, a                    ; C = opcode
+        cp      #0x40
+        jr      nc, tf_not_note
+        ld      a, T_RHYTHM(ix)
+        or      a
+        jp      nz, tf_note
+        ld      a, c
+        and     #0x0F
+        cp      #13
+        jp      c, tf_note
+        jp      tf_other
+tf_not_note:
+        cp      #0xC0
+        jr      nc, tf_high
+        cp      #0x40
+        jr      nz, tf_not_tie
+        ld      T_TIE(ix), #1           ; &
+        jr      tf_next
+tf_not_tie:
+        cp      #0x4E
+        jr      nz, tf_not_up
+        ld      a, T_OCTAVE(ix)         ; >
+        cp      #7
+        jr      nc, tf_next
+        inc     T_OCTAVE(ix)
+        jr      tf_next
+tf_not_up:
+        cp      #0x4F
+        jr      nz, tf_not_down
+        ld      a, T_OCTAVE(ix)         ; <
+        or      a
+        jr      z, tf_next
+        dec     T_OCTAVE(ix)
+        jr      tf_next
+tf_not_down:
+        cp      #0xA0
+        jp      c, tf_other
+        ld      a, T_RHYTHM(ix)         ; A0-BF: rhythm, default length
+        or      a
+        jp      z, tf_other
+        jr      tf_note
+tf_high:
+        cp      #0xE0
+        jp      nc, tf_other
+        cp      #0xD0
+        jr      nc, tf_octave
+        and     #0x0F                   ; v
+        ld      T_VOLUME(ix), a
+        ld      a, T_RHYTHM(ix)
+        or      a
+        jp      nz, tf_next
+        ld      T_HW_ENV_ON(ix), #0
+        jp      tf_next
+tf_octave:
+        and     #0x0F                   ; o
+        cp      #8
+        jr      c, tf_octave_set
+        ld      a, #7
+tf_octave_set:
+        ld      T_OCTAVE(ix), a
+        jp      tf_next
+
+tf_end:
+        ld      l, T_LOOP_PTR(ix)
+        ld      h, T_LOOP_PTR+1(ix)
+        ld      a, h
+        or      l
+        jr      z, tf_stop
+        ld      T_PTR(ix), l            ; $ loop point
+        ld      T_PTR+1(ix), h
+        ld      T_LOOP_DEPTH(ix), #0
+        ld      T_LOOPED(ix), #1
+        jp      tf_next
+tf_stop:
+        push    ix
+        pop     hl
+        jp      _stop_track
+
+tf_other:
+        ld      a, c
+        ld      (_mgs_cmd), a
+        push    ix
+        pop     hl
+        call    _mgs_command
+        ld      a, T_ACTIVE(ix)
+        or      a
+        ret     z
+        jp      tf_next
+
+        ; ---- note or rest, C = opcode ----
+tf_note:
+        ld      a, T_RHYTHM(ix)
+        or      a
+        jr      z, tf_len_tone
+        ld      a, c
+        cp      #0xA0
+        jr      nc, tf_len_default
+        jr      tf_len_operand
+tf_len_tone:
+        bit     4, c
+        jr      nz, tf_len_default
+tf_len_operand:
+        ld      a, c
+        cp      #0x20
+        jr      c, tf_len_legacy
+        call    tf_fetch
+        ld      e, a
+        ld      d, #0
+        or      a
+        jr      nz, tf_len_done
+        inc     d                       ; 0 = 256
+        jr      tf_len_done
+tf_len_default:
+        ld      e, T_DEFAULT_LEN(ix)
+        ld      d, T_DEFAULT_LEN+1(ix)
+        jr      tf_len_done
+tf_len_legacy:
+        ld      de, #0                  ; sum while 0xFF
+tf_len_sum:
+        call    tf_fetch
+        ld      b, a
+        add     a, e
+        ld      e, a
+        jr      nc, tf_len_more
+        inc     d
+tf_len_more:
+        inc     b
+        jr      z, tf_len_sum
+tf_len_done:
+        ld      a, c
+        cp      #0x20
+        jr      c, tf_start
+        push    bc
+        push    ix
+        pop     hl
+        call    _ticks_to_frames
+        pop     bc
+
+tf_start:                               ; DE = frames, C = opcode
+        ld      T_STEP(ix), e
+        ld      T_STEP+1(ix), d
+        ld      l, T_PTR(ix)
+        ld      h, T_PTR+1(ix)
+        ld      a, (hl)
+        cp      #0x40                   ; slurred: no gate
+        jr      nz, tf_gate
+        ld      de, #0
+        jr      tf_gate_set
+tf_gate:
+        push    bc
+        push    ix
+        pop     hl
+        call    _calc_gate
+        pop     bc
+tf_gate_set:
+        ld      T_GATE(ix), e
+        ld      T_GATE+1(ix), d
+
+        ld      a, T_RHYTHM(ix)
+        or      a
+        jr      z, tf_tone
+        ld      a, c
+        and     #0x1F
+        jr      z, tf_drum_off
+        call    _rhythm_keyon
+        jr      tf_started
+tf_drum_off:
+        call    _rhythm_keyoff
+        jr      tf_started
+tf_tone:
+        ld      a, c
+        and     #0x0F
+        ld      T_NOTE(ix), a
+        cp      #12
+        jr      c, tf_keyon
+        push    ix
+        pop     hl
+        call    _track_keyoff
+        jr      tf_started
+tf_keyon:
+        call    keyon
+tf_started:
+        ld      T_TIE(ix), #0
+        ld      a, T_STEP(ix)
+        or      T_STEP+1(ix)
+        ret     nz
+        jp      tf_next
+
+;--------------------------------------------------------------------
+; DE = table[t->note], HL = table pointer on entry   (IX = t)
+;--------------------------------------------------------------------
+note_value:
+        ld      e, T_NOTE(ix)
+        ld      d, #0
+        add     hl, de
+        add     hl, de
+        ld      e, (hl)
+        inc     hl
+        ld      d, (hl)
+        ret
+
+keyon:
+        ld      a, T_OUT_CH(ix)
+        cp      #8
+        jp      nc, keyon_opll
+
+;--------------------------------------------------------------------
+; PSG / SCC key-on
+;--------------------------------------------------------------------
+        ld      hl, (#_mgs_state + G_PSG_TAB)
+        call    note_value
+        ld      l, T_DETUNE(ix)
+        ld      h, T_DETUNE+1(ix)
+        add     hl, de
+        bit     7, h
+        jr      nz, per_min
+        ld      a, h
+        or      l
+        jr      nz, per_shift
+per_min:
+        ld      hl, #1
+per_shift:
+        ld      a, T_OCTAVE(ix)
+        or      a
+        jr      z, per_done
+        ld      b, a
+per_loop:
+        ld      a, h
+        or      a
+        jr      nz, per_half
+        ld      a, l
+        cp      #2
+        jr      c, per_done
+per_half:
+        srl     h
+        rr      l
+        djnz    per_loop
+per_done:
+        ld      (tf_value), hl
+        ld      a, T_OUT_CH(ix)
+        cp      #3
+        jp      nc, keyon_scc
+
+        ld      a, h
+        cp      #0x10
+        jr      c, psg_per_ok
+        ld      hl, #0x0FFF
+        ld      (tf_value), hl
+psg_per_ok:
+        ld      l, T_PSG_MODE(ix)
+        ld      a, T_OUT_CH(ix)
+        call    _psg_apply_mode
+        ld      a, (tf_value)
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        add     a, a
+        call    _mgs_psg_write
+        ld      a, (tf_value+1)
+        and     #0x0F
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        add     a, a
+        inc     a
+        call    _mgs_psg_write
+
+        ld      a, T_HW_ENV_ON(ix)
+        or      a
+        jp      z, keyon_volume
+        ld      a, T_HW_ENV(ix)
+        cp      #0xFF
+        jp      z, keyon_volume
+        ld      l, #0x10                ; use the hardware envelope
+        ld      a, T_OUT_CH(ix)
+        add     a, #8
+        call    _mgs_psg_write
+        ld      l, T_HW_ENV_SPEED(ix)
+        ld      a, #11
+        call    _mgs_psg_write
+        ld      l, T_HW_ENV_SPEED+1(ix)
+        ld      a, #12
+        call    _mgs_psg_write
+        ld      a, T_TIE(ix)
+        or      a
+        jr      nz, hw_no_restart
+        ld      a, T_HW_ENV(ix)
+        and     #0x0F
+        ld      l, a
+        ld      a, #13
+        call    _mgs_psg_write
+hw_no_restart:
+        ld      T_OUT_VOL(ix), #0xFF
+        jp      keyon_done
+
+keyon_scc:
+        ld      a, T_TIE(ix)
+        or      a
+        jr      nz, scc_freq
+        ld      a, T_PATCH(ix)
+        cp      #32
+        jr      nc, scc_freq
+        ld      l, a
+        ld      h, #0
+        add     hl, hl
+        ld      de, #_mgs_state + G_WAVES
+        add     hl, de
+        ld      e, (hl)
+        inc     hl
+        ld      d, (hl)                 ; DE = waveform
+        ld      a, d
+        or      e
+        jr      z, scc_freq
+        ld      a, T_OUT_CH(ix)
+        sub     #3
+        ld      c, a                    ; C = SCC channel
+        ld      l, a
+        ld      h, #0
+        add     hl, hl
+        ld      a, c
+        ld      bc, #_mgs_state + G_SCC_WAVE
+        add     hl, bc
+        ld      c, a
+        ld      a, (hl)
+        cp      e
+        jr      nz, scc_load
+        inc     hl
+        ld      a, (hl)
+        dec     hl
+        cp      d
+        jr      z, scc_freq             ; already loaded
+scc_load:
+        ld      (hl), e
+        inc     hl
+        ld      (hl), d
+        ld      a, c
+        cp      #3
+        jr      c, scc_upload
+        xor     #7                      ; 4th/5th share wave RAM
+        ld      l, a
+        ld      h, #0
+        add     hl, hl
+        ld      a, c
+        ld      bc, #_mgs_state + G_SCC_WAVE
+        add     hl, bc
+        ld      c, a
+        ld      (hl), #0
+        inc     hl
+        ld      (hl), #0
+scc_upload:
+        ld      a, c
+        call    _mgs_scc_wave
+scc_freq:
+        ld      de, (tf_value)
+        ld      a, T_OUT_CH(ix)
+        sub     #3
+        call    _mgs_scc_freq
+
+keyon_volume:
+        ld      a, T_ENV_PTR(ix)
+        or      T_ENV_PTR+1(ix)
+        jr      z, keyon_plain
+        ld      a, T_TIE(ix)
+        or      a
+        jr      nz, keyon_done
+        ld      T_ENV_POS(ix), a        ; restart: volume follows next frame
+        ld      T_ENV_SLOPE(ix), a
+        ld      T_ENV_VOL(ix), a
+        ld      T_ENV_WAIT(ix), #1
+        jr      keyon_done
+keyon_plain:
+        ld      a, T_VOLUME(ix)
+        and     #0x0F
+        call    set_volume
+keyon_done:
+        ld      a, T_TIE(ix)
+        or      a
+        ret     nz
+        ld      T_KEYED_OFF(ix), a
+        ret
+
+;--------------------------------------------------------------------
+; OPLL key-on
+;--------------------------------------------------------------------
+keyon_opll:
+        ld      hl, (#_mgs_state + G_OPLL_TAB)
+        call    note_value
+        ld      (tf_value), de
+        ld      a, T_PATCH(ix)
+        and     #0x0F
+        ld      (tf_inst), a
+        ld      a, T_PATCH(ix)
+        cp      #32
+        jr      nc, opll_regs
+        ld      l, a
+        ld      h, #0
+        add     hl, hl
+        ld      de, #_mgs_state + G_PATCHES
+        add     hl, de
+        ld      a, (hl)
+        inc     hl
+        or      (hl)
+        jr      z, opll_regs
+        xor     a                       ; custom voice = instrument 0
+        ld      (tf_inst), a
+        ld      a, T_TIE(ix)
+        or      a
+        jr      nz, opll_regs
+        ld      a, T_PATCH(ix)
+        call    _apply_opll_patch
+opll_regs:
+        ld      a, (tf_value)
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        add     a, #0x10 - 8
+        call    _mgs_opll_write
+        ld      a, T_OCTAVE(ix)
+        and     #7
+        add     a, a
+        ld      l, a
+        ld      a, (tf_value+1)
+        and     #1
+        or      l
+        or      #0x10
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        add     a, #0x20 - 8
+        call    _mgs_opll_write
+        ld      a, T_VOLUME(ix)
+        and     #0x0F
+        xor     #0x0F
+        ld      l, a
+        ld      a, (tf_inst)
+        add     a, a
+        add     a, a
+        add     a, a
+        add     a, a
+        or      l
+        ld      l, a
+        ld      a, T_OUT_CH(ix)
+        add     a, #0x30 - 8
+        jp      _mgs_opll_write
