@@ -37,7 +37,8 @@ $(OUTPUT)/%.PLY: | $(PLAYER_DISK)
 	@mkdir -p $(OUTPUT)
 	@echo "$@:"
 	@$(HEX2BIN) -e ply $(OUTPUT)/$(call lower,$*).ihx
-	@mv $(OUTPUT)/$(call lower,$*).ply $(OUTPUT)/$(call upper,$*).PLY
+	@mv $(OUTPUT)/$(call lower,$*).ply $(OUTPUT)/$(call lower,$*).tmp
+	@mv $(OUTPUT)/$(call lower,$*).tmp $(OUTPUT)/$(call upper,$*).PLY
 	@cp $(OUTPUT)/$(call upper,$*).PLY $(PLAYER_DISK)/$(call upper,$*).PLY
 
 $(PLAYER_DISK):
