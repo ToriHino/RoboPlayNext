@@ -1,6 +1,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -11,11 +13,11 @@
    cross its whole range in that time, i.e. 255 / (ticks per ramp) per tick  =  K / EP. */
 #define PSG_ENV_K ((uint16_t) (1782800UL / VIS_TICK_HZ))
 
-static uint8_t  psg_amp[2][3]; /* regs 8..10 & 0x1F  (bit 4 = envelope mode) */
+static uint8_t  psg_amp[2][4]; /* regs 8..10 & 0x1F (bit 4 = envelope mode); stride padded 3 -> 4 */
 static uint8_t  psg_mix[2];    /* reg 7: bit n = tone n off, bit n+3 = noise n off */
 static uint16_t psg_ep[2];     /* regs 11/12: envelope period */
 static uint8_t  psg_shape[2];  /* reg 13 & 0x0F */
-static uint8_t  psg_run[2][3]; /* envelope already started for this channel */
+static uint8_t  psg_run[2][4]; /* envelope already started; same padding, channel 3 unused */
 
 /* envelope shapes that end silent: 0..7 (C=0), 9 and 15.  Others repeat (8,10,12,14) or end at max
  * (11,13) */
@@ -107,13 +109,9 @@ void vis_psg(uint8_t chip, uint8_t reg, uint8_t val)
 
 void vis_psg_reset(void) /* call from vis_hook_reset() */
 {
-  uint8_t c, i;
-  for (c = 0; c < 2; c++)
-  {
-    psg_mix[c]   = 0xFF;
-    psg_ep[c]    = 0;
-    psg_shape[c] = 0;
-    for (i = 0; i < 3; i++)
-      psg_amp[c][i] = psg_run[c][i] = 0;
-  }
+  memset(psg_amp, 0, sizeof psg_amp);
+  memset(psg_run, 0, sizeof psg_run);
+  memset(psg_ep, 0, sizeof psg_ep);
+  memset(psg_shape, 0, sizeof psg_shape);
+  psg_mix[0] = psg_mix[1] = 0xFF;
 }

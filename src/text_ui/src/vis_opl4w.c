@@ -1,6 +1,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -78,9 +80,9 @@ void vis_opl4w(uint8_t reg, uint8_t val)
 
 void vis_opl4w_reset(void) /* call from vis_hook_reset() */
 {
-  uint8_t i;
-  for (i = 0; i < 24; i++)
-    opl4_fl[i] = opl4_oh[i] = opl4_tl[i] = opl4_key[i] = 0;
-  for (i = 0; i < 24; i++)
-    opl4_anchor[i] = 0;
+  memset(opl4_fl, 0, sizeof opl4_fl);
+  memset(opl4_oh, 0, sizeof opl4_oh);
+  memset(opl4_tl, 0, sizeof opl4_tl);
+  memset(opl4_key, 0, sizeof opl4_key);
+  memset(opl4_anchor, 0, sizeof opl4_anchor);
 }

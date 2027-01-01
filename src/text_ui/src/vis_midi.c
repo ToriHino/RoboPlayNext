@@ -1,5 +1,7 @@
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -62,10 +64,7 @@ void vis_midi(uint8_t b)
 
 void vis_midi_reset(void)
 {
-  for (uint8_t i = 0; i < 16; i++)
-  {
-    midi_cnt[i] = 0;
-    midi_vol[i] = 100;
-  }
+  memset(midi_cnt, 0, sizeof midi_cnt);
+  memset(midi_vol, 100, sizeof midi_vol);
   st = d1 = have = sysex = 0;
 }

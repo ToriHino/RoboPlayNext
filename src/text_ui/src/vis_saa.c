@@ -2,6 +2,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -102,10 +104,9 @@ void vis_saa(uint8_t reg, uint8_t val)
 
 void vis_saa_reset(void) /* called from vis_hook_reset() */
 {
-  uint8_t i;
+  memset(saa_amp, 0, sizeof saa_amp);
+  memset(saa_env, 0, sizeof saa_env);
+  memset(saa_run, 0, sizeof saa_run);
   saa_tone = saa_noise = 0;
   saa_ena              = 1; /* SoundStar reset leaves its single chip enabled */
-  saa_env[0] = saa_env[1] = saa_run[0] = saa_run[1] = 0;
-  for (i = 0; i < 6; i++)
-    saa_amp[i] = 0;
 }

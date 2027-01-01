@@ -2,15 +2,19 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
 #define VIS_NOTE_SHIFT                                                                             \
   5 /* retrigger when the F-number moved by more than 1/32 (~half a semitone) */
 
-static uint8_t  opl_tl[2][0x16];  /* shadow of regs 0x40..0x55 */
-static uint8_t  opl_fn[2][9];     /* F-number low byte, regs A0..A8 */
-static uint8_t  opl_key[2][9];    /* previous key-on bit */
+/* Stride padded to a power of two so SDCC indexes with shifts, not a multiply.
+ * Logical sizes: TL offsets 0x00..0x15, nine F-numbers / key bits. */
+static uint8_t  opl_tl[2][32];    /* shadow of regs 0x40..0x55 */
+static uint8_t  opl_fn[2][16];    /* F-number low byte, regs A0..A8 */
+static uint8_t  opl_key[2][16];   /* previous key-on bit */
 static uint16_t opl_anchor[2][9]; /* pitch (block<<10 | fnum) at the last trigger */
 static uint8_t  opl_rhy;          /* previous rhythm bits (BD & 0x1F, 0 if rhythm off) */
 
@@ -88,14 +92,9 @@ void vis_opl(uint8_t array, uint8_t reg, uint8_t val)
 
 void vis_opl_reset(void)
 {
-  uint8_t i;
-  for (i = 0; i < sizeof opl_tl; i++)
-    ((uint8_t *) opl_tl)[i] = 0;
-  for (i = 0; i < sizeof opl_fn; i++)
-    ((uint8_t *) opl_fn)[i] = 0;
-  for (i = 0; i < sizeof opl_key; i++)
-    ((uint8_t *) opl_key)[i] = 0;
-  for (i = 0; i < sizeof opl_anchor / 2; i++)
-    ((uint16_t *) opl_anchor)[i] = 0;
+  memset(opl_tl, 0, sizeof opl_tl);
+  memset(opl_fn, 0, sizeof opl_fn);
+  memset(opl_key, 0, sizeof opl_key);
+  memset(opl_anchor, 0, sizeof opl_anchor);
   opl_rhy = 0;
 }

@@ -17,34 +17,54 @@
 #include <stdint.h>
 #include "vis_log.h"
 
-/* ---- register filters: 1 if the hook looks at (chip, reg) ---- */
+/* ---- register filters: 1 if the hook looks at (chip, reg) ----
+ * IN_RANGE is the form SDCC turns into SUB / CP.  Each argument is evaluated
+ * once.  A leading lower bound is kept where most writes sit below the first
+ * register the bars care about, so that reject stays a single compare.
+ * PSG and MIDI are already one compare; a range test would be longer.
+ */
+#define IN_RANGE(v, lo, hi)                                                                        \
+  ((uint8_t) ((uint8_t) (v) - (uint8_t) (lo)) <= (uint8_t) ((hi) - (lo)))
+
 #define VIS_F_OPL0(r)                                                                              \
-  ((r) >= 0x40 &&                                                                                  \
-   ((r) <= 0x55 || ((r) >= 0xA0 && (r) <= 0xA8) || ((r) >= 0xB0 && (r) <= 0xB8) || (r) == 0xBD))
+  (IN_RANGE(r, 0x40, 0x55) ||                                                                      \
+   ((uint8_t) (r) >= 0xA0 &&                                                                       \
+    (IN_RANGE(r, 0xA0, 0xA8) || IN_RANGE(r, 0xB0, 0xB8) || (uint8_t) (r) == 0xBD)))
 
 #define VIS_F_OPL1(r)                                                                              \
-  ((r) >= 0x40 && ((r) <= 0x55 || ((r) >= 0xA0 && (r) <= 0xA8) || ((r) >= 0xB0 && (r) <= 0xB8)))
-#define VIS_F_OPM(r) ((r) == 0x08 || ((r) >= 0x20 && (r) <= 0x2F) || ((r) >= 0x60 && (r) <= 0x7F))
+  (IN_RANGE(r, 0x40, 0x55) ||                                                                      \
+   ((uint8_t) (r) >= 0xA0 && (IN_RANGE(r, 0xA0, 0xA8) || IN_RANGE(r, 0xB0, 0xB8))))
+
+#define VIS_F_OPM(r)                                                                               \
+  ((uint8_t) (r) >= 0x08 &&                                                                        \
+   (IN_RANGE(r, 0x60, 0x7F) || IN_RANGE(r, 0x20, 0x2F) || (uint8_t) (r) == 0x08))
+
 #define VIS_F_OPLL(r)                                                                              \
-  ((r) == 0x0E || ((r) >= 0x10 && (r) <= 0x18) || ((r) >= 0x20 && (r) <= 0x28) ||                  \
-   ((r) >= 0x30 && (r) <= 0x38))
-#define VIS_F_SCC(r)   ((r) >= 0x8A && (r) < 0xA0 && ((r) & 0x0F) >= 0x0A) /* 0x9800 page */
-#define VIS_F_SCCP(r)  ((r) >= 0xAA && (r) < 0xC0 && ((r) & 0x0F) >= 0x0A) /* SCC+ 0xB800 page */
-#define VIS_F_PSG(r)   ((r) >= 7)
-#define VIS_F_OPL4W(r) ((r) >= 0x20 && (r) < 0x80)
+  ((uint8_t) (r) >= 0x0E && (IN_RANGE(r, 0x10, 0x18) || IN_RANGE(r, 0x20, 0x28) ||                 \
+                             IN_RANGE(r, 0x30, 0x38) || (uint8_t) (r) == 0x0E))
+
+#define VIS_F_SCC(r)                                                                               \
+  ((uint8_t) (r) >= 0x8A && (IN_RANGE(r, 0x8A, 0x8F) || IN_RANGE(r, 0x9A, 0x9F))) /* 0x9800 page */
+#define VIS_F_SCCP(r)                                                                              \
+  ((uint8_t) (r) >= 0xAA && (IN_RANGE(r, 0xAA, 0xAF) || IN_RANGE(r, 0xBA, 0xBF))) /* SCC+ 0xB800 */
+#define VIS_F_PSG(r)   ((uint8_t) (r) >= 7)
+#define VIS_F_OPL4W(r) (IN_RANGE(r, 0x20, 0x7F))
 #define VIS_F_SAA(r)                                                                               \
-  ((r) < 6 || (r) == 0x14 || (r) == 0x15 || (r) == 0x18 || (r) == 0x19 || (r) == 0x1C)
-#define VIS_F_ADPCM(r) ((r) == 0x07)
+  (IN_RANGE(r, 0x00, 0x05) || IN_RANGE(r, 0x14, 0x15) || IN_RANGE(r, 0x18, 0x19) ||                \
+   (uint8_t) (r) == 0x1C)
+#define VIS_F_ADPCM(r) ((uint8_t) (r) == 0x07)
 /* SID players write all 25 registers every frame; both SID banks share the same register filter. */
 #define VIS_F_SID(r)                                                                               \
-  (((r) <= 0x18 && g_vis_f_sid_tab[(r)]) ||                                                        \
-   ((r) >= 0x20 && (r) <= 0x38 && g_vis_f_sid_tab[(r) - 0x20]))
-#define VIS_F_MIDI(b) ((b) < 0xF8)
+  (((uint8_t) (r) <= 0x18 && g_vis_f_sid_tab[(uint8_t) (r)]) ||                                    \
+   (IN_RANGE(r, 0x20, 0x38) && g_vis_f_sid_tab[(uint8_t) (r) - 0x20]))
+#define VIS_F_MIDI(b) ((uint8_t) (b) < 0xF8)
 #define VIS_F_OPNA0(r)                                                                             \
-  (((r) >= 0x07 && (r) <= 0x0A) || (r) == 0x10 || ((r) >= 0x18 && (r) <= 0x1D) || (r) == 0x28 ||   \
-   ((r) >= 0x40 && (r) <= 0x4E) || ((r) >= 0xB0 && (r) <= 0xB2))
+  ((uint8_t) (r) >= 0x07 &&                                                                        \
+   (IN_RANGE(r, 0x40, 0x4E) || IN_RANGE(r, 0xB0, 0xB2) || IN_RANGE(r, 0x07, 0x0A) ||               \
+    IN_RANGE(r, 0x18, 0x1D) || (uint8_t) (r) == 0x10 || (uint8_t) (r) == 0x28))
 #define VIS_F_OPNA1(r)                                                                             \
-  ((r) == 0x00 || (r) == 0x0B || ((r) >= 0x40 && (r) <= 0x4E) || ((r) >= 0xB0 && (r) <= 0xB2))
+  (IN_RANGE(r, 0x40, 0x4E) || IN_RANGE(r, 0xB0, 0xB2) || (uint8_t) (r) == 0x00 ||                  \
+   (uint8_t) (r) == 0x0B)
 
 /* ---- the hooks (page 1) ---- */
 void vis_opl(uint8_t array, uint8_t reg, uint8_t val); /* OPL2/OPL3/OPL4 FM, array 0 or 1 */

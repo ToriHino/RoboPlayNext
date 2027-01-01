@@ -7,6 +7,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -27,12 +29,13 @@ static const uint8_t sid_rate[16] = {
     SID_RATE(204),  SID_RATE(240),  SID_RATE(300),   SID_RATE(750),  SID_RATE(1500), SID_RATE(2400),
     SID_RATE(3000), SID_RATE(9000), SID_RATE(15000), SID_RATE(24000)};
 
-static uint8_t sid_ctrl[2][3]; /* control registers 0x04, 0x0B, 0x12 */
-static uint8_t sid_ad[2][3];   /* attack / decay  0x05, 0x0C, 0x13 */
-static uint8_t sid_sr[2][3];   /* sustain / release 0x06, 0x0D, 0x14 */
+/* Stride padded 3 -> 4 so the voice index is a shift. Voice 3 is unused. */
+static uint8_t sid_ctrl[2][4]; /* control registers 0x04, 0x0B, 0x12 */
+static uint8_t sid_ad[2][4];   /* attack / decay  0x05, 0x0C, 0x13 */
+static uint8_t sid_sr[2][4];   /* sustain / release 0x06, 0x0D, 0x14 */
 static uint8_t
-    sid_on[2][3]; /* voice currently sounding (gate on, waveform selected, not test, not muted) */
-static uint8_t sid_peak[2][3]; /* bar level at gate-on, scales the fall rates */
+    sid_on[2][4]; /* voice currently sounding (gate on, waveform selected, not test, not muted) */
+static uint8_t sid_peak[2][4]; /* bar level at gate-on, scales the fall rates */
 static uint8_t sid_route[2];   /* 0x17: filter routing (bit 2 = voice 3) */
 static uint8_t sid_mode[2];    /* 0x18: bit 7 = voice 3 off, bits 3..0 = master volume */
 
@@ -127,13 +130,13 @@ void vis_sid(uint8_t reg, uint8_t val)
 
 void vis_sid_reset(void) /* called from vis_hook_reset() */
 {
-  uint8_t bank, i;
+  uint8_t bank;
+  memset(sid_ctrl, 0, sizeof sid_ctrl);
+  memset(sid_ad, 0, sizeof sid_ad);
+  memset(sid_sr, 0, sizeof sid_sr);
+  memset(sid_on, 0, sizeof sid_on);
+  memset(sid_peak, 0, sizeof sid_peak);
   for (bank = 0; bank < 2; bank++)
-  {
-    for (i = 0; i < 3; i++)
-      sid_ctrl[bank][i] = sid_ad[bank][i] = sid_sr[bank][i] = sid_on[bank][i] = sid_peak[bank][i] =
-          0;
     sid_route[bank] = sid_mode[bank] =
         0; /* volume 0 until the tune sets it, as after a chip reset */
-  }
 }

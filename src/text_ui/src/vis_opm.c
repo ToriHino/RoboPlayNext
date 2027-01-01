@@ -1,6 +1,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -88,9 +90,9 @@ void vis_opm(uint8_t reg, uint8_t val)
 
 void vis_opm_reset(void) /* call from vis_hook_reset() */
 {
-  uint8_t i;
-  for (i = 0; i < 32; i++)
-    opm_tl[i] = 0;
-  for (i = 0; i < 8; i++)
-    opm_alg[i] = opm_kc[i] = opm_key[i] = opm_anchor[i] = 0;
+  memset(opm_tl, 0, sizeof opm_tl);
+  memset(opm_alg, 0, sizeof opm_alg);
+  memset(opm_kc, 0, sizeof opm_kc);
+  memset(opm_key, 0, sizeof opm_key);
+  memset(opm_anchor, 0, sizeof opm_anchor);
 }

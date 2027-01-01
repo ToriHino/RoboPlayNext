@@ -7,6 +7,7 @@
 #pragma codeseg CODE_PAGE_1
 
 #include <stdint.h>
+#include <string.h>
 
 #include "visualizer.h"
 #include "vis_hooks.h"
@@ -30,21 +31,12 @@ static const uint8_t carrier_mask[8] = {8, 8, 8, 8, 12, 14, 14, 15};
 
 void vis_opna_reset(void)
 {
-  uint8_t c, s;
-
-  for (c = 0; c < 6; c++)
-  {
-    for (s = 0; s < 4; s++)
-      fm_tl[c][s] = 0x7F;
-    fm_alg[c]    = 0;
-    fm_on[c]     = 0;
-    rhy_level[c] = 0;
-  }
-  for (c = 0; c < 3; c++)
-  {
-    ssg_vol[c]  = 0;
-    ssg_last[c] = 0;
-  }
+  memset(fm_tl, 0x7F, sizeof fm_tl);
+  memset(fm_alg, 0, sizeof fm_alg);
+  memset(fm_on, 0, sizeof fm_on);
+  memset(rhy_level, 0, sizeof rhy_level);
+  memset(ssg_vol, 0, sizeof ssg_vol);
+  memset(ssg_last, 0, sizeof ssg_last);
   ssg_mix   = 0xFF;
   pcm_level = 0;
 }

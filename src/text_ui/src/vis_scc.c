@@ -1,6 +1,8 @@
 
 #pragma codeseg CODE_PAGE_1
 
+#include <string.h>
+
 #include "visualizer.h"
 #include "vis_hooks.h"
 
@@ -47,8 +49,6 @@ void vis_scc(uint8_t reg, uint8_t val)
 
 void vis_scc_reset(void) /* call from vis_hook_reset() */
 {
-  uint8_t i;
-  for (i = 0; i < 5; i++)
-    scc_vol[i] = 0;
+  memset(scc_vol, 0, sizeof scc_vol);
   scc_en = 0x1F;
 }
