@@ -228,6 +228,8 @@ bool load(const char *file_name)
 
   g_player_interface->file_close();
 
+  prepare_track_order();
+
   return true;
 }
 
@@ -274,6 +276,12 @@ void rewind(const uint8_t subsong)
 
     g_last_events[i].carrier_volume   = 0;
     g_last_events[i].modulator_volume = 0;
+
+    g_last_events[i].tens         = 0;
+    g_last_events[i].ones         = 0;
+    g_last_events[i].index        = i;
+    g_last_events[i].op           = OPL_OPERATOR_OFFSET[i];
+    g_last_events[i].levels_known = false;
   }
 }
 
@@ -288,8 +296,6 @@ bool update(void)
 {
   if (g_speed == 0) g_speed = DEFAULT_SPEED;
 
-  if (g_refresh <= 0.0f) g_refresh = DEFAULT_REFRESH;
-
   if (g_delay == 0) g_delay = g_speed;
 
   g_delay--;
@@ -300,11 +306,36 @@ bool update(void)
   }
   else
   {
-    /* Segment lookup and pattern addressing is done in channel_next_event() */
-    for (uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
+    const uint16_t *order      = g_track_order[g_amd_header.patterns[g_position]];
+    const uint16_t  row_offset = (uint8_t) g_row * (NUMBER_OF_CHANNELS * EVENT_SIZE);
+    uint8_t         active     = 0xFF; /* only switch segments when needed */
+    AMD_LAST_EVENT *c          = g_last_events;
+
+    for (uint8_t i = NUMBER_OF_CHANNELS; i; i--, c++)
     {
-      channel_next_event(i);
-      channel_update(i);
+      const uint16_t track   = *order++; /* pattern number << 8 | column offset */
+      const uint8_t  pattern = track >> 8;
+      const uint8_t  segment = g_pattern_segment[pattern];
+
+      if (segment != active)
+      {
+        active = segment;
+        g_player_interface->memory_activate_segment(g_segments[segment].allocated_segment);
+      }
+
+      const uint8_t *event =
+          (const uint8_t *) (g_pattern_address[pattern] + row_offset + (uint8_t) track);
+      const uint8_t data_1 = event[0];
+      const uint8_t data_2 = event[1];
+      const uint8_t data_3 = event[2];
+
+      g_current_event.pitch      = data_3 >> 4;
+      g_current_event.octave     = (data_3 & 0x0e) >> 1;
+      g_current_event.instrument = (data_2 >> 4) + ((data_3 & 1) << 4);
+      g_current_event.command    = data_2 & 0x0f;
+      g_current_event.parameters = data_1 & 0x7f;
+
+      channel_update(c);
     }
 
     g_delay = g_speed;
@@ -355,64 +386,89 @@ static uint8_t read_byte(void)
   return s_read_buffer[s_read_pos++];
 }
 
-void channel_next_event(const uint8_t channel)
+/* Replace the track numbers in g_track_order by (pattern number << 8 | column
+ * offset) and note where each pattern is, so playback needs no divisions. */
+static void prepare_track_order(void)
 {
-  uint16_t track_position = g_track_order[g_amd_header.patterns[g_position]][channel];
+  uint8_t  segment = 0, in_segment = 0;
+  uint16_t address = SONG_BASE_ADDRESS;
 
-  uint8_t pattern_nr    = track_position / NUMBER_OF_CHANNELS;
-  uint8_t track_channel = track_position % NUMBER_OF_CHANNELS;
+  for (uint8_t p = 0; p < NUMBER_OF_PATTERNS; p++)
+  {
+    g_pattern_segment[p] = segment;
+    g_pattern_address[p] = address;
 
-  uint8_t segment = pattern_nr / PATTERNS_PER_SEGMENT;
-  g_player_interface->memory_activate_segment(g_segments[segment].allocated_segment);
+    address += sizeof(AMD_PATTERN);
+    if (++in_segment == PATTERNS_PER_SEGMENT)
+    {
+      in_segment = 0;
+      address    = SONG_BASE_ADDRESS;
+      segment++;
+    }
+  }
 
-  AMD_PATTERN *pattern = (AMD_PATTERN *) (SONG_BASE_ADDRESS + (pattern_nr % PATTERNS_PER_SEGMENT) *
-                                                                  sizeof(AMD_PATTERN));
-  AMD_EVENT   *event   = &pattern->lines[g_row][track_channel];
-
-  g_current_event.pitch      = event->data_3 >> 4;
-  g_current_event.octave     = (event->data_3 & 0x0e) >> 1;
-  g_current_event.instrument = (event->data_2 >> 4) + ((event->data_3 & 1) << 4);
-  g_current_event.command    = event->data_2 & 0x0f;
-  g_current_event.parameters = event->data_1 & 0x7f;
+  uint16_t *order = &g_track_order[0][0];
+  for (uint16_t n = NUMBER_OF_PATTERNS * NUMBER_OF_CHANNELS; n; n--, order++)
+  {
+    const uint16_t track = *order;
+    *order               = (uint16_t) ((track / NUMBER_OF_CHANNELS) << 8) |
+                           (uint8_t) ((track % NUMBER_OF_CHANNELS) * EVENT_SIZE);
+  }
 }
 
-void channel_update(const uint8_t channel)
+static void channel_update(AMD_LAST_EVENT *c)
 {
+  const uint8_t command    = g_current_event.command;
+  const uint8_t parameters = g_current_event.parameters;
+  const bool    note       = g_current_event.pitch && command != CMD_PORTAMENTO;
+
   /* Instrument change? */
   if (g_current_event.instrument)
   {
-    g_last_events[channel].instrument = g_current_event.instrument;
-    g_last_events[channel].volume     = 0x3f;
+    c->instrument = g_current_event.instrument;
+    c->volume     = 0x3f;
+    c->data       = g_amd_header.instruments[c->instrument - 1].data;
   }
 
   /* Pitch change? */
-  if (g_current_event.pitch && g_current_event.command != CMD_PORTAMENTO)
+  if (note)
   {
-    g_last_events[channel].pitch  = g_current_event.pitch;
-    g_last_events[channel].octave = g_current_event.octave;
-
-    g_last_events[channel].frequency = get_frequency(g_current_event.pitch, g_current_event.octave);
+    c->pitch     = g_current_event.pitch;
+    c->octave    = g_current_event.octave;
+    c->frequency = get_frequency(c->pitch, c->octave);
   }
   else
-    channel_set_volume(channel);
+    channel_set_volume(c);
 
   /* Check the FX */
-  g_last_events[channel].command    = g_current_event.command;
-  g_last_events[channel].parameters = g_current_event.parameters;
+  c->command = command;
+  if (parameters != c->parameters)
+  {
+    uint8_t rest = parameters, tens = 0;
+    while (rest >= 10)
+    {
+      rest -= 10;
+      tens++;
+    }
+    c->parameters = parameters;
+    c->tens       = tens;
+    c->ones       = rest;
+  }
 
-  switch (g_current_event.command)
+  switch (command)
   {
   case CMD_ARPEGGIO:
-    init_arpeggio(channel);
+    c->arpeggio = 0;
     break;
   case CMD_TONE_SLIDE_UP:
-    slide_frequency_up(channel);
+    slide_frequency_up(c);
     break;
   case CMD_TONE_SLIDE_DOWN:
-    slide_frequency_down(channel);
+    slide_frequency_down(c);
     break;
   case CMD_SET_VOL:
-    set_instrument_volume(channel);
+    c->volume = parameters;
+    channel_set_volume(c);
     break;
   case CMD_JUMP_TO_PATTERN:
     jump_pattern();
@@ -424,220 +480,202 @@ void channel_update(const uint8_t channel)
     set_song_speed();
     break;
   case CMD_PORTAMENTO:
-    init_tone_portamento(channel);
+    if (g_current_event.pitch)
+      c->portamento_frequency = get_frequency(g_current_event.pitch, g_current_event.octave);
+    tone_portamento(c);
     break;
   case CMD_EXTENDED:
-    extended_command(channel);
+    extended_command(c);
     break;
   }
 
-  if (g_current_event.pitch && g_current_event.command != CMD_PORTAMENTO)
-    channel_play_note(channel);
+  if (note) channel_play_note(c);
 }
 
-void channel_set_volume(const uint8_t channel)
+static void channel_set_volume(AMD_LAST_EVENT *c)
 {
-  if (!g_last_events[channel].instrument) return;
+  if (!c->instrument) return;
 
-  AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_last_events[channel].instrument - 1];
+  const uint8_t *data = c->data;
+  const uint8_t  base = g_volume_table[c->volume] ^ 0x3f;
 
-  uint8_t volume = (g_volume_table[g_last_events[channel].volume] ^ 0x3f) +
-                   (g_last_events[channel].carrier_volume & 0x3f);
-  if (volume > 0x3f) volume = 0x3f;
+  uint8_t carrier = base + (c->carrier_volume & 0x3f);
+  if (carrier > 0x3f) carrier = 0x3f;
+  carrier |= data[6] & 0xC0;
 
-  uint8_t carrier_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel] + 3;
-  OPL_1_WRITE(carrier_level_reg, volume | (instrument->data[6] & 0xC0));
-
-  if (instrument->data[10] & 1)
+  uint8_t modulator = c->modulator_volume & 0x3f;
+  if (data[10] & 1)
   {
-    volume = (g_volume_table[g_last_events[channel].volume] ^ 0x3f) +
-             (g_last_events[channel].modulator_volume & 0x3f);
-    if (volume > 0x3f) volume = 0x3f;
-
-    uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
-    OPL_1_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
+    modulator += base;
+    if (modulator > 0x3f) modulator = 0x3f;
   }
-  else
-  {
-    volume = g_last_events[channel].modulator_volume & 0x3f;
+  modulator |= data[1] & 0xC0;
 
-    uint8_t modulator_level_reg = OPL_REG_KSL_LEVEL + OPL_OPERATOR_OFFSET[channel];
-    OPL_1_WRITE(modulator_level_reg, volume | (instrument->data[1] & 0xC0));
-  }
+  /* most rows change nothing: skip the (slow) chip writes then */
+  if (!c->levels_known || carrier != c->car_out)
+    OPL_1_WRITE(OPL_REG_KSL_LEVEL + 3 + c->op, carrier);
+  if (!c->levels_known || modulator != c->mod_out)
+    OPL_1_WRITE(OPL_REG_KSL_LEVEL + c->op, modulator);
+
+  c->car_out      = carrier;
+  c->mod_out      = modulator;
+  c->levels_known = true;
 }
 
-void channel_play_note(const uint8_t channel)
+static void channel_play_note(AMD_LAST_EVENT *c)
 {
-  if (!g_last_events[channel].instrument) return;
+  if (!c->instrument) return;
 
-  OPL_1_WRITE(0xB0 + channel, 0x00);
+  const uint8_t *data = c->data;
 
-  AMD_INSTRUMENT *instrument = &g_amd_header.instruments[g_last_events[channel].instrument - 1];
+  OPL_1_WRITE(0xB0 + c->index, 0x00);
 
-  g_last_events[channel].modulator_volume = instrument->data[1] & 0x3f;
-  g_last_events[channel].carrier_volume   = instrument->data[6] & 0x3f;
+  c->modulator_volume = data[1] & 0x3f;
+  c->carrier_volume   = data[6] & 0x3f;
 
-  if (g_current_event.command == CMD_INTENSITY) set_carrier_modulator_volume(channel);
+  if (g_current_event.command == CMD_INTENSITY) set_carrier_modulator_volume(c);
 
-  uint8_t reg    = OPL_REG_AM_VIB + OPL_OPERATOR_OFFSET[channel];
-  uint8_t offset = 0;
-  for (uint8_t i = 0; i < 4; i++)
+  uint8_t        reg = OPL_REG_AM_VIB + c->op;
+  const uint8_t *op  = data;
+  for (uint8_t i = 4; i; i--, op++)
   {
-    OPL_1_WRITE(reg, instrument->data[offset]);
+    OPL_1_WRITE(reg, op[0]);
     reg += 0x03;
-    OPL_1_WRITE(reg, instrument->data[offset + 5]);
+    OPL_1_WRITE(reg, op[5]);
     reg += 0x20 - 0x03;
-    offset++;
   }
 
   reg += 0x40;
-  OPL_1_WRITE(reg, instrument->data[offset]);
+  OPL_1_WRITE(reg, data[4]);
   reg += 0x03;
-  OPL_1_WRITE(reg, instrument->data[offset + 5]);
-  offset++;
+  OPL_1_WRITE(reg, data[9]);
 
-  channel_set_volume(channel);
+  c->levels_known = false; /* the loop above wrote the raw levels */
+  channel_set_volume(c);
 
-  OPL_1_WRITE(0xC0 + channel, instrument->data[offset + 5]);
+  OPL_1_WRITE(0xC0 + c->index, data[10]);
 
-  set_frequency(channel, g_last_events[channel].frequency);
+  set_frequency(c->index, c->frequency);
 }
 
-void handle_fx(void)
+static void handle_fx(void)
 {
-  for (uint8_t i = 0; i < NUMBER_OF_CHANNELS; i++)
+  AMD_LAST_EVENT *c = g_last_events;
+
+  for (uint8_t i = NUMBER_OF_CHANNELS; i; i--, c++)
   {
-    switch (g_last_events[i].command)
+    switch (c->command)
     {
     case CMD_ARPEGGIO:
-      arpeggio(i);
+      if (c->parameters) arpeggio(c); /* command 0 without parameters = nothing */
       break;
     case CMD_TONE_SLIDE_UP:
-      slide_frequency_up(i);
+      slide_frequency_up(c);
       break;
     case CMD_TONE_SLIDE_DOWN:
-      slide_frequency_down(i);
+      slide_frequency_down(c);
       break;
     case CMD_PORTAMENTO:
-      tone_portamento(i);
+      tone_portamento(c);
       break;
     case CMD_EXTENDED:
-      switch (g_last_events[i].parameters / 10)
-      {
-      case CMD_EXT_SLIDE_VOL_UP_FAST:
-        slide_volume_up(i);
-        break;
-      case CMD_EXT_SLIDE_VOL_DOWN_FAST:
-        slide_volume_down(i);
-        break;
-      }
+      if (c->tens == CMD_EXT_SLIDE_VOL_UP_FAST)
+        slide_volume_up(c);
+      else if (c->tens == CMD_EXT_SLIDE_VOL_DOWN_FAST)
+        slide_volume_down(c);
       break;
     }
   }
 }
 
-void arpeggio(const uint8_t channel)
+static void arpeggio(AMD_LAST_EVENT *c)
 {
-  if (g_last_events[channel].parameters)
+  uint8_t step = c->arpeggio + 1;
+  if (step > 2) step = 0;
+  c->arpeggio = step;
+
+  uint8_t pitch = c->pitch;
+  if (!pitch) return; /* no note played on this channel yet */
+
+  if (step == 1)
   {
-    if (++g_last_events[channel].arpeggio > 2) g_last_events[channel].arpeggio = 0;
-
-    uint8_t pitch = g_last_events[channel].pitch;
-    switch (g_last_events[channel].arpeggio)
-    {
-    case 1:
-      if (g_delay > 1) pitch += g_last_events[channel].parameters / 10;
-      break;
-    case 2:
-      if (g_delay > 2) pitch += g_last_events[channel].parameters % 10;
-      break;
-    }
-
-    uint8_t octave = g_last_events[channel].octave;
-    if (pitch > 12)
-    {
-      pitch -= 12;
-      octave++;
-
-      if (octave > 7)
-      {
-        octave = 7;
-        pitch  = 12;
-      }
-    }
-
-    int16_t frequency = get_frequency(pitch, octave);
-    set_frequency(channel, frequency);
+    if (g_delay > 1) pitch += c->tens;
   }
+  else if (step == 2)
+  {
+    if (g_delay > 2) pitch += c->ones;
+  }
+
+  uint8_t octave = c->octave;
+  if (pitch > 12)
+  {
+    pitch -= 12;
+    octave++;
+
+    if (octave > 7)
+    {
+      octave = 7;
+      pitch  = 12;
+    }
+  }
+
+  set_frequency(c->index, get_frequency(pitch, octave));
 }
 
-void tone_portamento(const uint8_t channel)
+static void tone_portamento(AMD_LAST_EVENT *c)
 {
-  if (g_last_events[channel].frequency > g_last_events[channel].portamento_frequency)
+  int16_t       frequency = c->frequency;
+  const int16_t target    = c->portamento_frequency;
+
+  if (frequency > target)
   {
-    g_last_events[channel].frequency -= g_last_events[channel].parameters;
-    if (g_last_events[channel].frequency < g_last_events[channel].portamento_frequency)
-      g_last_events[channel].frequency = g_last_events[channel].portamento_frequency;
+    frequency -= c->parameters;
+    if (frequency < target) frequency = target;
   }
   else
   {
-    g_last_events[channel].frequency += g_last_events[channel].parameters;
-    if (g_last_events[channel].frequency > g_last_events[channel].portamento_frequency)
-      g_last_events[channel].frequency = g_last_events[channel].portamento_frequency;
+    frequency += c->parameters;
+    if (frequency > target) frequency = target;
   }
-  set_frequency(channel, g_last_events[channel].frequency);
+  c->frequency = frequency;
+  set_frequency(c->index, frequency);
 }
 
-void init_arpeggio(const uint8_t channel)
+static void slide_frequency_up(AMD_LAST_EVENT *c)
 {
-  g_last_events[channel].arpeggio = 0;
+  int16_t frequency = c->frequency + c->parameters;
+
+  if (frequency > (FREQ_RANGE * 7) + 305) frequency = (FREQ_RANGE * 7) + 305;
+
+  c->frequency = frequency;
+  set_frequency(c->index, frequency);
 }
 
-void slide_frequency_up(const uint8_t channel)
+static void slide_frequency_down(AMD_LAST_EVENT *c)
 {
-  g_last_events[channel].frequency += g_last_events[channel].parameters;
+  int16_t frequency = c->frequency - c->parameters;
 
-  if (g_last_events[channel].frequency > (FREQ_RANGE * 7) + 305)
-  {
-    g_last_events[channel].frequency = (FREQ_RANGE * 7) + 305;
-  }
+  if (frequency < 0) frequency = 0;
 
-  set_frequency(channel, g_last_events[channel].frequency);
+  c->frequency = frequency;
+  set_frequency(c->index, frequency);
 }
 
-void slide_frequency_down(const uint8_t channel)
-{
-  g_last_events[channel].frequency -= g_last_events[channel].parameters;
-
-  if (g_last_events[channel].frequency < 0)
-  {
-    g_last_events[channel].frequency = 0;
-  }
-
-  set_frequency(channel, g_last_events[channel].frequency);
-}
-
-void set_instrument_volume(const uint8_t channel)
-{
-  g_last_events[channel].volume = g_current_event.parameters;
-  channel_set_volume(channel);
-}
-
-void jump_pattern(void)
+static void jump_pattern(void)
 {
   g_break_line    = g_row + 2;
   g_break_pattern = g_current_event.parameters;
   g_break_state   = true;
 }
 
-void pattern_break(void)
+static void pattern_break(void)
 {
   g_break_line    = g_current_event.parameters & 0x3f;
   g_break_pattern = g_position + 1;
   g_break_state   = true;
 }
 
-void set_song_speed(void)
+static void set_song_speed(void)
 {
   if (g_current_event.parameters == 0)
   {
@@ -667,35 +705,20 @@ void set_song_speed(void)
   if (g_refresh <= 0.0f) g_refresh = DEFAULT_REFRESH;
 }
 
-void init_tone_portamento(const uint8_t channel)
+static void set_carrier_modulator_volume(AMD_LAST_EVENT *c)
 {
-  if (g_current_event.pitch)
-  {
-    g_last_events[channel].portamento_frequency =
-        get_frequency(g_current_event.pitch, g_current_event.octave);
-  }
-  tone_portamento(channel);
+  /* c->tens / c->ones are the digits of the parameters of this row */
+  if (c->ones) c->modulator_volume = (c->ones * 7) ^ 0x3f;
+
+  if (c->tens) c->carrier_volume = (c->tens * 7) ^ 0x3f;
 }
 
-void set_carrier_modulator_volume(const uint8_t channel)
+static void extended_command(AMD_LAST_EVENT *c)
 {
-  uint8_t modulator_volume = g_current_event.parameters % 10;
-  uint8_t carrier_volume   = g_current_event.parameters / 10;
-
-  if (modulator_volume) g_last_events[channel].modulator_volume = (modulator_volume * 7) ^ 0x3f;
-
-  if (carrier_volume) g_last_events[channel].carrier_volume = (carrier_volume * 7) ^ 0x3f;
-}
-
-void extended_command(const uint8_t channel)
-{
-  uint8_t command    = g_current_event.parameters / 10;
-  uint8_t parameters = g_current_event.parameters % 10;
-
-  switch (command)
+  switch (c->tens)
   {
   case CMD_EXT_CELL_TREMOLO:
-    if (g_current_event.parameters % 10)
+    if (c->ones)
       g_regbd |= 0x80;
     else
       g_regbd &= 0x7f;
@@ -703,7 +726,7 @@ void extended_command(const uint8_t channel)
     OPL_1_WRITE(0xBD, g_regbd);
     break;
   case CMD_EXT_CELL_VIBRATO:
-    if (g_current_event.parameters % 10)
+    if (c->ones)
       g_regbd |= 0x40;
     else
       g_regbd &= 0xbf;
@@ -711,50 +734,56 @@ void extended_command(const uint8_t channel)
     OPL_1_WRITE(0xBD, g_regbd);
     break;
   case CMD_EXT_SLIDE_VOL_UP_FAST:
-    slide_volume_up(channel);
+  case CMD_EXT_SLIDE_VOL_UP_FINE:
+    slide_volume_up(c);
     break;
   case CMD_EXT_SLIDE_VOL_DOWN_FAST:
-    slide_volume_down(channel);
-    break;
-  case CMD_EXT_SLIDE_VOL_UP_FINE:
-    slide_volume_up(channel);
-    break;
   case CMD_EXT_SLIDE_VOL_DOWN_FINE:
-    slide_volume_down(channel);
+    slide_volume_down(c);
     break;
   }
 }
 
-void slide_volume_up(const uint8_t channel)
+static void slide_volume_up(AMD_LAST_EVENT *c)
 {
-  uint8_t value = (g_last_events[channel].parameters % 10);
-  g_last_events[channel].volume += value;
+  c->volume += c->ones;
 
-  if (g_last_events[channel].volume > 0x3f) g_last_events[channel].volume = 0x3f;
+  if (c->volume > 0x3f) c->volume = 0x3f;
 
-  channel_set_volume(channel);
+  channel_set_volume(c);
 }
 
-void slide_volume_down(const uint8_t channel)
+static void slide_volume_down(AMD_LAST_EVENT *c)
 {
-  uint8_t value = (g_last_events[channel].parameters % 10);
-  if (g_last_events[channel].volume > value)
-    g_last_events[channel].volume -= value;
+  if (c->volume > c->ones)
+    c->volume -= c->ones;
   else
-    g_last_events[channel].volume = 0;
+    c->volume = 0;
 
-  channel_set_volume(channel);
+  channel_set_volume(c);
 }
 
-uint16_t get_frequency(const uint8_t pitch, const uint8_t octave)
+static uint16_t get_frequency(const uint8_t pitch, const uint8_t octave)
 {
-  return (OPL_NOTE_FREQUENCIES[pitch - 1] - FREQ_START) + (octave * FREQ_RANGE);
+  uint16_t frequency = OPL_NOTE_FREQUENCIES[pitch - 1] - FREQ_START;
+
+  for (uint8_t i = octave; i; i--)
+    frequency += FREQ_RANGE;
+
+  return frequency;
 }
 
-void set_frequency(const uint8_t channel, const int16_t frequency)
+static void set_frequency(const uint8_t channel, int16_t frequency)
 {
-  uint8_t  octave = frequency / FREQ_RANGE;
-  uint16_t pitch  = (frequency % FREQ_RANGE) + FREQ_START;
+  uint8_t octave = 0;
+
+  /* at most 7 subtractions: far cheaper than a signed divide and modulo */
+  while (frequency >= FREQ_RANGE)
+  {
+    frequency -= FREQ_RANGE;
+    octave++;
+  }
+  const uint16_t pitch = frequency + FREQ_START;
 
   OPL_1_WRITE(0xA0 + channel, pitch & 0xff);
 

@@ -146,6 +146,16 @@ typedef struct
 
   uint8_t carrier_volume;
   uint8_t modulator_volume;
+
+  /* derived values, so they are not recalculated on every tick */
+  const uint8_t *data;    /* instrument data, valid when instrument != 0 */
+  uint8_t        tens;    /* parameters / 10 */
+  uint8_t        ones;    /* parameters % 10 */
+  uint8_t        index;   /* channel number */
+  uint8_t        op;      /* operator offset of the channel */
+  uint8_t        car_out; /* level registers as last written ... */
+  uint8_t        mod_out;
+  bool           levels_known; /* ... if this is set */
 } AMD_LAST_EVENT;
 
 /* =========================================================
@@ -160,6 +170,10 @@ uint16_t   g_track_order[NUMBER_OF_PATTERNS][NUMBER_OF_CHANNELS];
 uint16_t   g_number_of_tracks;
 
 DATA_SEGMENT g_segments[MAX_PATTERN_NUMBER + 1];
+
+/* where each pattern lives, calculated once by load() */
+uint8_t  g_pattern_segment[NUMBER_OF_PATTERNS];
+uint16_t g_pattern_address[NUMBER_OF_PATTERNS];
 
 float   g_refresh;
 uint8_t g_speed;
@@ -192,29 +206,25 @@ static uint16_t s_read_len;
 
 static uint8_t read_byte(void);
 
-void channel_next_event(const uint8_t channel);
-void channel_update(const uint8_t channel);
-void channel_set_volume(const uint8_t channel);
-void channel_play_note(const uint8_t channel);
+static void prepare_track_order(void);
+static void channel_update(AMD_LAST_EVENT *c);
+static void channel_set_volume(AMD_LAST_EVENT *c);
+static void channel_play_note(AMD_LAST_EVENT *c);
 
-void handle_fx(void);
-void arpeggio(const uint8_t channel);
-void tone_portamento(const uint8_t channel);
+static void handle_fx(void);
+static void arpeggio(AMD_LAST_EVENT *c);
+static void tone_portamento(AMD_LAST_EVENT *c);
+static void slide_frequency_up(AMD_LAST_EVENT *c);
+static void slide_frequency_down(AMD_LAST_EVENT *c);
+static void jump_pattern(void);
+static void pattern_break(void);
+static void set_song_speed(void);
+static void set_carrier_modulator_volume(AMD_LAST_EVENT *c);
+static void extended_command(AMD_LAST_EVENT *c);
+static void slide_volume_up(AMD_LAST_EVENT *c);
+static void slide_volume_down(AMD_LAST_EVENT *c);
 
-void init_arpeggio(const uint8_t channel);
-void slide_frequency_up(const uint8_t channel);
-void slide_frequency_down(const uint8_t channel);
-void set_instrument_volume(const uint8_t channel);
-void jump_pattern(void);
-void pattern_break(void);
-void set_song_speed(void);
-void init_tone_portamento(const uint8_t channel);
-void set_carrier_modulator_volume(const uint8_t channel);
-void extended_command(const uint8_t channel);
-void slide_volume_up(const uint8_t channel);
-void slide_volume_down(const uint8_t channel);
-
-uint16_t get_frequency(const uint8_t pitch, const uint8_t octave);
-void     set_frequency(const uint8_t channel, const int16_t frequency);
+static uint16_t get_frequency(const uint8_t pitch, const uint8_t octave);
+static void     set_frequency(const uint8_t channel, int16_t frequency);
 
 #endif /* __AMD_H */
