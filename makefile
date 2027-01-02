@@ -15,7 +15,7 @@ AS := sdasz80
 AR := sdar
 
 # Common compiler options
-COMMON_CFLAGS := -mz80 --Werror --no-std-crt0 --opt-code-speed --max-allocs-per-node 50000
+COMMON_CFLAGS := -mz80 --Werror --no-std-crt0 --opt-code-speed --max-allocs-per-node 20000
 
 # Needed for crt0msx_msxdos_advanced
 CODE := 0x0180

@@ -31,9 +31,13 @@ LDFLAGS := -L$(OUTPUT)
 # Target
 DATA_DISK := $(DISK)/DATA
 
-all: build $(OUTPUT)/YRW801.DAT $(OUTPUT)/WAVES.DAT $(OUTPUT)/STANDARD.BNK | $(DATA_DISK)
-	@cp $(OUTPUT)/*.DAT $(DATA_DISK)
-	@cp $(OUTPUT)/STANDARD.BNK $(DATA_DISK)
+INSTALLED := $(addprefix $(DATA_DISK)/,YRW801.DAT WAVES.DAT STANDARD.BNK)
+
+all: $(INSTALLED)
+
+# Copy a data file to the MSX data folder, only when it has changed
+$(INSTALLED): $(DATA_DISK)/%: $(OUTPUT)/% | $(DATA_DISK)
+	@cp $< $@
 
 # Create the MSX data folder before copying assets
 $(DATA_DISK):

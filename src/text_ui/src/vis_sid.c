@@ -13,7 +13,7 @@
 #include "vis_hooks.h"
 
 #ifndef VIS_TICK_HZ
-#define VIS_TICK_HZ 60
+#define VIS_TICK_HZ 30
 #endif
 
 /* Decay / release times of the SID for a full-scale (255 -> 0) fall, in ms, per nibble (3x the

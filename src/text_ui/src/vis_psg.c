@@ -1,4 +1,3 @@
-
 #pragma codeseg CODE_PAGE_1
 
 #include <string.h>
@@ -7,7 +6,7 @@
 #include "vis_hooks.h"
 
 #ifndef VIS_TICK_HZ
-#define VIS_TICK_HZ 60
+#define VIS_TICK_HZ 30
 #endif
 /* One full envelope ramp lasts 256*EP / 1.7898 MHz seconds.  The bar (dB-linear, 0..255) should
    cross its whole range in that time, i.e. 255 / (ticks per ramp) per tick  =  K / EP. */
@@ -30,7 +29,7 @@ static uint8_t ends_silent(uint8_t s)
 static uint8_t env_rate(uint8_t chip) /* bar decay per tick for the current shape */
 {
   uint16_t ep = psg_ep[chip], r;
-  if (!ends_silent(psg_shape[chip])) return VIS_RATE_HOLD; /* repeating / held high: steady bar */
+  if (!ends_silent(psg_shape[chip])) return VIS_RATE_HOLD; /* repeating / held high: slow fall */
   if (ep == 0) return 255;
   r = PSG_ENV_K / ep;
   if (r > 255) return 255;

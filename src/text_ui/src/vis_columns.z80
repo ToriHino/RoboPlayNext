@@ -1,0 +1,165 @@
+; vis_columns.z80 - per-tick bar decay and redraw (the loop of vis_tick() and set_col())
+        .module vis_columns
+        .globl  _vis_columns
+        .globl  _vis_col, _vis_ncols, _vis_row_vram
+        .globl  _vdp_write_byte         ; resident: A = byte, DE = VRAM address
+
+LEVELS  = 0xBE00                ; VIS_BUFFER
+MAXCH   = 125                   ; VIS_MAX_CH, checked in visualizer.c
+
+; same bank as visualizer.c
+        .area   _CODE_PAGE_1
+
+; uint8_t vis_columns(void): returns 1 while a bar is still falling
+_vis_columns::
+        xor     a
+        ld      (busy), a
+        ld      a, (_vis_ncols)
+        or      a
+        jr      z, vc_end
+        ld      (left), a
+        ld      hl, #_vis_col
+vc_next:                                ; HL = vis_col_t {slot, gbase, x, h}
+        push    hl
+        ld      e, (hl)
+        ld      d, #0
+        ld      hl, #LEVELS
+        add     hl, de                  ; HL = &vis_level[slot]
+        ld      c, (hl)                 ; C = level
+        push    hl
+        ld      de, #MAXCH
+        add     hl, de
+        ld      b, (hl)                 ; B = rate
+        add     hl, de
+        ld      d, (hl)                 ; D = floor
+        pop     hl
+        ld      a, d
+        cp      c
+        jr      nc, vc_draw             ; settled: level <= floor
+        ld      a, b
+        or      a
+        jr      z, vc_draw              ; rate 0 holds the level
+        ld      a, c
+        sub     d
+        cp      b
+        jr      c, vc_floor
+        jr      z, vc_floor
+        ld      a, c
+        sub     b
+        ld      c, a
+        ld      a, #1
+        ld      (busy), a
+        jr      vc_store
+vc_floor:
+        ld      c, d
+vc_store:
+        ld      (hl), c
+vc_draw:
+        ld      a, c
+        rrca
+        rrca
+        rrca
+        and     #0x1F
+        ld      e, a                    ; E = new height
+        pop     hl
+        inc     hl
+        inc     hl
+        inc     hl
+        ld      a, (hl)                 ; A = drawn height
+        cp      e
+        jr      z, vc_advance
+        push    hl
+        call    set_col
+        pop     hl
+vc_advance:
+        inc     hl
+        ex      de, hl
+        ld      hl, #left
+        dec     (hl)
+        ex      de, hl
+        jr      nz, vc_next
+vc_end:
+        ld      a, (busy)
+        ret
+
+; A = old height, E = new height, HL = &col->h
+set_col:
+        ld      (hl), e
+        dec     hl
+        ld      d, (hl)                 ; x
+        dec     hl
+        ld      b, (hl)                 ; gbase
+        dec     b
+        ld      (glyph), bc             ; glyph = gbase - 1 (low byte = C, high = B)
+        ld      c, a
+        ld      a, d
+        ld      (xpos), a
+        ld      a, e
+        ld      (height), a
+        cp      c
+        jr      nc, sc_order            ; A = max, C = min
+        ld      a, c
+        ld      c, e
+sc_order:
+        cp      #32
+        jr      c, sc_top
+        ld      a, #31
+sc_top:
+        and     #0xF8
+        ld      (top_base), a
+        ld      a, c
+        and     #0xF8
+sc_loop:                                ; A = row from the bottom * 8
+        ld      (base), a
+        ld      c, a
+        ld      a, (height)
+        sub     c
+        jr      c, sc_space
+        jr      z, sc_space
+        cp      #9
+        jr      c, sc_part
+        ld      a, #8
+sc_part:
+        ld      c, a
+        ld      a, (glyph+1)
+        add     a, c
+        jr      sc_put
+sc_space:
+        ld      a, #0x20
+sc_put:
+        ld      b, a                    ; B = character
+        ld      a, (base)
+        rrca
+        rrca                            ; row * 2
+        ld      e, a
+        ld      a, #6
+        sub     e                       ; (3 - row) * 2
+        ld      e, a
+        ld      d, #0
+        ld      hl, #_vis_row_vram
+        add     hl, de
+        ld      e, (hl)
+        inc     hl
+        ld      d, (hl)
+        ld      hl, (xpos)
+        ld      h, #0
+        add     hl, de
+        ex      de, hl                  ; DE = VRAM address
+        ld      a, b
+        call    _vdp_write_byte
+        ld      a, (top_base)
+        ld      c, a
+        ld      a, (base)
+        cp      c
+        ret     z
+        add     a, #8
+        jr      sc_loop
+
+        .area   _DATA
+busy:           .ds 1
+left:           .ds 1
+glyph:          .ds 2
+xpos:           .ds 1
+height:         .ds 1
+base:           .ds 1
+top_base:       .ds 1

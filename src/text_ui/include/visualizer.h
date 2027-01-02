@@ -13,7 +13,7 @@
 #define VIS_GLYPH_BASE                                                                             \
   0x99 /* first bar glyph in the font; must match patterns.h (24 glyphs: 0x99..0xB0) */
 
-#define VIS_TICK_HZ 60 /* how often vis_tick() is called (30 if you call it every 2nd frame) */
+#define VIS_TICK_HZ 30 /* decaying ticks per second: every 2nd frame (25 on a 50 Hz refresh) */
 
 #define VIS_BUFFER 0xBE00
 
@@ -50,9 +50,8 @@ typedef struct
 } vis_group_t;
 
 #define VIS_RATE_HOLD                                                                              \
-  2 /* decay per tick while the key is held: none (the tests also run with 2 so retriggers are     \
-       visible) */
-#define VIS_RATE_REL 12 /* decay per tick after key-off / silence */
+  4 /* decay per tick while the key is held: a slow fall, so that retriggers stay visible */
+#define VIS_RATE_REL 24 /* decay per tick after key-off / silence */
 
 extern uint8_t __at(VIS_BUFFER) vis_level[VIS_MAX_CH];
 extern uint8_t __at(VIS_BUFFER + VIS_MAX_CH) vis_rate[VIS_MAX_CH];

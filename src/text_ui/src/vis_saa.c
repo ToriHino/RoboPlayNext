@@ -8,7 +8,8 @@
 #include "vis_hooks.h"
 
 #define VIS_SAA_ENV_RATE                                                                           \
-  8 /* bar decay per tick for one-shot envelope shapes (~0.5 s from full at 60 Hz) */
+  16 /* bar decay per tick for one-shot envelope shapes (~0.5 s from full at 30 ticks per second)  \
+      */
 
 static uint8_t saa_amp[6]; /* max(left, right) amplitude nibble, regs 0x00..0x05 */
 static uint8_t saa_tone;   /* reg 0x14: bit n = tone enabled on channel n */
