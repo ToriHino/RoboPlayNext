@@ -1,0 +1,106 @@
+; vis_replay.z80 - replay the register-write log through the chip hooks
+        .module vis_replay
+        .globl  _vis_replay
+        .globl  _g_vis_log_buf, _g_vis_log_wp
+        .globl  _vis_opl, _vis_opll, _vis_opm, _vis_opl4w, _vis_psg, _vis_scc
+        .globl  _vis_saa, _vis_sid, _vis_adpcm, _vis_midi, _vis_opna
+
+TAGS    = 14                    ; log tags in vis_log.h, checked in visualizer.c
+
+; same bank as the chip hooks
+        .area   _CODE_PAGE_1
+
+; void vis_replay(void): entries are {tag, reg, value}, handled in write order
+_vis_replay::
+        ld      hl, (_g_vis_log_wp)
+        ld      (rp_end), hl
+        ld      hl, #_g_vis_log_buf
+rp_next:                                ; HL = next entry
+        ld      a, (rp_end)
+        cp      l
+        jr      nz, rp_entry
+        ld      a, (rp_end+1)
+        cp      h
+        jr      z, rp_done
+rp_entry:
+        ld      a, (hl)                 ; tag
+        inc     hl
+        ld      e, (hl)                 ; E = reg
+        inc     hl
+        ld      d, (hl)                 ; D = value
+        inc     hl
+        push    hl                      ; the hooks leave this on the stack
+        cp      #TAGS
+        jr      nc, rp_resume
+        ld      c, a                    ; tag * 3 = offset in the jump table
+        add     a, a
+        add     a, c
+        ld      c, a
+        ld      b, #0
+        ld      hl, #rp_table
+        add     hl, bc
+        ld      bc, #rp_resume          ; BC = where the hook returns to
+        jp      (hl)
+
+rp_resume:
+        pop     hl
+        jr      rp_next
+rp_done:
+        ld      hl, #_g_vis_log_buf     ; empty the log
+        ld      (_g_vis_log_wp), hl
+        ret
+
+rp_table:                               ; in VIS_T_ order
+        jp      rp_opl0
+        jp      rp_opl1
+        jp      rp_opll
+        jp      rp_opm
+        jp      rp_opl4w
+        jp      rp_psg0
+        jp      rp_psg1
+        jp      rp_scc
+        jp      rp_saa
+        jp      rp_sid
+        jp      rp_adpcm
+        jp      rp_midi
+        jp      rp_opna0
+        jp      rp_opna1
+
+; hook(reg, value): A = reg, L = value
+        .macro  two     hook
+        push    bc
+        ld      a, e
+        ld      l, d
+        jp      hook
+        .endm
+
+; hook(n, reg, value): A = n, L = reg, value on the stack (removed by the hook)
+        .macro  three   hook, n
+        push    de                      ; D = value ...
+        inc     sp                      ; ... drop E again
+        push    bc
+        ld      l, e
+        ld      a, #n
+        jp      hook
+        .endm
+
+rp_opl0:  three _vis_opl, 0
+rp_opl1:  three _vis_opl, 1
+rp_opll:  two   _vis_opll
+rp_opm:   two   _vis_opm
+rp_opl4w: two   _vis_opl4w
+rp_psg0:  three _vis_psg, 0
+rp_psg1:  three _vis_psg, 1
+rp_scc:   two   _vis_scc
+rp_saa:   two   _vis_saa
+rp_sid:   two   _vis_sid
+rp_adpcm: two   _vis_adpcm
+rp_midi:
+        push    bc
+        ld      a, e
+        jp      _vis_midi
+rp_opna0: three _vis_opna, 0
+rp_opna1: three _vis_opna, 1
+
+        .area   _DATA
+rp_end: .ds     2
